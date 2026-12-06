@@ -35,7 +35,7 @@ export function LayerControl({
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Segmented
-          compact
+          tall
           label="Heatmap layer"
           options={modes.map((m) => ({ value: m.id, label: layerName(m, loadWeightLb, false) }))}
           value={mode.id}

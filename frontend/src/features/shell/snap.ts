@@ -8,7 +8,8 @@ export interface SnapRequest {
 
 const PEEK_PX = 112
 const HALF_SHARE = 0.52
-export const FULL_GAP_PX = 48
+// The sheet rests 14 px higher than its container height implies; this leaves the 48 px condensed dock on screen.
+export const FULL_GAP_PX = 62
 
 export interface Viewport {
   width: number

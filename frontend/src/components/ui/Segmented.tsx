@@ -13,6 +13,21 @@ interface Props<T extends string | number> {
   onChange: (value: T) => void
   isDisabled?: boolean
   compact?: boolean
+  /** 44 px options for controls that are used while scrubbing. */
+  tall?: boolean
+}
+
+const SIZE = {
+  tall: 'h-11 min-w-14 px-3',
+  compact: 'h-7 min-w-12 px-2 text-small',
+  normal: 'h-9 min-w-14 px-3',
+} as const
+
+function sizeOf(tall: boolean, compact: boolean): keyof typeof SIZE {
+  if (tall) {
+    return 'tall'
+  }
+  return compact ? 'compact' : 'normal'
 }
 
 export function Segmented<T extends string | number>({
@@ -22,6 +37,7 @@ export function Segmented<T extends string | number>({
   onChange,
   isDisabled,
   compact = false,
+  tall = false,
 }: Props<T>) {
   return (
     <ToggleButtonGroup
@@ -45,7 +61,7 @@ export function Segmented<T extends string | number>({
           id={option.value}
           className={clsx(
             'rounded-[4px] font-medium',
-            compact ? 'h-7 min-w-12 px-2 text-small' : 'h-9 min-w-14 px-3',
+            SIZE[sizeOf(tall, compact)],
             'text-ink-2 transition-colors duration-150 not-selected:hovered:text-ink selected:bg-inverse selected:text-on-inverse unavailable:opacity-50',
           )}
         >

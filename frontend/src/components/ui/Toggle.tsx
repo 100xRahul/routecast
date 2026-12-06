@@ -16,7 +16,7 @@ export function Toggle({ isSelected, onChange, compact = false, className, child
       <SwitchButton
         className={clsx(
           'group flex cursor-pointer text-ink',
-          compact ? 'items-center gap-2 text-small' : 'items-start gap-3 text-body',
+          compact ? 'min-h-6 items-center gap-2 text-small' : 'items-start gap-3 text-body',
         )}
       >
         <span

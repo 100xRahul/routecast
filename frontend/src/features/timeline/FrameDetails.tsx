@@ -25,7 +25,7 @@ export function UseAsDeparture({ plan, onUse }: { plan: PlanResponse; onUse: (lo
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
   return (
     <Button
-      className="h-9 px-3"
+      className="h-11 px-3"
       onPress={() => {
         onUse(localTextOf(ms, zone))
       }}
@@ -82,7 +82,7 @@ interface Props {
 export function FrameDetails({ plan, heatmap, withExtras, onUseAsDeparture }: Props) {
   return (
     <DialogTrigger>
-      <Button variant="quiet" className="h-9 shrink-0 gap-1 px-2 text-small">
+      <Button variant="quiet" className="h-11 shrink-0 gap-1 px-2 text-small">
         Frame data
         <ChevronUp size={16} strokeWidth={1.5} aria-hidden="true" />
       </Button>

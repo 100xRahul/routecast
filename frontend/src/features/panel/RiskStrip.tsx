@@ -82,7 +82,7 @@ export function RiskStrip({ route, externalIndex, onPoint, onChoose }: Props) {
           ? `Mile ${Math.round(active.mile).toString()}, ${LEVEL_LABEL[active.risk.level]}, ${formatWeekdayClock(active.eta_utc, active.timezone)}`
           : 'No checkpoint selected'
       }
-      className="relative h-3 cursor-crosshair touch-none rounded-[2px] bg-hover outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
+      className="relative h-6 cursor-crosshair touch-none outline-offset-0 focus-visible:outline-2 focus-visible:outline-focus"
       onKeyDown={onKey}
       onBlur={() => {
         move(null)
@@ -97,41 +97,43 @@ export function RiskStrip({ route, externalIndex, onPoint, onChoose }: Props) {
         onChoose(fromPointer(event as unknown as PointerEvent<HTMLDivElement>))
       }}
     >
-      {route.checkpoints.map((cp) => (
-        <span
-          key={cp.index}
-          aria-hidden="true"
-          className="absolute bottom-0"
-          style={{
-            left: pct(cp.window_start_mile, total),
-            width: pct(cp.window_end_mile - cp.window_start_mile, total),
-            height: BASE_PX + STEP_PX * cp.risk.level_index,
-            backgroundColor: riskVar(cp.risk.level),
-          }}
-        />
-      ))}
-      {QUARTERS.map((quarter) => (
-        <span
-          key={quarter}
-          aria-hidden="true"
-          className="absolute inset-y-0 w-px bg-ink-3 opacity-60"
-          style={{ left: `${(quarter * 100).toString()}%` }}
-        />
-      ))}
-      {firstHigh ? (
-        <span
-          aria-hidden="true"
-          className="absolute -inset-y-0.5 w-0.5 bg-ink"
-          style={{ left: pct(firstHigh.mile, total) }}
-        />
-      ) : null}
-      {active ? (
-        <span
-          aria-hidden="true"
-          className="absolute -inset-y-1 w-0.5 rounded-full bg-focus"
-          style={{ left: pct(active.mile, total) }}
-        />
-      ) : null}
+      <div className="absolute inset-x-0 inset-y-1.5 rounded-[2px] bg-hover">
+        {route.checkpoints.map((cp) => (
+          <span
+            key={cp.index}
+            aria-hidden="true"
+            className="absolute bottom-0"
+            style={{
+              left: pct(cp.window_start_mile, total),
+              width: pct(cp.window_end_mile - cp.window_start_mile, total),
+              height: BASE_PX + STEP_PX * cp.risk.level_index,
+              backgroundColor: riskVar(cp.risk.level),
+            }}
+          />
+        ))}
+        {QUARTERS.map((quarter) => (
+          <span
+            key={quarter}
+            aria-hidden="true"
+            className="absolute inset-y-0 w-px bg-ink-3 opacity-60"
+            style={{ left: `${(quarter * 100).toString()}%` }}
+          />
+        ))}
+        {firstHigh ? (
+          <span
+            aria-hidden="true"
+            className="absolute -inset-y-0.5 w-0.5 bg-ink"
+            style={{ left: pct(firstHigh.mile, total) }}
+          />
+        ) : null}
+        {active ? (
+          <span
+            aria-hidden="true"
+            className="absolute -inset-y-1 w-0.5 rounded-full bg-focus"
+            style={{ left: pct(active.mile, total) }}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }

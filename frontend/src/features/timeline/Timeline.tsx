@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useRules } from '../../api/hooks'
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
 import type { LayoutMode } from '../shell/layout'
 import { CAPTION, FrameDetails, UseAsDeparture } from './FrameDetails'
@@ -51,7 +52,7 @@ function LoadError({ status }: { status: Status }) {
   return (
     <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
       <span>Corridor forecast unavailable. {status.error}</span>
-      <Button className="h-9 px-3" onPress={status.onRetry}>
+      <Button className="h-11 px-3" onPress={status.onRetry}>
         Retry
       </Button>
     </p>
@@ -62,7 +63,9 @@ export function Timeline(props: Props) {
   const { plan, route, layout, condensed, mode, modes, status, heatmap } = props
   const rules = useRules(plan.inputs.load_weight_lb)
   const play = usePlayLoop()
-  const compact = layout !== 'desktop'
+  // The one-row arrangement needs about 880 px beside the 400 px panel; between 1024 and 1279 the dock is too narrow for it.
+  const roomy = useMediaQuery('(min-width: 1280px)')
+  const compact = layout !== 'desktop' || !roomy
   const load = plan.inputs.load_weight_lb
 
   const scrubber = <Scrubber plan={plan} route={route} onScrub={play.pause} />

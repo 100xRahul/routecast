@@ -217,25 +217,6 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
     paint: halo,
   })
   map.addLayer({
-    id: 'endpoints',
-    type: 'symbol',
-    source: SRC.endpoints,
-    layout: {
-      'icon-image': ['get', 'icon'],
-      'icon-size': 0.9,
-      'icon-anchor': ['get', 'anchor'],
-      'icon-allow-overlap': true,
-      'text-field': ['get', 'name'],
-      'text-font': FONT_BOLD,
-      'text-size': 13,
-      'text-anchor': 'left',
-      'text-offset': ['match', ['get', 'side'], 'origin', ['literal', [1.1, 0]], ['literal', [1.2, -0.9]]],
-      'text-max-width': 12,
-      'text-optional': true,
-    },
-    paint: halo,
-  })
-  map.addLayer({
     id: LAYER.truck,
     type: 'symbol',
     source: SRC.truck,
@@ -250,6 +231,26 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
       'text-size': 12,
       'text-anchor': 'top',
       'text-offset': [0, 1.1],
+      'text-optional': true,
+    },
+    paint: halo,
+  })
+  // Above the truck so a place name wins the label collision at frame 0, when the truck sits on the origin.
+  map.addLayer({
+    id: 'endpoints',
+    type: 'symbol',
+    source: SRC.endpoints,
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-size': 0.9,
+      'icon-anchor': ['get', 'anchor'],
+      'icon-allow-overlap': true,
+      'text-field': ['get', 'name'],
+      'text-font': FONT_BOLD,
+      'text-size': 13,
+      'text-anchor': 'left',
+      'text-offset': ['match', ['get', 'side'], 'origin', ['literal', [1.1, 0]], ['literal', [1.2, -0.9]]],
+      'text-max-width': 12,
       'text-optional': true,
     },
     paint: halo,

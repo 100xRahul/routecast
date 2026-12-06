@@ -7,7 +7,7 @@ import { frameTimeMs } from '../../lib/frames'
 import { formatUtcOffset, formatWeekdayClock } from '../../lib/time'
 import { LAST_HOUR, playback, useHour } from '../heatmap/playback'
 
-const STEP_BUTTON = 'size-11 px-0'
+const STEP_BUTTON = 'h-11 w-11 px-0'
 
 /** The compact form leaves out "origin time"; the zone abbreviation already says it and the frame data repeats it. */
 export function TimeReadout({ plan, compact }: { plan: PlanResponse; compact: boolean }) {
@@ -61,7 +61,7 @@ export function Transport({ playing, onToggle, onStep }: Props) {
       </Button>
       <Button
         variant="primary"
-        className="size-11 rounded-full px-0"
+        className="h-11 w-11 rounded-full px-0"
         aria-label={playing ? 'Pause' : 'Play'}
         aria-keyshortcuts="Space Enter"
         onPress={onToggle}

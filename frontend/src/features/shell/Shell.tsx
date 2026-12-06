@@ -13,6 +13,8 @@ const DESKTOP_PANEL_PX = 400
 const TABLET_PANEL_PX = 340
 const TABLET_PANEL_SHARE = 0.42
 const EDGE_PX = 24
+// Place names sit to the right of their pins, so the camera keeps room for them.
+const LABEL_ROOM_PX = 72
 
 interface Props {
   layout: LayoutMode
@@ -88,8 +90,13 @@ export function Shell({
 
   const coveredBottom = phone ? snapHeights(viewport)[snap] + dockHeight : dockHeight
   const padding: CameraPadding = phone
-    ? { top: 56, right: EDGE_PX, left: EDGE_PX, bottom: coveredBottom + 16 }
-    : { top: 56, right: EDGE_PX, left: leftInset + (hiddenPanel ? 56 : 32), bottom: coveredBottom + EDGE_PX }
+    ? { top: 56, right: LABEL_ROOM_PX, left: EDGE_PX, bottom: coveredBottom + 16 }
+    : {
+        top: 56,
+        right: LABEL_ROOM_PX,
+        left: leftInset + (hiddenPanel ? 56 : 32),
+        bottom: coveredBottom + EDGE_PX + 16,
+      }
 
   return (
     <div className="relative h-dvh overflow-hidden bg-canvas">

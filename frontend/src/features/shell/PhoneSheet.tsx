@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 import { Sheet, type SheetRef } from 'react-modal-sheet'
 
 import { FULL_GAP_PX, SNAP, type SnapName, snapPoints, type SnapRequest } from './snap'
@@ -78,8 +78,9 @@ export function PhoneSheet({ children, dock, dockRef, strip, initialSnap, snapRe
     >
       <Sheet.Container
         unstyled
-        className="border-t border-line bg-surface"
-        style={{ height: `calc(100dvh - ${FULL_GAP_PX.toString()}px)`, maxHeight: 'none' }}
+        // The library sets its own container height inline, so only an important rule can fix the gap.
+        className="h-(--sheet-h)! max-h-none! border-t border-line bg-surface"
+        style={{ '--sheet-h': `calc(100dvh - ${FULL_GAP_PX.toString()}px)` } as CSSProperties}
         aria-label="Trip panel"
       >
         <DockSlot dock={dock} dockRef={dockRef} />
