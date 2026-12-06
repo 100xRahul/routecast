@@ -1,0 +1,67 @@
+import type {
+  ApiErrorBody,
+  ApiErrorCode,
+  GeocodeResponse,
+  HeatmapRequest,
+  HeatmapResponse,
+  PlanRequest,
+  PlanResponse,
+} from './types'
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: ApiErrorCode | 'network_error' | 'invalid_response',
+    message: string,
+    readonly details: Record<string, string[]> = {},
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+function isErrorBody(body: unknown): body is ApiErrorBody {
+  return typeof body === 'object' && body !== null && 'error' in body
+}
+
+async function request<T>(path: string, init: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, init)
+  } catch (cause) {
+    if (init.signal?.aborted) {
+      throw cause
+    }
+    throw new ApiError(
+      'network_error',
+      'Could not reach the RouteCast server. Check your connection and try again.',
+    )
+  }
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (isErrorBody(body)) {
+      throw new ApiError(body.error.code, body.error.message, body.error.details)
+    }
+    throw new ApiError(
+      'invalid_response',
+      `The server returned an unexpected response (HTTP ${response.status.toString()}).`,
+    )
+  }
+  return body as T
+}
+
+function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  return request<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  })
+}
+
+export const api = {
+  geocode: (query: string, signal: AbortSignal) =>
+    request<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(query)}`, { signal }),
+  plan: (payload: PlanRequest, signal?: AbortSignal) => postJson<PlanResponse>('/api/plan', payload, signal),
+  heatmap: (payload: HeatmapRequest, signal?: AbortSignal) =>
+    postJson<HeatmapResponse>('/api/heatmap', payload, signal),
+}

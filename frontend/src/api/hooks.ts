@@ -1,0 +1,53 @@
+import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
+import { useRef } from 'react'
+
+import { api } from './client'
+import type { PlanRequest, PlanResponse } from './types'
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
+})
+
+const GEOCODE_STALE_MS = 5 * 60_000
+
+export function useGeocode(query: string) {
+  return useQuery({
+    queryKey: ['geocode', query],
+    queryFn: ({ signal }) => api.geocode(query, signal),
+    enabled: query.length >= 3,
+    staleTime: GEOCODE_STALE_MS,
+  })
+}
+
+export function usePlan(onSuccess: (plan: PlanResponse) => void) {
+  const controller = useRef<AbortController | null>(null)
+  return useMutation({
+    mutationFn: (payload: PlanRequest) => {
+      controller.current?.abort()
+      controller.current = new AbortController()
+      return api.plan(payload, controller.current.signal)
+    },
+    onSuccess,
+  })
+}
+
+export function useHeatmap(plan: PlanResponse | null) {
+  return useQuery({
+    queryKey: ['heatmap', plan?.meta.generated_at, plan?.heatmap_start_utc, plan?.inputs.load_weight_lb],
+    queryFn: ({ signal }) => {
+      if (!plan) {
+        throw new Error('Heatmap requested without a plan')
+      }
+      return api.heatmap(
+        {
+          corridor: plan.corridor,
+          start_utc: plan.heatmap_start_utc,
+          load_weight_lb: plan.inputs.load_weight_lb,
+        },
+        signal,
+      )
+    },
+    enabled: plan !== null,
+    staleTime: Infinity,
+  })
+}
