@@ -222,7 +222,7 @@ export interface PlanResponse {
 // ---- heatmap ------------------------------------------------------------------------------
 
 export interface HeatmapRequest {
-  corridor: Corridor
+  corridor: Pick<Corridor, 'lines'>
   start_utc: string
   load_weight_lb: number
 }

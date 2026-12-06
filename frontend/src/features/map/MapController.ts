@@ -2,6 +2,7 @@ import type { FeatureCollection } from 'geojson'
 import { type Map as MapLibreMap, type MapMouseEvent, Popup } from 'maplibre-gl'
 
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
+import type { Theme } from '../../lib/theme'
 import { interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
@@ -33,7 +34,7 @@ export class MapController {
   private selectedId: string | null = null
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: number | null = null
-  private readonly overlay: HeatmapOverlay
+  private overlay: HeatmapOverlay
   private readonly tooltip = new Popup({
     closeButton: false,
     closeOnClick: false,
@@ -51,9 +52,10 @@ export class MapController {
   constructor(
     private readonly map: MapLibreMap,
     private readonly handlers: MapHandlers,
+    private theme: Theme,
   ) {
-    addMapIcons(map)
-    addMapLayers(map)
+    addMapIcons(map, theme)
+    addMapLayers(map, theme)
     this.overlay = new HeatmapOverlay(map)
     this.bindEvents()
     this.unsubscribe = playback.subscribe(() => {
@@ -108,22 +110,41 @@ export class MapController {
     })
   }
 
+  /** A basemap swap drops every custom source and layer, so rebuild them from current state. */
+  restyle(theme: Theme, heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
+    this.theme = theme
+    this.overlay.dispose()
+    addMapIcons(this.map, theme)
+    addMapLayers(this.map, theme)
+    this.overlay = new HeatmapOverlay(this.map)
+    this.pushPlanSources()
+    this.overlay.setData(heatmap, mode, visible)
+    this.onHour(playback.hour)
+  }
+
+  private pushPlanSources(): void {
+    const { plan } = this
+    this.setSource(SRC.routes, plan ? routesCollection(plan.routes) : emptyCollection())
+    this.applySelection()
+    this.setSource(
+      SRC.endpoints,
+      plan
+        ? endpointsCollection(
+            [plan.inputs.origin.lon, plan.inputs.origin.lat],
+            [plan.inputs.destination.lon, plan.inputs.destination.lat],
+          )
+        : emptyCollection(),
+    )
+  }
+
   setPlan(plan: PlanResponse | null, selectedId: string | null): void {
     this.plan = plan
     this.selectedId = selectedId
     this.tooltip.remove()
     this.pinned.remove()
     this.hoverCheckpoint = null
-    this.setSource(SRC.routes, plan ? routesCollection(plan.routes) : emptyCollection())
-    this.applySelection()
+    this.pushPlanSources()
     if (plan) {
-      this.setSource(
-        SRC.endpoints,
-        endpointsCollection(
-          [plan.inputs.origin.lon, plan.inputs.origin.lat],
-          [plan.inputs.destination.lon, plan.inputs.destination.lat],
-        ),
-      )
       this.map.resize()
       const { west, south, east, north } = plan.corridor.bounds
       this.map.fitBounds(
@@ -133,8 +154,6 @@ export class MapController {
         ],
         { padding: 56, duration: 900, maxZoom: 12 },
       )
-    } else {
-      this.setSource(SRC.endpoints, emptyCollection())
     }
     this.onHour(playback.hour)
   }
@@ -155,8 +174,8 @@ export class MapController {
     this.plan?.routes.forEach((r, id) => {
       this.map.setFeatureState({ source: SRC.routes, id }, { selected: r.id === this.selectedId })
     })
-    this.setSource(SRC.riskSegments, route ? riskSegmentsCollection(route) : emptyCollection())
-    this.setSource(SRC.checkpoints, route ? checkpointsCollection(route) : emptyCollection())
+    this.setSource(SRC.riskSegments, route ? riskSegmentsCollection(route, this.theme) : emptyCollection())
+    this.setSource(SRC.checkpoints, route ? checkpointsCollection(route, this.theme) : emptyCollection())
     this.setSource(SRC.restStops, route ? restStopsCollection(route) : emptyCollection())
   }
 

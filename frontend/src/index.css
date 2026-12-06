@@ -1,7 +1,86 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-title: 16px;
+  --text-title--line-height: 22px;
+  --text-heading: 20px;
+  --text-heading--line-height: 26px;
+  --text-display: 28px;
+  --text-display--line-height: 34px;
+
+  --radius-*: initial;
+  --radius-control: 6px;
+  --radius-float: 8px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-float: 0 1px 2px rgb(15 23 42 / 0.1), 0 4px 12px rgb(15 23 42 / 0.12);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-lg: 1024px;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-control: var(--control-line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+}
+
+:root[data-theme='light'] {
+  --canvas: #f6f7f9;
+  --surface: #fcfcfd;
+  --line: #e4e7ec;
+  --control-line: #7b8799;
+  --ink: #0f172a;
+  --ink-2: #475467;
+  --ink-3: #667085;
+  --hover: #f0f2f5;
+  --selected: #eaeef4;
+  --focus: #1d4ed8;
+  --danger: #b42318;
+  --inverse: #0f172a;
+  --on-inverse: #fcfcfd;
+  --map-scrim: rgb(15 23 42 / 0.32);
+}
+
+:root[data-theme='dark'] {
+  --canvas: #0b0f14;
+  --surface: #11161d;
+  --line: #232b36;
+  --control-line: #6b7788;
+  --ink: #e6eaf0;
+  --ink-2: #a9b3c1;
+  --ink-3: #8a95a5;
+  --hover: #19212b;
+  --selected: #1d2733;
+  --focus: #6ea8ff;
+  --danger: #ff8a7d;
+  --inverse: #e6eaf0;
+  --on-inverse: #0b0f14;
+  --map-scrim: rgb(0 0 0 / 0.5);
 }
 
 html,
@@ -12,69 +91,128 @@ body,
 
 body {
   margin: 0;
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--canvas);
+  color: var(--ink);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
 }
 
-.rc-range {
-  appearance: none;
-  height: 1.25rem;
-  background: transparent;
+::selection {
+  background: color-mix(in srgb, var(--focus) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input,
+button,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
   cursor: pointer;
 }
-.rc-range::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 9999px;
-  background: #cbd5e1;
-}
-.rc-range::-moz-range-track {
-  height: 6px;
-  border-radius: 9999px;
-  background: #cbd5e1;
-}
-.rc-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -6px;
-  border-radius: 9999px;
-  border: 3px solid #fff;
-  background: #1d4ed8;
-  box-shadow: 0 0 0 1px #1d4ed8;
-}
-.rc-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  border: 3px solid #fff;
-  background: #1d4ed8;
-  box-shadow: 0 0 0 1px #1d4ed8;
-}
-.rc-range:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 4px;
-  border-radius: 9999px;
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-line) transparent;
 }
 
-.rc-tooltip {
-  pointer-events: none;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-.rc-popup {
-  font-size: 12px;
-  line-height: 1.45;
-  min-width: 190px;
+
+@keyframes rc-skeleton {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
 }
-.rc-popup-title {
-  font-weight: 600;
-}
-.rc-popup-muted {
-  color: #475569;
-  margin-bottom: 2px;
-}
-.rc-popup-risk {
-  margin-top: 6px;
-  padding: 3px 6px;
+
+.rc-skeleton {
+  background: var(--hover);
   border-radius: 4px;
-  font-weight: 600;
+  animation: rc-skeleton 900ms ease-in-out infinite alternate;
 }
+
+.maplibregl-ctrl-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+}
+.maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--line);
+}
+:root[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+  color: var(--ink-2) !important;
+  font-size: 12px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--ink-2) !important;
+}
+.maplibregl-popup-content {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+  padding: 12px;
+  font-family: var(--font-sans);
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--surface);
+}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--surface);
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--surface);
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--surface);
+}
+.maplibregl-popup-close-button {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  color: var(--ink-2);
+  border-radius: 6px;
+}
+
+@custom-variant selected (&[data-selected]);
+@custom-variant hovered (&[data-hovered]);
+@custom-variant pressed (&[data-pressed]);
+@custom-variant unavailable (&[data-disabled]);
+@custom-variant invalid (&[data-invalid]);
+@custom-variant expanded (&[data-expanded]);
+@custom-variant focus-ring (&[data-focus-visible]);

@@ -1,8 +1,9 @@
 import type { Feature, FeatureCollection as Collection, GeoJsonProperties } from 'geojson'
 
 import type { Position, Route } from '../../api/types'
-import { LEVEL_COLOR } from '../../lib/risk'
+import { riskColor } from '../../lib/risk'
 import { splitRouteByWindows } from '../../lib/segments'
+import type { Theme } from '../../lib/theme'
 
 const collection = (features: Feature[]): Collection => ({ type: 'FeatureCollection', features })
 
@@ -23,7 +24,7 @@ export function routesCollection(routes: readonly Route[]): Collection {
   )
 }
 
-export function riskSegmentsCollection(route: Route): Collection {
+export function riskSegmentsCollection(route: Route, theme: Theme): Collection {
   const windows = route.checkpoints.map((cp) => ({
     startMile: cp.window_start_mile,
     endMile: cp.window_end_mile,
@@ -34,16 +35,16 @@ export function riskSegmentsCollection(route: Route): Collection {
       return {
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: segment.coordinates },
-        properties: { id: segment.windowIndex, color: LEVEL_COLOR[level] },
+        properties: { id: segment.windowIndex, color: riskColor(level, theme) },
       }
     }),
   )
 }
 
-export function checkpointsCollection(route: Route): Collection {
+export function checkpointsCollection(route: Route, theme: Theme): Collection {
   return collection(
     route.checkpoints.map((cp) =>
-      point(cp.index, [cp.lon, cp.lat], { color: LEVEL_COLOR[cp.risk.level], index: cp.index }),
+      point(cp.index, [cp.lon, cp.lat], { color: riskColor(cp.risk.level, theme), index: cp.index }),
     ),
   )
 }

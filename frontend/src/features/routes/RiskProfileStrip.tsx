@@ -1,6 +1,6 @@
 import type { Route } from '../../api/types'
 import { formatMiles } from '../../lib/format'
-import { LEVEL_COLOR, LEVEL_LABEL } from '../../lib/risk'
+import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 
 interface Props {
   route: Route
@@ -65,7 +65,7 @@ export function RiskProfileStrip({ route, hoveredCheckpoint, onHover }: Props) {
             style={{
               left: `${((cp.window_start_mile / total) * 100).toFixed(3)}%`,
               width: `${(((cp.window_end_mile - cp.window_start_mile) / total) * 100).toFixed(3)}%`,
-              backgroundColor: LEVEL_COLOR[cp.risk.level],
+              backgroundColor: riskVar(cp.risk.level),
               opacity: hoveredCheckpoint === null || hoveredCheckpoint === cp.index ? 1 : 0.55,
             }}
           />

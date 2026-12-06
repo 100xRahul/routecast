@@ -1,6 +1,6 @@
 import type { Checkpoint } from '../../api/types'
 import { formatDateTimeZone, formatNumber } from '../../lib/format'
-import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TEXT_ON_COLOR } from '../../lib/risk'
+import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 
 function line(parent: HTMLElement, text: string, className = '') {
   const el = document.createElement('div')
@@ -23,8 +23,8 @@ export function checkpointPopupContent(checkpoint: Checkpoint, routeName: string
   line(root, `${formatNumber(weather.temperature_f, 0)}°F · ${weather.description}`)
   const badge = document.createElement('div')
   badge.className = 'rc-popup-risk'
-  badge.style.backgroundColor = LEVEL_COLOR[risk.level]
-  badge.style.color = LEVEL_TEXT_ON_COLOR[risk.level]
+  badge.style.backgroundColor = riskVar(risk.level)
+  badge.style.color = 'var(--surface)'
   badge.textContent = `${LEVEL_LABEL[risk.level]}: ${risk.summary}`
   root.appendChild(badge)
   return root

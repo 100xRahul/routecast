@@ -5,12 +5,11 @@ import { SegmentedControl } from '../../components/SegmentedControl'
 import { formatSliderTime } from '../../lib/format'
 import { Legend } from '../heatmap/Legend'
 import { FRAME_COUNT, LAST_HOUR, playback, useHour } from '../heatmap/playback'
-import { HEATMAP_MODES, type HeatmapMode, type HeatmapModeConfig } from '../heatmap/ramps'
+import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
 
 const FRAME_INTERVAL_MS = 250
 const HOUR_MS = 3_600_000
 const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48]
-const MODE_OPTIONS = HEATMAP_MODES.map(({ id, label }) => ({ value: id, label }))
 
 interface HeatmapStatus {
   loading: boolean
@@ -21,6 +20,7 @@ interface HeatmapStatus {
 interface Props {
   plan: PlanResponse
   mode: HeatmapModeConfig
+  modes: readonly HeatmapModeConfig[]
   onModeChange: (mode: HeatmapMode) => void
   visible: boolean
   onVisibleChange: (visible: boolean) => void
@@ -38,7 +38,7 @@ const KEY_STEPS: Record<string, (hour: number) => number> = {
   End: () => LAST_HOUR,
 }
 
-export function Timeline({ plan, mode, onModeChange, visible, onVisibleChange, status }: Props) {
+export function Timeline({ plan, mode, modes, onModeChange, visible, onVisibleChange, status }: Props) {
   const hour = useHour()
   const [playing, setPlaying] = useState(false)
   const zone = plan.inputs.origin.timezone
@@ -77,7 +77,7 @@ export function Timeline({ plan, mode, onModeChange, visible, onVisibleChange, s
         <SegmentedControl
           legend="Heatmap layer"
           hideLegend
-          options={MODE_OPTIONS}
+          options={modes.map(({ id, label }) => ({ value: id, label }))}
           value={mode.id}
           onChange={onModeChange}
           disabled={status.loading || status.error !== null}

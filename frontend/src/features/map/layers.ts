@@ -1,12 +1,8 @@
 import type { FeatureCollection } from 'geojson'
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 
-import {
-  ROUTE_CASING_COLOR,
-  ROUTE_OTHER_COLOR,
-  ROUTE_OTHER_HOVER_COLOR,
-  ROUTE_SELECTED_OUTLINE,
-} from '../../lib/risk'
+import type { Theme } from '../../lib/theme'
+import { MAP_COLORS } from './mapTheme'
 
 export const SRC = {
   routes: 'routes',
@@ -36,7 +32,8 @@ const zoomScaled = (low: number, high: number): ExpressionSpecification => [
 
 const levelColor: ExpressionSpecification = ['get', 'color']
 
-export function addMapLayers(map: MapLibreMap): void {
+export function addMapLayers(map: MapLibreMap, theme: Theme): void {
+  const colors = MAP_COLORS[theme]
   for (const id of Object.values(SRC)) {
     map.addSource(id, { type: 'geojson', data: empty, promoteId: 'id' })
   }
@@ -48,7 +45,7 @@ export function addMapLayers(map: MapLibreMap): void {
     source: SRC.routes,
     layout: line,
     paint: {
-      'line-color': ROUTE_CASING_COLOR,
+      'line-color': colors.alternateCasing,
       'line-width': ['case', state('hover'), 9, 7],
       'line-opacity': ['case', state('selected'), 0, 0.9],
     },
@@ -59,7 +56,7 @@ export function addMapLayers(map: MapLibreMap): void {
     source: SRC.routes,
     layout: line,
     paint: {
-      'line-color': ['case', state('hover'), ROUTE_OTHER_HOVER_COLOR, ROUTE_OTHER_COLOR],
+      'line-color': ['case', state('hover'), colors.alternateHover, colors.alternate],
       'line-width': ['case', state('hover'), 5, 4],
       'line-opacity': ['case', state('selected'), 0, 1],
     },
@@ -76,14 +73,14 @@ export function addMapLayers(map: MapLibreMap): void {
     type: 'line',
     source: SRC.riskSegments,
     layout: line,
-    paint: { 'line-color': ROUTE_SELECTED_OUTLINE, 'line-width': 9, 'line-opacity': 0.9 },
+    paint: { 'line-color': colors.routeCasing, 'line-width': 9, 'line-opacity': 0.9 },
   })
   map.addLayer({
     id: 'risk-casing',
     type: 'line',
     source: SRC.riskSegments,
     layout: line,
-    paint: { 'line-color': ROUTE_CASING_COLOR, 'line-width': 7 },
+    paint: { 'line-color': colors.markerStroke, 'line-width': 7 },
   })
   map.addLayer({
     id: 'risk-line',
@@ -129,7 +126,7 @@ export function addMapLayers(map: MapLibreMap): void {
     source: SRC.trucks,
     filter: ['==', ['get', 'selected'], 0],
     paint: {
-      'circle-color': ROUTE_OTHER_COLOR,
+      'circle-color': colors.alternate,
       'circle-radius': 6,
       'circle-stroke-color': '#FFFFFF',
       'circle-stroke-width': 2,

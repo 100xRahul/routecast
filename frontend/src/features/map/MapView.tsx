@@ -4,10 +4,10 @@ import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
 import type { HeatmapResponse, PlanResponse } from '../../api/types'
+import { useTheme } from '../../lib/theme'
 import type { HeatmapModeConfig } from '../heatmap/ramps'
 import { MapController, type MapHandlers } from './MapController'
-
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+import { BASEMAP_STYLE } from './mapTheme'
 const US_CENTER: [number, number] = [-98.35, 39.5]
 
 export interface FocusRequest {
@@ -29,6 +29,9 @@ interface Props extends MapHandlers {
 export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
+  const theme = useTheme()
+  const themeRef = useRef(theme)
+  const mapRef = useRef<maplibregl.Map | null>(null)
   const [controller, setController] = useState<MapController | null>(null)
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export function MapView(props: Props) {
     }
     const map = new maplibregl.Map({
       container: container.current,
-      style: STYLE_URL,
+      style: BASEMAP_STYLE[themeRef.current],
       center: US_CENTER,
       zoom: 3.6,
       attributionControl: {
@@ -50,6 +53,7 @@ export function MapView(props: Props) {
           '<a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">Valhalla</a> routing · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> weather · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
       },
     })
+    mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     const resizer = new ResizeObserver(() => {
       map.resize()
@@ -57,22 +61,27 @@ export function MapView(props: Props) {
     resizer.observe(container.current)
     let created: MapController | null = null
     map.on('load', () => {
-      created = new MapController(map, {
-        onSelectRoute: (id) => {
-          latest.current.onSelectRoute(id)
+      created = new MapController(
+        map,
+        {
+          onSelectRoute: (id) => {
+            latest.current.onSelectRoute(id)
+          },
+          onHoverRoute: (id) => {
+            latest.current.onHoverRoute(id)
+          },
+          onHoverCheckpoint: (index) => {
+            latest.current.onHoverCheckpoint(index)
+          },
         },
-        onHoverRoute: (id) => {
-          latest.current.onHoverRoute(id)
-        },
-        onHoverCheckpoint: (index) => {
-          latest.current.onHoverCheckpoint(index)
-        },
-      })
+        themeRef.current,
+      )
       setController(created)
     })
     return () => {
       resizer.disconnect()
       created?.dispose()
+      mapRef.current = null
       map.remove()
     }
   }, [])
@@ -87,6 +96,19 @@ export function MapView(props: Props) {
     mode,
     heatmapVisible,
   } = props
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!controller || !map || themeRef.current === theme) {
+      return
+    }
+    themeRef.current = theme
+    void map.once('style.load', () => {
+      const { heatmap: data, mode: current, heatmapVisible: visible } = latest.current
+      controller.restyle(theme, data ?? null, current, visible)
+    })
+    map.setStyle(BASEMAP_STYLE[theme])
+  }, [controller, theme])
 
   useEffect(() => {
     controller?.setPlan(plan, latest.current.selectedRouteId)

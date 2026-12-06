@@ -1,4 +1,4 @@
-import { LEVEL_COLOR, LEVEL_LABEL, RISK_LEVELS } from '../../lib/risk'
+import { LEVEL_LABEL, RISK_LEVELS, riskVar } from '../../lib/risk'
 import { type HeatmapModeConfig, rampGradientCss } from './ramps'
 
 export function Legend({ mode }: { mode: HeatmapModeConfig }) {
@@ -7,7 +7,7 @@ export function Legend({ mode }: { mode: HeatmapModeConfig }) {
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700" aria-label="Risk legend">
         {RISK_LEVELS.map((level) => (
           <li key={level} className="flex items-center gap-1.5">
-            <span className="size-3 rounded-sm" style={{ backgroundColor: LEVEL_COLOR[level] }} />
+            <span className="size-3 rounded-sm" style={{ backgroundColor: riskVar(level) }} />
             {LEVEL_LABEL[level]}
           </li>
         ))}

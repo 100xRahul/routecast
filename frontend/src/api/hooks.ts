@@ -40,7 +40,7 @@ export function useHeatmap(plan: PlanResponse | null) {
       }
       return api.heatmap(
         {
-          corridor: plan.corridor,
+          corridor: { lines: plan.corridor.lines },
           start_utc: plan.heatmap_start_utc,
           load_weight_lb: plan.inputs.load_weight_lb,
         },

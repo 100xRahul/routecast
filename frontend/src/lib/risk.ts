@@ -1,15 +1,7 @@
 import type { RiskLevel } from '../api/types'
+import type { Theme } from './theme'
 
-/** Shared risk palette (AGENTS.md). Index = `level_index`. */
 export const RISK_LEVELS: readonly RiskLevel[] = ['low', 'moderate', 'high', 'severe', 'no_travel']
-
-export const LEVEL_COLOR: Record<RiskLevel, string> = {
-  low: '#2E9E5B',
-  moderate: '#E8B10E',
-  high: '#F07C1D',
-  severe: '#D62F2F',
-  no_travel: '#5B1A7A',
-}
 
 export const LEVEL_LABEL: Record<RiskLevel, string> = {
   low: 'Low',
@@ -19,20 +11,35 @@ export const LEVEL_LABEL: Record<RiskLevel, string> = {
   no_travel: 'No Travel',
 }
 
-/** Text colour that keeps >= 4.5:1 contrast on the level colour. */
-export const LEVEL_TEXT_ON_COLOR: Record<RiskLevel, string> = {
-  low: '#FFFFFF',
-  moderate: '#1F2937',
-  high: '#1F2937',
-  severe: '#FFFFFF',
-  no_travel: '#FFFFFF',
+/*
+ * The only place risk colours are defined. Chosen with a Machado 2009 simulation of protanopia,
+ * deuteranopia and tritanopia plus greyscale: Moderate to No Travel get strictly lower
+ * lightness, adjacent levels keep CIEDE2000 >= 10 under every simulation (minimum 10.9 in
+ * light, 12.7 in dark), and every swatch has >= 3:1 against that theme's surface and canvas.
+ * One palette cannot do this against both a light and a dark surface, so each theme has its own.
+ */
+export const RISK_PALETTE: Record<Theme, Record<RiskLevel, string>> = {
+  light: {
+    low: '#1A6C64',
+    moderate: '#B78411',
+    high: '#A4580A',
+    severe: '#A0022E',
+    no_travel: '#42056A',
+  },
+  dark: {
+    low: '#15BCAE',
+    moderate: '#FEE494',
+    high: '#FD962D',
+    severe: '#FC2A54',
+    no_travel: '#6D52B9',
+  },
 }
 
-/** Route identity colours: blues/greys only, never the risk palette. */
-export const ROUTE_SELECTED_OUTLINE = '#0B1F4D'
-export const ROUTE_OTHER_COLOR = '#7A8CA8'
-export const ROUTE_OTHER_HOVER_COLOR = '#2F5FD0'
-export const ROUTE_CASING_COLOR = '#FFFFFF'
+export const riskColor = (level: RiskLevel, theme: Theme): string => RISK_PALETTE[theme][level]
+
+/** CSS custom property set on the root element by the theme store. */
+export const riskVarName = (level: RiskLevel): string => `--risk-${level.replace('_', '-')}`
+export const riskVar = (level: RiskLevel): string => `var(${riskVarName(level)})`
 
 export function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16)
