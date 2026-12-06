@@ -1,8 +1,8 @@
 import type { HeatmapResponse } from '../../api/types'
-import { type PaintedFrame, paintFrame } from './paint'
+import { EDGE_PAD_CELLS, type PaintedFrame, paintFrame } from './paint'
 import type { HeatmapModeConfig } from './ramps'
 
-const TARGET_PIXELS = 360
+const TARGET_PIXELS = 640
 const WARM_CHUNK = 6
 
 export class FrameCache {
@@ -18,9 +18,10 @@ export class FrameCache {
     private readonly mode: HeatmapModeConfig,
   ) {
     const { cols, rows } = heatmap.grid
-    this.factor = Math.max(1, Math.round(TARGET_PIXELS / Math.max(cols, rows)))
-    this.width = cols * this.factor
-    this.height = rows * this.factor
+    const padded = EDGE_PAD_CELLS * 2
+    this.factor = Math.max(1, Math.round(TARGET_PIXELS / (Math.max(cols, rows) + padded)))
+    this.width = (cols + padded) * this.factor
+    this.height = (rows + padded) * this.factor
     this.frameCount = heatmap.times_utc.length
   }
 

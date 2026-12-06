@@ -4,6 +4,7 @@ import type { HeatmapResponse } from '../../api/types'
 import type { Theme } from '../../lib/theme'
 import { cellText } from '../heatmap/cellValue'
 import { FrameCache } from '../heatmap/frameCache'
+import { paddedBounds } from '../heatmap/paint'
 import { HEATMAP_OPACITY, type HeatmapModeConfig } from '../heatmap/ramps'
 
 const SOURCE_ID = 'heatmap'
@@ -67,7 +68,7 @@ export class HeatmapOverlay {
     this.layerName = mode.apiLayer
     this.cache = heatmap ? new FrameCache(heatmap, mode) : null
     if (heatmap && this.cache) {
-      const { west, south, east, north } = heatmap.grid.bounds
+      const { west, south, east, north } = paddedBounds(heatmap.grid)
       this.canvas.width = this.cache.width
       this.canvas.height = this.cache.height
       this.source.setCoordinates([

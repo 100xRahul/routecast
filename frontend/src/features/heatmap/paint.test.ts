@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HeatmapGrid, HeatmapLayer } from '../../api/types'
-import { paintFrame } from './paint'
+import { EDGE_PAD_CELLS, paddedBounds, paintFrame } from './paint'
 import { type Ramp, sampleRamp } from './ramps'
 
 const grid: HeatmapGrid = {
@@ -28,21 +28,36 @@ const ramp: Ramp = {
 const pixel = (rgba: Uint8ClampedArray, x: number) => [...rgba.slice(x * 4, x * 4 + 4)]
 
 describe('paintFrame', () => {
-  it('paints one pixel per grid cell with transparent non-corridor cells', () => {
-    const frame = paintFrame(grid, risk, 0, ramp, 1)
-    expect(frame.width).toBe(3)
-    expect(pixel(frame.rgba, 0)[3]).toBe(0)
-    expect(pixel(frame.rgba, 1)).toEqual([0, 0, 0, 0])
-    expect(pixel(frame.rgba, 2)).toEqual([200, 100, 50, Math.round(0.8 * 255)])
+  const factor = 6
+  const frame = paintFrame(grid, risk, 0, ramp, factor)
+  const centreRow = Math.floor(frame.height / 2)
+  const alphaAt = (x: number) => pixel(frame.rgba, centreRow * frame.width + x)[3] ?? 0
+
+  it('draws at several times the grid resolution, padded so the corridor can fade out', () => {
+    expect(frame.width).toBe((grid.cols + 2 * EDGE_PAD_CELLS) * factor)
+    expect(frame.height).toBe((grid.rows + 2 * EDGE_PAD_CELLS) * factor)
+    expect(paddedBounds(grid).west).toBeLessThan(grid.bounds.west)
   })
 
-  it('upscales smoothly: edges fade out while colour stays the ramp colour', () => {
-    const frame = paintFrame(grid, risk, 0, ramp, 4)
-    expect(frame.width).toBe(12)
-    const alphas = Array.from({ length: 12 }, (_, x) => pixel(frame.rgba, x)[3] ?? 0)
-    expect(alphas.at(-1)).toBeGreaterThan(alphas.at(-5) ?? 0)
-    expect(alphas.some((a) => a > 0 && a < 0.8 * 255)).toBe(true)
-    expect(pixel(frame.rgba, 11).slice(0, 3)).toEqual([200, 100, 50])
+  it('is transparent at the image edge and keeps the ramp colour where it is visible', () => {
+    expect(alphaAt(0)).toBe(0)
+    expect(alphaAt(frame.width - 1)).toBe(0)
+    const strongest = Array.from({ length: frame.width }, (_, x) => x).reduce((a, b) =>
+      alphaAt(b) > alphaAt(a) ? b : a,
+    )
+    expect(pixel(frame.rgba, centreRow * frame.width + strongest).slice(0, 3)).toEqual([200, 100, 50])
+  })
+
+  it('falls off smoothly past the corridor: no step between neighbouring pixels', () => {
+    const alphas = Array.from({ length: frame.width }, (_, x) => alphaAt(x))
+    const steepest = Math.max(...alphas.slice(1).map((a, i) => Math.abs(a - (alphas[i] ?? 0))))
+    expect(steepest).toBeLessThan(0.8 * 255 * 0.2)
+  })
+
+  it('shows the empty cell between two corridor cells as lower, not as a hole', () => {
+    const middle = alphaAt(Math.floor(frame.width / 2))
+    expect(middle).toBeGreaterThan(0)
+    expect(middle).toBeLessThan(Math.max(...Array.from({ length: frame.width }, (_, x) => alphaAt(x))))
   })
 })
 

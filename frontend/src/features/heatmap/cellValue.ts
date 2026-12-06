@@ -1,8 +1,7 @@
 import type { HeatmapGrid, HeatmapLayerName, HeatmapResponse } from '../../api/types'
 import { formatNumber } from '../../lib/format'
+import { mercatorY } from '../../lib/geo'
 import { LEVEL_LABEL, levelForScore } from '../../lib/risk'
-
-const mercatorY = (latDeg: number): number => Math.log(Math.tan(Math.PI / 4 + (latDeg * Math.PI) / 360))
 
 function cellOffset(grid: HeatmapGrid, lon: number, lat: number): number | null {
   const { west, south, east, north } = grid.bounds
