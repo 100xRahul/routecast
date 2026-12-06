@@ -34,6 +34,7 @@ import {
 interface Props {
   value: string
   timeZone: string | undefined
+  hasOrigin: boolean
   onChange: (local: string) => void
   error?: string
   wantsFocus: boolean
@@ -46,7 +47,15 @@ const SHORTCUTS = [
   { label: '+1 h', hours: 1 },
 ]
 
-export function DepartureField({ value, timeZone, onChange, error, wantsFocus, onFocused }: Props) {
+export function DepartureField({
+  value,
+  timeZone,
+  hasOrigin,
+  onChange,
+  error,
+  wantsFocus,
+  onFocused,
+}: Props) {
   const root = useRef<HTMLDivElement>(null)
   const picked = toDepartureValue(value, timeZone)
   const window = timeZone ? departureWindow(timeZone) : null
@@ -54,7 +63,7 @@ export function DepartureField({ value, timeZone, onChange, error, wantsFocus, o
     timeZone && picked && 'offset' in picked ? formatZoneName(timeZone, picked.toDate().getTime()) : null
   const helper = zoneName
     ? `Wall-clock time at the origin: ${zoneName}. ${WINDOW_TEXT}`
-    : "Choose an origin first. Departure uses the origin's local time."
+    : `${hasOrigin ? '' : 'Choose an origin first. '}Departure uses the origin's local time.`
 
   useEffect(() => {
     if (wantsFocus) {

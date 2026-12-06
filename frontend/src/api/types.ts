@@ -38,8 +38,14 @@ export interface ApiErrorBody {
   error: {
     code: ApiErrorCode
     message: string
-    details?: Record<string, string[]>
+    /** Field name to messages; `retry_after_s` on an upstream rate limit is whole seconds. */
+    details?: Record<string, string[] | number>
   }
+}
+
+export interface HealthResponse {
+  status: 'ok'
+  limits: { max_trip_miles: number }
 }
 
 // ---- geocode ------------------------------------------------------------------------------

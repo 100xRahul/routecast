@@ -1,7 +1,8 @@
 import { ChevronDown } from 'lucide-react'
+import { useState } from 'react'
 import { Button, Disclosure, DisclosurePanel, Heading } from 'react-aria-components'
 
-import { LABEL } from '../../components/ui/field'
+import { ERROR, LABEL } from '../../components/ui/field'
 import { Segmented } from '../../components/ui/Segmented'
 import { Toggle } from '../../components/ui/Toggle'
 import type { IntervalMiles } from './validation'
@@ -12,6 +13,7 @@ interface Props {
   onInterval: (value: IntervalMiles) => void
   onHos: (value: boolean) => void
   defaultOpen: boolean
+  error?: string
 }
 
 const INTERVALS = [
@@ -20,9 +22,10 @@ const INTERVALS = [
   { value: 50, label: '50 mi' },
 ] as const satisfies readonly { value: IntervalMiles; label: string }[]
 
-export function OptionsSection({ intervalMiles, applyHos, onInterval, onHos, defaultOpen }: Props) {
+export function OptionsSection({ intervalMiles, applyHos, onInterval, onHos, defaultOpen, error }: Props) {
+  const [open, setOpen] = useState(defaultOpen)
   return (
-    <Disclosure defaultExpanded={defaultOpen} className="group">
+    <Disclosure isExpanded={open || Boolean(error)} onExpandedChange={setOpen} className="group">
       <Heading className="m-0">
         <Button
           slot="trigger"
@@ -49,6 +52,11 @@ export function OptionsSection({ intervalMiles, applyHos, onInterval, onHos, def
               value={intervalMiles}
               onChange={onInterval}
             />
+            {error ? (
+              <p role="alert" className={ERROR}>
+                {error}
+              </p>
+            ) : null}
           </div>
           <Toggle isSelected={applyHos} onChange={onHos}>
             <span className="block font-medium">Hours of service breaks</span>

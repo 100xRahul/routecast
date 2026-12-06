@@ -1,9 +1,11 @@
 import { ArrowUpDown } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 
+import { useHealth } from '../../api/hooks'
 import type { PlanRequest } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Tip } from '../../components/ui/Tip'
+import { formatInt } from '../../lib/format'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { currentLocalText } from './departure'
 import { DepartureField } from './DepartureField'
@@ -33,6 +35,7 @@ export function TripForm({
   const id = useId()
   const [clientErrors, setClientErrors] = useState<FieldErrors | null>(null)
   const roomy = useMediaQuery('(min-width: 768px)')
+  const limits = useHealth().data?.limits
   const errors = { ...serverErrors, ...clientErrors }
 
   const set = (patch: Partial<TripFormValues>) => {
@@ -101,11 +104,17 @@ export function TripForm({
             set({ destination })
           }}
           error={errors.destination}
+          hint={
+            limits
+              ? `Trips up to ${formatInt(limits.max_trip_miles)} miles apart in a straight line.`
+              : undefined
+          }
         />
       </div>
       <DepartureField
         value={values.departureLocal}
         timeZone={values.origin?.timezone}
+        hasOrigin={values.origin !== null}
         onChange={(departureLocal) => {
           set({ departureLocal })
         }}
@@ -122,6 +131,7 @@ export function TripForm({
       />
       <OptionsSection
         defaultOpen={roomy}
+        error={errors.interval_miles}
         intervalMiles={values.intervalMiles}
         applyHos={values.applyHos}
         onInterval={(intervalMiles) => {

@@ -23,6 +23,7 @@ interface Props {
   value: Place | null
   onChange: (place: Place | null) => void
   error?: string
+  hint?: string
 }
 
 type Option = Place & { id: string; name?: string }
@@ -49,7 +50,7 @@ function RailMark({ kind }: { kind: Props['kind'] }) {
   )
 }
 
-export function PlaceField({ label, kind, value, onChange, error }: Props) {
+export function PlaceField({ label, kind, value, onChange, error, hint }: Props) {
   const [draft, setDraft] = useState('')
   const search = usePlaceSearch(draft)
   const options = (search.searching ? search.results : readRecentPlaces()).map(toOption)
@@ -103,6 +104,11 @@ export function PlaceField({ label, kind, value, onChange, error }: Props) {
           autoCapitalize="words"
         />
         {error ? <FieldError className={ERROR}>{error}</FieldError> : null}
+        {hint && !error ? (
+          <Text slot="description" className="mt-1 block text-small text-ink-3">
+            {hint}
+          </Text>
+        ) : null}
         <Popover className="w-(--trigger-width) overflow-auto rounded-float border border-line bg-surface shadow-float">
           <ListBox
             className="max-h-72 p-1 outline-none"

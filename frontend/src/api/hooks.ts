@@ -21,6 +21,14 @@ export function useGeocode(query: string) {
 
 const RULES_STALE_MS = 60 * 60_000
 
+export function useHealth() {
+  return useQuery({
+    queryKey: ['health'],
+    queryFn: ({ signal }) => api.health(signal),
+    staleTime: Infinity,
+  })
+}
+
 export function useRules(loadWeightLb: number | null) {
   return useQuery({
     queryKey: ['rules', loadWeightLb],
