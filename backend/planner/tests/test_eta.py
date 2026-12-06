@@ -1,3 +1,4 @@
+import itertools
 import math
 
 import pytest
@@ -22,7 +23,7 @@ class TestDriveProfile:
         cum = [0.0, 2.0, 2.0, 6.0]
         profile = eta.drive_time_profile(cum, [man(0, 1, 50), man(1, 3, 50)], 200)
         assert profile[-1] == pytest.approx(200)
-        assert all(a <= b for a, b in zip(profile, profile[1:], strict=False))
+        assert all(a <= b for a, b in itertools.pairwise(profile))
 
     def test_interpolation_both_ways(self):
         cum = [0.0, 10.0, 20.0]

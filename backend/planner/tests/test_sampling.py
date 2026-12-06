@@ -1,3 +1,4 @@
+import itertools
 import math
 
 import pytest
@@ -26,7 +27,7 @@ def test_windows_tile_the_route(interval, total):
     assert cps[0].window_start_mile == 0.0
     assert cps[-1].window_end_mile == total
     assert cps[-1].is_destination and not any(c.is_destination for c in cps[:-1])
-    for a, b in zip(cps, cps[1:], strict=False):
+    for a, b in itertools.pairwise(cps):
         assert a.window_end_mile == b.window_start_mile
     assert math.isclose(sum(c.window_miles for c in cps), total)
 
