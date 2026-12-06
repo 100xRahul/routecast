@@ -1,15 +1,15 @@
-import type { Ref } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import type { PlanResponse, Route } from '../../api/types'
 import { InlineDetail } from '../detail/InlineDetail'
+import { scrollParent } from '../shell/scroll'
 import type { useInspection } from '../trip/useInspection'
 import type { useTrip } from '../trip/useTrip'
 import { Comparison } from './Comparison'
 import { DepartureComparison } from './DepartureComparison'
 import { Itinerary } from './Itinerary'
 import { StaleNotice } from './StaleNotice'
-import { VerdictCore, VerdictMore } from './Verdict'
+import { Verdict } from './Verdict'
 
 type Trip = ReturnType<typeof useTrip>
 type Inspect = ReturnType<typeof useInspection>
@@ -17,12 +17,12 @@ type Inspect = ReturnType<typeof useInspection>
 interface Props {
   trip: Trip
   inspect: Inspect
-  comparisonRef: Ref<HTMLElement>
+  comparisonRef: (element: HTMLElement | null) => void
   phone: boolean
   plan: PlanResponse
   route: Route
   onChangeDeparture: () => void
-  onCompare: () => void
+  onSelectRoute: (routeId: string) => void
   onChoose: (routeId: string, checkpointIndex: number) => void
 }
 
@@ -30,10 +30,66 @@ interface Props {
 function useFocusResults({ focusResults, clearFocusRequest }: Trip) {
   useEffect(() => {
     if (focusResults) {
-      document.getElementById('verdict-title')?.focus()
+      document.getElementById('verdict-title')?.focus({ preventScroll: true })
       clearFocusRequest()
     }
   }, [focusResults, clearFocusRequest])
+}
+
+const FOCUS_ATTEMPTS = 6
+
+/** Back from a detail: the itinerary returns to where it was, and focus to the row that was open. */
+function useReturnToItinerary(detailOpen: boolean, inspect: Inspect) {
+  const itinerary = useRef<HTMLDivElement>(null)
+  const scrolled = useRef(0)
+  const wasOpen = useRef(detailOpen)
+  const { inspection } = inspect
+
+  useEffect(() => {
+    const scroller = scrollParent(itinerary.current)
+    if (!scroller || detailOpen) {
+      return
+    }
+    const remember = () => {
+      scrolled.current = scroller.scrollTop
+    }
+    scroller.addEventListener('scroll', remember, { passive: true })
+    return () => {
+      scroller.removeEventListener('scroll', remember)
+    }
+  }, [detailOpen])
+
+  useLayoutEffect(() => {
+    const returned = wasOpen.current && !detailOpen
+    wasOpen.current = detailOpen
+    if (!returned || !inspection) {
+      return
+    }
+    const scroller = scrollParent(itinerary.current)
+    if (scroller) {
+      scroller.scrollTop = scrolled.current
+    }
+    const selector =
+      inspection.kind === 'checkpoint'
+        ? `[data-checkpoint="${inspection.index.toString()}"]`
+        : `[data-stop="${inspection.index.toString()}"]`
+    let frame = 0
+    let attempts = 0
+    const focusRow = () => {
+      const row = itinerary.current?.querySelector<HTMLElement>(selector)
+      if (row) {
+        row.focus({ preventScroll: true })
+      } else if (attempts++ < FOCUS_ATTEMPTS) {
+        frame = requestAnimationFrame(focusRow)
+      }
+    }
+    focusRow()
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [detailOpen, inspection])
+
+  return itinerary
 }
 
 export function Results({
@@ -44,32 +100,35 @@ export function Results({
   comparisonRef,
   phone,
   onChangeDeparture,
-  onCompare,
+  onSelectRoute,
   onChoose,
 }: Props) {
   const winner = plan.routes.find((candidate) => candidate.id === plan.recommendation.route_id) ?? route
-  const detailOpen = phone && inspect.inspection !== null
+  const detailOpen = inspect.detailOpen && inspect.inspection !== null
+  const itinerary = useReturnToItinerary(detailOpen, inspect)
   useFocusResults(trip)
   return (
     <>
       {trip.stale ? <StaleNotice /> : null}
-      <VerdictCore
+      <Verdict
         plan={plan}
         route={winner}
+        phone={phone}
         onChangeDeparture={onChangeDeparture}
-        onCompare={onCompare}
         onInspect={(index) => {
           onChoose(winner.id, index)
         }}
       />
-      <VerdictMore plan={plan} />
       {trip.previous ? <DepartureComparison plan={plan} route={winner} previous={trip.previous} /> : null}
       <Comparison
         sectionRef={comparisonRef}
         plan={plan}
         selectedRouteId={route.id}
-        hoveredCheckpoint={inspect.hoveredCheckpoint}
-        onSelect={trip.setSelectedRouteId}
+        highlightedCheckpoint={
+          inspect.hoveredCheckpoint ??
+          (inspect.inspection?.kind === 'checkpoint' ? inspect.inspection.index : null)
+        }
+        onSelect={onSelectRoute}
         onHover={inspect.setHoveredRouteId}
         onPoint={(routeId, index) => {
           if (routeId === route.id) {
@@ -83,10 +142,10 @@ export function Results({
           plan={plan}
           route={route}
           inspection={inspect.inspection}
-          onBack={inspect.clearInspection}
+          onBack={inspect.closeDetail}
         />
       ) : null}
-      <div hidden={detailOpen}>
+      <div ref={itinerary} hidden={detailOpen}>
         <Itinerary
           key={route.id}
           route={route}

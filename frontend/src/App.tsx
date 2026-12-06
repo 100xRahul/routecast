@@ -1,24 +1,25 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useHeatmap } from './api/hooks'
 import { playback } from './features/heatmap/playback'
 import { type HeatmapMode, heatmapModes } from './features/heatmap/ramps'
 import type { RevealRequest } from './features/map/MapView'
 import { Panel } from './features/panel/Panel'
+import { PhoneActions } from './features/panel/PhoneActions'
 import { useLayoutMode } from './features/shell/layout'
+import { scrollToTop } from './features/shell/scroll'
 import { Shell } from './features/shell/Shell'
-import type { SnapName, SnapRequest } from './features/shell/snap'
+import type { SnapName } from './features/shell/snap'
+import { usePanelCollapsed } from './features/shell/usePanelCollapsed'
 import { restoreSession, saveSession } from './features/trip/session'
 import { useInspection } from './features/trip/useInspection'
 import { useTrip } from './features/trip/useTrip'
 import { EXAMPLE_TRIP } from './features/trip-form/exampleTrips'
 import { useTheme } from './lib/theme'
+import { useOnScreen } from './lib/useOnScreen'
 
 const MapView = lazy(() => import('./features/map/MapView').then((module) => ({ default: module.MapView })))
-const DetailLayer = lazy(() =>
-  import('./features/detail/DetailLayer').then((module) => ({ default: module.DetailLayer })),
-)
 const ForecastStrip = lazy(() =>
   import('./features/panel/ForecastStrip').then((module) => ({ default: module.ForecastStrip })),
 )
@@ -26,13 +27,17 @@ const Timeline = lazy(() =>
   import('./features/timeline/Timeline').then((module) => ({ default: module.Timeline })),
 )
 
+// Enough of the comparison on screen that its own rows, not the action bar, are the next step.
+const COMPARISON_SEEN_RATIO = 0.25
+
 export function App() {
-  const [snapRequest, setSnapRequest] = useState<SnapRequest | null>(null)
-  const requestSnap = useCallback((name: SnapName) => {
-    setSnapRequest((current) => ({ name, nonce: (current?.nonce ?? 0) + 1 }))
-  }, [])
   const [restored] = useState(restoreSession)
-  const inspect = useInspection(restored.session.inspection ?? null)
+  const [snap, setSnap] = useState<SnapName>(restored.session.plan ? 'half' : 'full')
+  const requestSnap = setSnap
+  const inspect = useInspection({
+    inspection: restored.session.inspection ?? null,
+    detailOpen: restored.session.detailOpen ?? true,
+  })
   const { clearInspection } = inspect
   const trip = useTrip(
     useCallback(() => {
@@ -41,12 +46,14 @@ export function App() {
     }, [requestSnap, clearInspection]),
     restored,
   )
-  const [map, setMap] = useState<MapLibreMap | null>(null)
+  const [, setMap] = useState<MapLibreMap | null>(null)
   const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null)
   const [wantsDepartureFocus, setWantsDepartureFocus] = useState(false)
   const [modeId, setModeId] = useState<HeatmapMode>(restored.session.mode ?? 'risk')
   const [heatmapVisible, setHeatmapVisible] = useState(true)
-  const comparison = useRef<HTMLElement>(null)
+  const [comparison, setComparison] = useState<HTMLElement | null>(null)
+  const comparisonSeen = useOnScreen(comparison, COMPARISON_SEEN_RATIO)
+  const [collapsed, setCollapsed] = usePanelCollapsed()
   const layout = useLayoutMode()
   const phone = layout === 'phone'
   const theme = useTheme()
@@ -67,54 +74,69 @@ export function App() {
     saveSession({ mode: modeId })
   }, [modeId])
   useEffect(() => {
-    saveSession({ inspection: inspect.inspection })
-  }, [inspect.inspection])
+    saveSession({ inspection: inspect.inspection, detailOpen: inspect.detailOpen })
+  }, [inspect.inspection, inspect.detailOpen])
   const heatmap = useHeatmap(plan)
   const route = plan?.routes.find((r) => r.id === selectedRouteId)
 
   const { setInspection } = inspect
+  /** The detail opens in the panel, so a panel that is hidden or at its smallest has to make room first. */
+  const showDetail = useCallback(
+    (lon: number, lat: number) => {
+      setCollapsed(false)
+      if (snap === 'peek') {
+        requestSnap('half')
+      }
+      setRevealRequest((current) => ({ lon, lat, nonce: (current?.nonce ?? 0) + 1 }))
+    },
+    [setCollapsed, snap, requestSnap],
+  )
   const inspectCheckpoint = useCallback(
     (routeId: string, index: number) => {
       const checkpoint = plan?.routes.find((r) => r.id === routeId)?.checkpoints[index]
       setInspection({ kind: 'checkpoint', index })
       if (checkpoint) {
-        setRevealRequest((current) => ({
-          lon: checkpoint.lon,
-          lat: checkpoint.lat,
-          nonce: (current?.nonce ?? 0) + 1,
-        }))
+        showDetail(checkpoint.lon, checkpoint.lat)
       }
     },
-    [plan, setInspection],
+    [plan, setInspection, showDetail],
   )
   const inspectStop = useCallback(
     (index: number) => {
       const stop = route?.rest_stops[index]
       setInspection({ kind: 'stop', index })
       if (stop) {
-        setRevealRequest((current) => ({ lon: stop.lon, lat: stop.lat, nonce: (current?.nonce ?? 0) + 1 }))
+        showDetail(stop.lon, stop.lat)
       }
     },
-    [route, setInspection],
+    [route, setInspection, showDetail],
   )
+
+  const { setSelectedRouteId } = trip
+  const selectRoute = useCallback(
+    (routeId: string) => {
+      if (routeId !== selectedRouteId) {
+        clearInspection()
+      }
+      setSelectedRouteId(routeId)
+    },
+    [selectedRouteId, clearInspection, setSelectedRouteId],
+  )
+  const choose = (routeId: string, index: number) => {
+    setSelectedRouteId(routeId)
+    inspectCheckpoint(routeId, index)
+  }
 
   const changeDeparture = () => {
     trip.setEditing(true)
     setWantsDepartureFocus(true)
     requestSnap('full')
   }
-  const choose = (routeId: string, index: number) => {
-    trip.setSelectedRouteId(routeId)
-    inspectCheckpoint(routeId, index)
-  }
   const compare = () => {
     requestSnap('full')
-    requestAnimationFrame(() => {
-      comparison.current?.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'start',
-      })
-    })
+    if (comparison) {
+      scrollToTop(comparison)
+    }
   }
   const fillExample = () => {
     trip.setValues((current) => ({
@@ -129,13 +151,13 @@ export function App() {
     changeDeparture()
   }
 
-  const renderDock = (snap: SnapName | null) =>
+  const renderDock = (dockSnap: SnapName | null) =>
     plan && route ? (
       <Suspense fallback={null}>
         <Timeline
           plan={plan}
           route={route}
-          condensed={phone && snap === 'full'}
+          condensed={phone && dockSnap === 'full'}
           mode={mode}
           modes={modes}
           onModeChange={setModeId}
@@ -162,7 +184,7 @@ export function App() {
     <Panel
       trip={trip}
       inspect={inspect}
-      comparisonRef={comparison}
+      comparisonRef={setComparison}
       phone={phone}
       strip={strip}
       departureFocus={wantsDepartureFocus}
@@ -170,59 +192,58 @@ export function App() {
         setWantsDepartureFocus(false)
       }}
       onChangeDeparture={changeDeparture}
-      onCompare={compare}
+      onSelectRoute={selectRoute}
       onChoose={choose}
       onFillExample={layout === 'desktop' ? fillExample : undefined}
     />
   )
 
+  const inspectedCheckpoint = inspect.inspection?.kind === 'checkpoint' ? inspect.inspection.index : null
+
   return (
-    <>
-      <Shell
-        layout={layout}
-        initialSnap={restored.session.plan ? 'half' : 'full'}
-        snapRequest={snapRequest}
-        renderPanel={renderPanel}
-        renderDock={renderDock}
-        strip={phone ? null : strip}
-        renderMap={(padding) => (
-          <Suspense fallback={null}>
-            <MapView
-              plan={plan}
-              selectedRouteId={selectedRouteId}
-              hoveredRouteId={inspect.hoveredRouteId}
-              hoveredCheckpoint={inspect.hoveredCheckpoint}
-              selectedCheckpoint={inspect.inspection?.kind === 'checkpoint' ? inspect.inspection.index : null}
-              revealRequest={revealRequest}
-              padding={padding}
-              heatmap={heatmap.data}
-              mode={mode}
-              heatmapVisible={heatmapVisible}
-              onMap={setMap}
-              onSelectRoute={trip.setSelectedRouteId}
-              onHoverRoute={inspect.setHoveredRouteId}
-              onHoverCheckpoint={inspect.setHoveredCheckpoint}
-              onInspectCheckpoint={(index) => {
-                if (selectedRouteId) {
-                  inspectCheckpoint(selectedRouteId, index)
-                }
-              }}
-              onInspectStop={inspectStop}
-            />
-          </Suspense>
-        )}
-      />
-      {plan && route && !phone ? (
+    <Shell
+      layout={layout}
+      snap={snap}
+      onSnap={setSnap}
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      renderPanel={renderPanel}
+      renderBar={() => (
+        <PhoneActions
+          trip={trip}
+          comparisonSeen={comparisonSeen}
+          onCompare={compare}
+          onChangeDeparture={changeDeparture}
+        />
+      )}
+      renderDock={renderDock}
+      strip={strip}
+      renderMap={(padding) => (
         <Suspense fallback={null}>
-          <DetailLayer
-            map={map}
+          <MapView
             plan={plan}
-            route={route}
-            inspection={inspect.inspection}
-            onClose={clearInspection}
+            selectedRouteId={selectedRouteId}
+            hoveredRouteId={inspect.hoveredRouteId}
+            hoveredCheckpoint={inspect.hoveredCheckpoint}
+            selectedCheckpoint={inspectedCheckpoint}
+            revealRequest={revealRequest}
+            padding={padding}
+            heatmap={heatmap.data}
+            mode={mode}
+            heatmapVisible={heatmapVisible}
+            onMap={setMap}
+            onSelectRoute={selectRoute}
+            onHoverRoute={inspect.setHoveredRouteId}
+            onHoverCheckpoint={inspect.setHoveredCheckpoint}
+            onInspectCheckpoint={(index) => {
+              if (selectedRouteId) {
+                inspectCheckpoint(selectedRouteId, index)
+              }
+            }}
+            onInspectStop={inspectStop}
           />
         </Suspense>
-      ) : null}
-    </>
+      )}
+    />
   )
 }

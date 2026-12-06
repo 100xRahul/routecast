@@ -17,11 +17,11 @@ const VARIANT = {
 
 // Sizes that drop `md`'s padding or height are variants of their own: overriding it with a class loses to source order.
 const SIZE = {
-  sm: 'h-7 px-2',
-  md: 'h-9 px-3',
+  sm: 'h-7 px-2 text-small',
+  md: 'h-9 px-3 max-lg:h-11 pointer-coarse:h-11',
   lg: 'h-11 px-4 text-title',
   icon: 'size-11 shrink-0 px-0',
-  text: 'min-h-11 px-0 py-1 lg:min-h-9',
+  text: 'min-h-9 px-0 py-1 max-lg:min-h-11 pointer-coarse:min-h-11',
 }
 
 export function Button({ variant = 'secondary', size = 'md', className, ...props }: Props) {

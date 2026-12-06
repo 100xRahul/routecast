@@ -153,7 +153,7 @@ export function Timeline(props: Props) {
     <section
       ref={sectionRef}
       aria-label="Forecast timeline"
-      className={clsx('relative py-0.5', inline ? 'px-4' : 'px-1.5')}
+      className={clsx('relative py-0.5', inline ? 'px-4' : 'px-3')}
     >
       <Progress active={status.loading} />
       {body}

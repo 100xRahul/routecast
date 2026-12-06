@@ -52,15 +52,17 @@ collapsed state is stored on the device and survives rotation and resizing acros
 - Snap points: peek = 112 px plus the bottom safe area; full = `calc(100dvh - 62px)`; half is
   measured, not fixed: the height that shows the trip summary, the verdict essentials (headline,
   advisory box, exposure line, trip time and arrival, first hazard) and the action bar, clamped
-  between 40dvh and 62dvh. A calm result leaves more map; a No Travel result gets the room its
+  between 40 % and 70 % of the screen height, and never taller than leaves the dock on screen
+  on a short one. At 390×844 the No Travel storm answer needs 66 %; at 360×780 it needs about 77 %,
+  so there the first-hazard line sits under the action bar and scrolls into view. A calm result leaves more map; a No Travel result gets the room its
   answer needs. This is what satisfies checklist item 1 at 390×844.
 - A sticky action bar sits at the bottom of the sheet at half and full. With the form it holds
   **Plan routes** and the parked-use line, so checklist 27 and 40 hold however long the form
   grows; with results it holds **Compare routes**, plus **Change departure** when there is an
   advisory, and it hides while the comparison is on screen. Its buttons are 44 px high.
 - Before the first plan the form opens at full. When a plan arrives the sheet moves to half. The
-  sheet scrolls as one column in this order: trip summary (two compact lines, the second ending
-  with the generation time), verdict, comparison, itinerary, forecast basis strip. "Compare
+  sheet scrolls as one column in this order: trip summary (two compact lines; the generation time
+  is in the forecast basis strip), verdict, comparison, itinerary, forecast basis strip. "Compare
   routes" scrolls the same sheet to the comparison.
 - Checkpoint detail replaces the itinerary part of the same sheet (never a second sheet), with
   "Back to itinerary" that restores the scroll position and returns focus to the row. Opening it
@@ -76,12 +78,16 @@ collapsed state is stored on the device and survives rotation and resizing acros
   the route-to-map link the comparison depends on; the sheet keeps the answer first and the map
   one drag away, as Google and Apple Maps do.
 
-**Camera.** Every fit (first result, route selection, panel collapse, sheet snap, rotation,
+**Camera.** Every fit (first result, panel collapse, sheet snap, rotation,
 resize) uses padding for the UI covering the map: desktop left = panel width + 32 px, bottom =
-dock height + 24 px; phone bottom = visible sheet height + dock height + 16 px, top 56 px, sides
-24 px. Fits pad for the endpoint markers and their name labels, not only the coordinates, and
-run after the panel, sheet and dock have their final size. Refitting never resets the selected
-route or the timeline frame.
+dock height + 24 px, top 56 px; phone bottom = visible sheet height + dock height + 16 px, top
+12 px (the strip above a half-open sheet is short), sides 24 px. A fit frames every route and
+the endpoint name boxes (and the estimated-position label at the origin), not only the
+coordinates: after the camera settles the camera measures that box and refits to it until it
+fills the padded window within 1.5 % and sits within 1.5 % of its centre, so the routes span at
+least 85 % of the window in the constraining dimension. Fits run after the panel, sheet and dock
+have their final size; selecting another route does not move the camera, and a layout change
+refits the last fit.
 
 **State that survives interruption.** The form draft and the last successful plan (with its
 input snapshot, selected route and checkpoint, layer, frame and generation time) are stored on
@@ -131,8 +137,8 @@ until resubmitted.
 1. The API headline verbatim, the largest text (`text-wrap: pretty`).
 2. The advisory box, when there is an advisory (below).
 3. Exposure at this departure for the winner: "0.0 mi No Travel, 0.0 mi Severe, 38.0 mi High".
-4. Trip time and arrival with its zone. With HOS on, an info button beside them reads "Includes
-   modelled HOS stops" and opens: "Simplified fresh-driver estimate, not compliance proof. The
+4. Trip time and arrival with its zone. With HOS on, an icon-only info button beside them, named
+   "Includes modelled HOS stops", opens: "Simplified fresh-driver estimate, not compliance proof. The
    14-hour window, weekly limits, fuel stops and parking availability are not modelled." With HOS
    off: "Driving time only. No breaks modelled."
 5. The first decisive hazard: "First Severe at mile 214.0, Tue 9:20 AM MST"; if nothing Severe or
@@ -148,7 +154,7 @@ tablet, not in the verdict.
 (deepest risk colour, heavier border, the dashed No Travel pattern). It holds the API advisory
 verbatim; for No Travel, "No Travel is modelled weather risk, not a legal prohibition or official
 closure."; then one row with **Change departure** (expands the form, then focuses the departure
-field) beside the helper "Scrubbing inspects this plan. It never changes departure." UX.md §3
+field; on a phone it lives only in the sheet's action bar) beside the helper "Scrubbing inspects this plan. It never changes departure." UX.md §3
 requires that helper because the advisory mentions the forecast timeline.
 
 **Departure comparison.** Shown only when the previous plan had identical inputs except
@@ -160,17 +166,21 @@ and arrival. Old geometry and weather are never drawn.
 (No Travel, Severe and High miles, then average risk, then trip time). Below it, a radio group of rows
 sorted by `rank` (arrow keys move, visible focus):
 
-- Header: route letter, `via …` name (wraps to two lines, then truncates with the full name on
-  focus or tap), maximum level chip, and "Recommended" on rank 1.
+- Header on one line: route letter, `via …` name (truncates with an ellipsis; the full name is in
+  the accessible name, the tooltip, and wraps out in full while the row has keyboard focus),
+  "Recommended" on rank 1, and the maximum level chip, which never truncate.
 - The **positional risk strip**, 10–12 px high and full width: exact proportional checkpoint
   windows, quartile mile ticks, a stronger tick at the first High-or-worse point. It is
   focusable: arrow keys move between checkpoints, pointer position picks the nearest checkpoint,
   and both sync the map and itinerary.
-- Primary metrics on one line of label-over-value cells: No Travel, Severe, High (miles), trip
-  time, arrival. A time such as "23 h 43 m" never wraps and a label never truncates; a cell
-  that cannot fit moves to the next line whole.
-- Secondary metrics on one smaller line, labelled "Avg risk" (`0.256 / 4`), "Drive time",
-  "Distance" and "First High or worse", with the toll, highway and ferry chips at its end.
+- Primary metrics in one line of label-over-value cells: No Travel, Severe, High (miles), trip
+  time, and arrival in its compact form (weekday, time and zone: "Mon 2:50 PM MST"; the full
+  date stays in the itinerary and the detail). A time such as "23 h 43 m" never wraps and a
+  label never truncates; a cell that cannot fit moves to the next line whole. On a phone the
+  arrival takes its own full-width line under the four others.
+- Secondary metrics in the 12 px caption role, labelled "Avg risk" (`0.256 / 4`), "Drive time",
+  "Distance" and "First High or worse", with the toll, highway and ferry chips at the end,
+  flowing onto a second line only where the width requires it.
 - For every non-winner, the API comparison sentence verbatim, full width. No separate delta
   line: the aligned columns and the sentence carry the difference, and the vertical budget
   needs the space.
@@ -182,11 +192,24 @@ The selected row has a left accent bar. "Only 2 distinct truck routes found" app
 two return. With one: "Only 1 truck route found. No alternatives were returned, so there is
 nothing to compare." and the comparison affordances collapse.
 
-Prove the vertical budget at 1440×900 with the synthetic Salt Lake City to Denver No Travel
-result (the longest headline, the advisory box and three routes): verdict and all three rows fit
-above the forecast basis strip without scrolling. Get there by density (spacing tokens,
-single-line metrics, the panel width above), never by dropping a checklist 5 metric or setting
-type below its role.
+A route row is at most 145 px high on desktop. Get there by density (spacing tokens, one-line
+header, compact arrival, caption-size secondary line), never by dropping a checklist 5 metric,
+shortening the API sentence or setting a role below its size. The vertical budget is stated as
+three outcomes, proven with the synthetic backend:
+
+- 1440×900, three routes and no advisory (Salt Lake City to Denver, post-storm departure): the
+  verdict and all three rows sit above the forecast basis strip.
+- 1440×900, the No Travel storm (advisory box, four-line 22/28 headline): the verdict and the
+  first two rows are fully visible; the third follows after a short scroll.
+- 1920×1080, the No Travel storm: everything fits.
+
+*Measured.* At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
+68, then with no advisory a 209 px verdict (headline 88) and rows of 123, 141 and 140, which ends at
+755; with the No Travel storm a 405 px verdict (headline 116, advisory box 160) and the same rows
+end at 811 after two of them and 951 after three. At 1920×1080 (panel 440 px, 1019 px available) the
+storm stack ends at 923. At 1280×800 (panel 400 px, 739 px available) the arrival and secondary
+metrics wrap a second time and the rows are 161, 179 and 178, so the first row is the one fully
+visible; that width is reported, not a rule.
 
 **4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
 Depart, then **stretches**, HOS stops inline at their real position, then Arrive.
@@ -222,6 +245,11 @@ rule applied: cargo 42,000 lb is above 40,000 lb, so sustained wind from 35 to u
 Severe." Every No Travel detail repeats that it is modelled risk, not a legal prohibition or
 official closure.
 
+Selection is one shared state: a checkpoint or stop is *selected* from a row, a strip or the map, and the
+row, both strips' `aria-valuetext` and the map ring change in the same frame. Whether its detail is
+open is separate state, so Back closes the detail and keeps the selection. A map click selects, opens
+the panel when it is collapsed or at its smallest, and shows the detail there.
+
 **6. Forecast basis strip.** Persistent below the scrolling area of the desktop panel, never
 overlapping it, and the last item of the phone sheet: "Generated Tue 2:05 PM CST" (origin zone)
 over "Forecast basis", with **Update forecast** beside them. The text is a button opening the submitted
@@ -241,8 +269,9 @@ Each risk encoding has one job: row strips for choosing a route, map colour for 
 itinerary for miles and times, the timeline for the departure window.
 
 **Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
-routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, the
-estimated-position marker, route callouts. Heatmap opacity at most 0.55 in light and 0.45 in dark
+routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, route
+callouts, the estimated-position marker (topmost, so a callout or place name that would cover its label
+yields to it). Heatmap opacity at most 0.55 in light and 0.45 in dark
 (saturated weather must not become glare in a dark cab), no blend modes; check No Travel dashes over the worst red and purple cells in both themes.
 
 - Basemap: OpenFreeMap Positron in light mode and Dark in dark mode.
@@ -452,7 +481,7 @@ tokens above so no library's default look survives.
 | Place search, date/time in the origin zone, slider, segmented controls, radio group, switch, disclosure, tooltip, popover, dialog | `react-aria-components` with `@internationalized/date` | The most complete accessible set, including floating date and time values and a touch-ready slider |
 | Map engine | `maplibre-gl` with the existing `MapController` (GeoJSON sources updated via `setData`) | Already fast and owned by us |
 | Map DOM pieces: controls, popovers, markers | Evaluate `mapcn` (shadcn-style MapLibre components); adopt where it removes custom code without fighting the controller | Maintained, built directly on MapLibre |
-| Phone bottom sheet with snap points | `react-modal-sheet`, non-modal over the map; if it cannot be non-modal, Motion drag with snap points | Maintained and Motion-based; `vaul` is unmaintained |
+| Phone bottom sheet with snap points | Own component on Motion: one animated `height` is the whole geometry | `react-modal-sheet` translated a full-height container inside a clipped root, so focus or `scrollIntoView` scrolled the root and left the sticky bar off screen (measured: container top −45 px after opening detail, −462 px after a resize); `vaul` is unmaintained |
 | Motion | `motion` | Sheet physics and the few deliberate transitions |
 | Icons | `lucide-react` | One consistent family |
 | Type | `@fontsource-variable/ibm-plex-sans` | Self-hosted |

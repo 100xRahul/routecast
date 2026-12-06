@@ -36,9 +36,9 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
   }
 
   return (
-    <div className="px-4 py-2">
+    <div className="px-4 pb-1.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-title font-semibold break-words">
+        <p className="min-w-0 text-body font-semibold break-words lg:text-title">
           {shortPlace(inputs.origin.label)} to {shortPlace(inputs.destination.label)}
         </p>
         <div className="flex shrink-0 items-center gap-1">
@@ -54,9 +54,13 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
       </div>
       <p className={generatedAt ? 'text-caption text-ink-2' : 'text-small text-ink-2'}>
         Leaves {when}, {formatInt(inputs.load_weight_lb)} lb
-        {generatedAt
-          ? `. Generated ${formatTimeOfDay(Date.parse(generatedAt), inputs.origin.timezone)}`
-          : ' cargo'}
+        {generatedAt ? (
+          <span className="max-sm:hidden">
+            , generated {formatTimeOfDay(Date.parse(generatedAt), inputs.origin.timezone)}
+          </span>
+        ) : (
+          ' cargo'
+        )}
       </p>
     </div>
   )

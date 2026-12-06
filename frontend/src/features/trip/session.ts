@@ -11,6 +11,7 @@ export interface Session {
   plan: PlanResponse | null
   selectedRouteId: string | null
   inspection: Inspection | null
+  detailOpen: boolean
   mode: HeatmapMode
   hour: number
 }

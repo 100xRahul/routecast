@@ -4,20 +4,17 @@ import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria
 
 interface Props {
   label: string
-  /** Show the label as text beside the icon instead of only naming the button. */
-  showLabel?: boolean
   children: ReactNode
 }
 
-export function InfoPopover({ label, showLabel = false, children }: Props) {
+export function InfoPopover({ label, children }: Props) {
   return (
     <DialogTrigger>
       <AriaButton
-        aria-label={showLabel ? undefined : label}
-        className={`inline-flex items-center justify-center gap-1 rounded-control text-ink-2 hovered:text-ink ${showLabel ? 'min-h-6 min-w-6' : '-m-2.5 size-11 lg:-m-1.5 lg:size-8'}`}
+        aria-label={label}
+        className="-m-2.5 inline-flex size-11 items-center justify-center rounded-control text-ink-2 hovered:text-ink lg:-m-1.5 lg:size-8"
       >
         <Info size={16} strokeWidth={1.5} aria-hidden="true" />
-        {showLabel ? <span className="text-small">{label}</span> : null}
       </AriaButton>
       <Popover
         placement="bottom start"

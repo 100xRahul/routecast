@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson'
-import { type LngLatBoundsLike, type Map as MapLibreMap, type PaddingOptions } from 'maplibre-gl'
+import { type Map as MapLibreMap, type PaddingOptions } from 'maplibre-gl'
 
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { frameTimeMs } from '../../lib/frames'
@@ -11,14 +11,8 @@ import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import { calloutSize, ensureCalloutImage } from './calloutImage'
 import { calloutAnchors, type ScreenView } from './callouts'
-import {
-  CONTINENTAL_US,
-  endpointLabelRoom,
-  endpointPositions,
-  hazardPositions,
-  revealPoint,
-  routeBounds,
-} from './camera'
+import { CONTINENTAL_US, endpointPositions, hazardPositions, revealPoint, routesBounds } from './camera'
+import { CameraFit } from './CameraFit'
 import {
   calloutsCollection,
   checkpointsCollections,
@@ -37,11 +31,9 @@ import { bindInteractions, type Interactions, type MapHandlers } from './interac
 import { SRC } from './layerIds'
 import { addMapLayers, retheme, setGeoJson } from './layers'
 
-const FIT_MAX_ZOOM = 12
 const FIRST_FIT_MS = 900
 const REFIT_MS = 400
 const HOT_INDEX = 3
-const MIN_WINDOW_PX = 120
 // Labels may reach this far past the padded window, which is meant for pins and their names.
 const CALLOUT_EDGE_PX = 12
 
@@ -51,11 +43,11 @@ export class MapController {
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: { source: string; id: number } | null = null
   private selectedCheckpoint: number | null = null
-  private padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
   private lastBearing = 0
   private placed = false
   private calloutsStale = false
   private overlay: HeatmapOverlay
+  private readonly camera: CameraFit
   private readonly interactions: Interactions
   private readonly unsubscribe: () => void
   private readonly stopGlyphWatch: () => void
@@ -68,9 +60,16 @@ export class MapController {
     addMapIcons(map, theme)
     addMapLayers(map, theme)
     this.overlay = new HeatmapOverlay(map)
+    this.camera = new CameraFit(
+      map,
+      () => this.plan,
+      () => {
+        this.calloutsStale = true
+      },
+    )
     this.interactions = bindInteractions(map, handlers, () => this.overlay, {
       frameLabel: () => this.frameLabel(),
-      covered: () => this.padding,
+      covered: () => this.camera.padding,
     })
     this.unsubscribe = playback.subscribe(() => {
       this.onHour(playback.hour)
@@ -89,7 +88,7 @@ export class MapController {
 
   private screenView(): ScreenView {
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
-    const { left = 0, top = 0, bottom = 0 } = this.padding
+    const { left = 0, top = 0, bottom = 0 } = this.camera.padding
     return {
       project: ([lon, lat]) => this.map.project([lon, lat]),
       pins: endpointPositions(this.plan),
@@ -162,52 +161,24 @@ export class MapController {
     this.pushPlanSources()
     if (!plan) {
       if (this.placed) {
-        this.fit(CONTINENTAL_US, REFIT_MS)
+        this.camera.request(CONTINENTAL_US, REFIT_MS)
       }
     } else {
       this.placed = true
       this.map.resize()
-      const { west, south, east, north } = plan.corridor.bounds
-      this.fit(
-        [
-          [west, south],
-          [east, north],
-        ],
-        FIRST_FIT_MS,
-      )
+      this.camera.request(routesBounds(plan.routes), FIRST_FIT_MS)
     }
     this.onHour(playback.hour)
   }
 
-  /** Padding that leaves no visible area makes MapLibre compute a NaN camera, so keep a minimum window. */
-  private fit(bounds: LngLatBoundsLike, duration: number): void {
-    this.map.resize()
-    const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
-    const { top = 0, bottom = 0, left = 0 } = this.padding
-    const right = Math.max(this.padding.right ?? 0, endpointLabelRoom(this.plan))
-    const padding = {
-      top,
-      left,
-      right,
-      bottom: Math.max(0, Math.min(bottom, height - top - MIN_WINDOW_PX)),
-    }
-    padding.left = Math.max(0, Math.min(left, width - right - MIN_WINDOW_PX))
-    this.calloutsStale = true
-    this.map.fitBounds(bounds, { padding, duration, maxZoom: FIT_MAX_ZOOM })
-  }
-
-  /** Called when the UI covering the map changes; refits the selected route without touching selection. */
+  /** Called when the UI covering the map changes; refits the last fit without touching selection. */
   setPadding(padding: PaddingOptions): void {
-    const same = (Object.keys(padding) as (keyof PaddingOptions)[]).every(
-      (side) => padding[side] === this.padding[side],
-    )
-    this.padding = padding
-    const route = this.route
-    if (!this.placed && !route) {
+    const changed = this.camera.setPadding(padding)
+    if (!this.placed && !this.route) {
       this.placed = true
-      this.fit(CONTINENTAL_US, 0)
-    } else if (!same) {
-      this.fit(route ? routeBounds(route) : CONTINENTAL_US, REFIT_MS)
+      this.camera.request(CONTINENTAL_US, 0)
+    } else if (changed) {
+      this.camera.refit(REFIT_MS)
     }
   }
 
@@ -217,10 +188,6 @@ export class MapController {
     }
     this.selectedId = routeId
     this.applySelection()
-    const route = this.route
-    if (route) {
-      this.fit(routeBounds(route), REFIT_MS)
-    }
     this.onHour(playback.hour)
   }
 
@@ -290,7 +257,7 @@ export class MapController {
 
   /** Pans to a point only when the padded view does not already show it, so a click never moves the map. */
   reveal(lon: number, lat: number): void {
-    revealPoint(this.map, this.padding, lon, lat)
+    revealPoint(this.map, this.camera.padding, lon, lat)
   }
 
   setHeatmap(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
@@ -322,6 +289,7 @@ export class MapController {
   }
 
   dispose(): void {
+    this.camera.dispose()
     this.map.off('moveend', this.onMoveEnd)
     this.unsubscribe()
     this.stopGlyphWatch()

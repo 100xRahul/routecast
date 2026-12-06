@@ -37,7 +37,6 @@ export function LayerControl({
   return (
     <DialogTrigger>
       <Button
-        aria-label={`Layer: ${mode.label}`}
         className={
           stacked
             ? 'h-11 shrink-0 flex-col gap-0 px-1.5 text-small leading-4'

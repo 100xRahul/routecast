@@ -8,9 +8,9 @@ export function formatNumber(n: number, digits: number): string {
   return n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
-/** Whole miles, with one decimal under 10 so a short exposure never rounds to zero. */
+/** Miles at the API's own precision: one decimal, never re-rounded. */
 export function milesText(miles: number): string {
-  return miles > 0 && miles < 10 ? formatNumber(miles, 1) : formatInt(miles)
+  return formatNumber(miles, 1)
 }
 
 /** `47575` becomes `13 h 13 m`; `2520` becomes `42 m`. Rounded to the nearest minute. */

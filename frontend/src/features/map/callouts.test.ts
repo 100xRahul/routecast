@@ -21,7 +21,7 @@ describe('calloutAnchors', () => {
   it('writes the worst exposure, trip time and the recommendation, once per route', () => {
     const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(41))], 'A')
     expect(anchors.map((c) => c.routeId)).toEqual(['A', 'B'])
-    expect(anchors[0]).toMatchObject({ headline: 'Severe 12 mi', detail: '1 h 00 m, Recommended' })
+    expect(anchors[0]).toMatchObject({ headline: 'Severe 12.0 mi', detail: '1 h 00 m, Recommended' })
     expect(anchors[1]?.detail).toBe('1 h 00 m')
   })
 

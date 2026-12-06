@@ -1,19 +1,19 @@
-import { RadioButton, RadioField } from 'react-aria-components'
+import type { ReactNode } from 'react'
+import { RadioButton, RadioField, Text } from 'react-aria-components'
 
 import type { Route } from '../../api/types'
 import { LevelChip } from '../../components/ui/LevelChip'
-import { routeDeltas } from '../../lib/deltas'
 import { formatDuration, formatNumber, milesText } from '../../lib/format'
+import { LEVEL_LABEL } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
-import { formatWeekdayClock, formatWhen } from '../../lib/time'
+import { formatWeekdayClock } from '../../lib/time'
 import { RiskStrip } from './RiskStrip'
 
 interface Props {
   route: Route
-  winner: Route
   detail: string | undefined
   selected: boolean
-  hoveredCheckpoint: number | null
+  highlightedCheckpoint: number | null
   onHover: (routeId: string | null) => void
   onPoint: (routeId: string, index: number | null) => void
   onChoose: (routeId: string, index: number) => void
@@ -25,48 +25,29 @@ const FLAGS: [keyof Route['flags'], string][] = [
   ['has_ferry', 'Ferry'],
 ]
 
-/** Labels never truncate: a cell that cannot fit wraps to the next line instead. */
-function Cell({
-  label,
-  className,
-  strong,
-  children,
-}: {
-  label: string
-  className: string
-  strong?: boolean
-  children: React.ReactNode
-}) {
+/** A value is one unbreakable unit: a cell that cannot fit moves to the next line whole, never mid-number. */
+function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={className}>
-      <div className="text-caption whitespace-nowrap text-ink-2">{label}</div>
-      <div className={`tabular-nums ${strong ? 'text-body font-semibold' : 'text-small'}`}>{children}</div>
-    </div>
+    <span className="block whitespace-nowrap">
+      <span className="block text-caption text-ink-2">{label}</span>
+      <span className="block text-body font-semibold tabular-nums">{children}</span>
+    </span>
   )
 }
 
-const NOWRAP = 'whitespace-nowrap'
-
-/** Day and clock stay whole words, so a narrow cell breaks between them. */
-function Moment({ day, clock }: { day: string; clock: string }) {
+function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <>
-      <span className={NOWRAP}>{day}</span> <span className={NOWRAP}>{clock}</span>
-    </>
+    <span className="whitespace-nowrap">
+      <span className="text-ink-2">{label}</span> <span className="tabular-nums">{children}</span>
+    </span>
   )
-}
-
-function splitWhen(text: string): [string, string] {
-  const space = text.indexOf(' ')
-  return [text.slice(0, space), text.slice(space + 1)]
 }
 
 export function RouteRow({
   route,
-  winner,
   detail,
   selected,
-  hoveredCheckpoint,
+  highlightedCheckpoint,
   onHover,
   onPoint,
   onChoose,
@@ -75,12 +56,12 @@ export function RouteRow({
   const miles = summary.miles_by_level
   const firstHigh = firstAtOrAbove(route, 2)
   const flags = FLAGS.filter(([key]) => route.flags[key]).map(([, label]) => label)
-  const deltas = route.id === winner.id ? [] : routeDeltas(route, winner)
-  const [arrivalDay, arrivalClock] = splitWhen(formatWhen(route.arrival_utc, route.arrival_timezone))
-  const arrival = { day: arrivalDay, clock: arrivalClock }
 
   return (
-    <RadioField value={route.id}>
+    <RadioField
+      value={route.id}
+      className="relative space-y-0.5 px-3 py-1.5 hover:bg-hover lg:px-4 lg:py-1 data-[selected]:bg-hover data-[selected]:shadow-[inset_3px_0_0_var(--ink)]"
+    >
       <RadioButton
         onHoverStart={() => {
           onHover(route.id)
@@ -88,26 +69,37 @@ export function RouteRow({
         onHoverEnd={() => {
           onHover(null)
         }}
-        className="block cursor-pointer space-y-1.5 px-4 py-2.5 outline-none hovered:bg-hover selected:bg-hover selected:shadow-[inset_3px_0_0_var(--ink)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        // The label's box stretches over the whole row so it all selects, while the strip stays above it.
+        className="group flex cursor-pointer items-start gap-2 outline-none after:absolute after:inset-0 focus-ring:after:outline-2 focus-ring:after:-outline-offset-2 focus-ring:after:outline-focus"
       >
-        <div className="flex items-start gap-2">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-inverse text-small font-semibold text-on-inverse">
-            {route.id}
+        <span
+          aria-hidden="true"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-inverse text-small font-semibold text-on-inverse"
+        >
+          {route.id}
+        </span>
+        <span className="sr-only">Route {route.id}, </span>
+        <span
+          className="min-w-0 flex-1 truncate text-title font-semibold group-data-[focus-visible]:break-words group-data-[focus-visible]:whitespace-normal"
+          title={route.name}
+        >
+          {route.name}
+        </span>
+        {route.is_recommended ? <span className="sr-only">, recommended, </span> : null}
+        {route.is_recommended ? (
+          <span aria-hidden="true" className="shrink-0 pt-0.5 text-small font-medium">
+            Recommended
           </span>
-          <span
-            className="line-clamp-2 min-w-0 flex-1 text-title font-semibold break-words"
-            title={route.name}
-          >
-            {route.name}
-          </span>
-          {route.is_recommended ? (
-            <span className="shrink-0 pt-0.5 text-small font-medium">Recommended</span>
-          ) : null}
+        ) : null}
+        <span className="sr-only">, maximum {LEVEL_LABEL[summary.max_level]}</span>
+        <span aria-hidden="true">
           <LevelChip level={summary.max_level} />
-        </div>
+        </span>
+      </RadioButton>
+      <div className="relative z-10">
         <RiskStrip
           route={route}
-          externalIndex={selected ? hoveredCheckpoint : null}
+          externalIndex={selected ? highlightedCheckpoint : null}
           onPoint={(index) => {
             onPoint(route.id, index)
           }}
@@ -115,58 +107,40 @@ export function RouteRow({
             onChoose(route.id, index)
           }}
         />
-        <div className="flex flex-wrap gap-x-2 gap-y-1 [&>*]:shrink-0">
-          <Cell strong label="No Travel" className="min-w-[3.3rem]">
-            {milesText(miles.no_travel)} mi
-          </Cell>
-          <Cell strong label="Severe" className="min-w-[2.9rem]">
-            {milesText(miles.severe)} mi
-          </Cell>
-          <Cell strong label="High" className="min-w-[2.9rem]">
-            {milesText(miles.high)} mi
-          </Cell>
-          <Cell strong label="Trip time" className="min-w-[4.1rem]">
-            <span className={NOWRAP}>{formatDuration(route.trip_time_s)}</span>
-          </Cell>
-          <Cell strong label="Arrival" className="min-w-24 flex-1">
-            <Moment {...arrival} />
-          </Cell>
-        </div>
-        <div className="flex flex-wrap gap-x-2 gap-y-1 [&>*]:shrink-0">
-          <Cell label="Avg risk" className="min-w-[3.4rem]">
-            <span className={NOWRAP}>{formatNumber(summary.average_risk, 3)} / 4</span>
-          </Cell>
-          <Cell label="Drive time" className="min-w-[3.75rem]">
-            <span className={NOWRAP}>{formatDuration(route.drive_time_s)}</span>
-          </Cell>
-          <Cell label="Distance" className="min-w-[3.3rem]">
-            <span className={NOWRAP}>{milesText(route.distance_miles)} mi</span>
-          </Cell>
-          <Cell label="First High or worse" className="min-w-28 flex-1">
-            {firstHigh ? (
-              <Moment
-                day={`Mile ${Math.round(firstHigh.mile).toString()},`}
-                clock={formatWeekdayClock(firstHigh.eta_utc, firstHigh.timezone)}
-              />
-            ) : (
-              'None'
-            )}
-          </Cell>
-        </div>
-        {flags.length || detail || deltas.length ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
-            {flags.map((flag) => (
-              <span key={flag} className="rounded-control border border-line px-1.5 text-caption">
-                {flag}
-              </span>
-            ))}
-            {detail ? <span>{detail}</span> : null}
-            {deltas.length ? (
-              <span className="text-ink-2 tabular-nums">vs recommended: {deltas.join(', ')}</span>
-            ) : null}
-          </div>
-        ) : null}
-      </RadioButton>
+      </div>
+      <Text slot="description" elementType="div">
+        <span className="grid grid-cols-4 gap-x-2 gap-y-0.5 lg:flex lg:flex-wrap lg:gap-x-3">
+          <Cell label="No Travel">{milesText(miles.no_travel)} mi</Cell>
+          <Cell label="Severe">{milesText(miles.severe)} mi</Cell>
+          <Cell label="High">{milesText(miles.high)} mi</Cell>
+          <Cell label="Trip time">{formatDuration(route.trip_time_s)}</Cell>
+          <span className="col-span-4 flex items-baseline gap-2 whitespace-nowrap lg:block">
+            <span className="text-caption text-ink-2 lg:block">Arrival</span>
+            <span className="text-body font-semibold tabular-nums lg:block">
+              {formatWeekdayClock(route.arrival_utc, route.arrival_timezone)}
+            </span>
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-x-3 text-caption">
+          <Detail label="Avg risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
+          <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
+          <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
+          <Detail label="First High or worse">
+            {firstHigh
+              ? `mile ${formatNumber(firstHigh.mile, 1)}, ${formatWeekdayClock(firstHigh.eta_utc, firstHigh.timezone)}`
+              : 'None'}
+          </Detail>
+          {flags.map((flag) => (
+            <span
+              key={flag}
+              className="rounded-control border border-line px-1.5 text-caption whitespace-nowrap"
+            >
+              {flag}
+            </span>
+          ))}
+        </span>
+        {detail ? <span className="block text-small">{detail}</span> : null}
+      </Text>
     </RadioField>
   )
 }

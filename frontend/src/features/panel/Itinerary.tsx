@@ -66,7 +66,7 @@ export function Itinerary({
 
   return (
     <section aria-labelledby="itinerary-title" className="border-t border-line px-4 py-4">
-      <h2 id="itinerary-title" className="text-title font-semibold">
+      <h2 id="itinerary-title" className="section-label">
         Itinerary for Route {route.id}
       </h2>
       {hazards.length > 0 ? (

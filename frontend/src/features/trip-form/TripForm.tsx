@@ -9,6 +9,7 @@ import { formatInt } from '../../lib/format'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { currentLocalText } from './departure'
 import { DepartureField } from './DepartureField'
+import { PARKED_NOTE, TRIP_FORM_ID } from './form'
 import { OptionsSection } from './OptionsSection'
 import { PlaceField } from './PlaceField'
 import { type FieldErrors, toPlanRequest, type TripFormValues, validateTrip } from './validation'
@@ -21,6 +22,8 @@ interface Props {
   serverErrors: FieldErrors
   departureFocus: boolean
   onDepartureFocused: () => void
+  /** Phones keep Plan routes in the sheet's action bar, so the form leaves it out. */
+  submitInline: boolean
 }
 
 export function TripForm({
@@ -30,6 +33,7 @@ export function TripForm({
   serverErrors,
   departureFocus,
   onDepartureFocused,
+  submitInline,
 }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const id = useId()
@@ -68,7 +72,14 @@ export function TripForm({
   }
 
   return (
-    <form ref={form} onSubmit={handleSubmit} noValidate className="space-y-4" aria-labelledby={`${id}-title`}>
+    <form
+      id={TRIP_FORM_ID}
+      ref={form}
+      onSubmit={handleSubmit}
+      noValidate
+      className="space-y-4"
+      aria-labelledby={`${id}-title`}
+    >
       <h2 id={`${id}-title`} className="sr-only">
         Trip details
       </h2>
@@ -142,14 +153,14 @@ export function TripForm({
           set({ applyHos })
         }}
       />
-      <div>
-        <Button type="submit" variant="primary" size="lg" className="w-full">
-          Plan routes
-        </Button>
-        <p className="mt-2 text-small text-ink-3">
-          Plan while parked. RouteCast is not turn-by-turn navigation.
-        </p>
-      </div>
+      {submitInline ? (
+        <div>
+          <Button type="submit" variant="primary" size="lg" className="w-full">
+            Plan routes
+          </Button>
+          <p className="mt-2 text-small text-ink-2">{PARKED_NOTE}</p>
+        </div>
+      ) : null}
     </form>
   )
 }

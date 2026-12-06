@@ -9,7 +9,6 @@ import { StopDetail } from './StopDetail'
 export interface DetailTarget {
   title: string
   content: ReactNode
-  lngLat: [number, number]
 }
 
 /** What to show for the inspected checkpoint or stop, or undefined when the selection no longer exists. */
@@ -23,7 +22,6 @@ export function detailFor(
     return (
       checkpoint && {
         title: `Checkpoint at mile ${formatNumber(checkpoint.mile, 1)}`,
-        lngLat: [checkpoint.lon, checkpoint.lat],
         content: (
           <CheckpointDetail
             checkpoint={checkpoint}
@@ -38,7 +36,6 @@ export function detailFor(
   return (
     stop && {
       title: 'Modelled stop',
-      lngLat: [stop.lon, stop.lat],
       content: <StopDetail stop={stop} routeId={route.id} />,
     }
   )

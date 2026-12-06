@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useState } from 'react'
 
 import type { Route } from '../../api/types'
+import { formatNumber } from '../../lib/format'
 import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock } from '../../lib/time'
@@ -79,10 +80,10 @@ export function RiskStrip({ route, externalIndex, onPoint, onChoose }: Props) {
       aria-valuenow={shown ?? 0}
       aria-valuetext={
         active
-          ? `Mile ${Math.round(active.mile).toString()}, ${LEVEL_LABEL[active.risk.level]}, ${formatWeekdayClock(active.eta_utc, active.timezone)}`
+          ? `Mile ${formatNumber(active.mile, 1)}, ${LEVEL_LABEL[active.risk.level]}, ${formatWeekdayClock(active.eta_utc, active.timezone)}`
           : 'No checkpoint selected'
       }
-      className="relative h-6 cursor-crosshair touch-none outline-offset-0 focus-visible:outline-2 focus-visible:outline-focus"
+      className="relative -my-1 h-6 cursor-crosshair touch-none outline-offset-0 focus-visible:outline-2 focus-visible:outline-focus"
       onKeyDown={onKey}
       onBlur={() => {
         move(null)
