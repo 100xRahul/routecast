@@ -128,17 +128,6 @@ button {
   scrollbar-color: var(--control-line) transparent;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 @keyframes rc-skeleton {
   from {
     opacity: 0.55;
@@ -228,6 +217,18 @@ button {
   animation: rc-progress 1.2s ease-in-out infinite;
 }
 
+/* Reduced motion keeps every state change and drops only the movement: the pulse and the sweeping line stand still. */
+@media (prefers-reduced-motion: reduce) {
+  .rc-skeleton {
+    animation: none;
+  }
+  .rc-progress {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+
 /* The native range keeps keyboard, touch and screen-reader behaviour; only its look is drawn here. */
 .rc-range {
   appearance: none;
@@ -283,3 +284,11 @@ button {
 @custom-variant invalid (&[data-invalid]);
 @custom-variant expanded (&[data-expanded]);
 @custom-variant focus-ring (&[data-focus-visible]);
+
+/* Quiet label for a section, so the verdict and route titles carry the hierarchy. */
+@utility section-label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink-2);
+}

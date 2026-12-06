@@ -45,14 +45,13 @@ export function MapView(props: Props) {
     if (!container.current) {
       return
     }
-    const compactAttribution = window.matchMedia('(max-width: 767px)').matches
     const map = new maplibregl.Map({
       container: container.current,
       style: BASEMAP_STYLE[themeRef.current],
       center: US_CENTER,
       zoom: 3.6,
       attributionControl: {
-        compact: compactAttribution,
+        compact: true,
         customAttribution:
           '<a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">Valhalla</a> routing, <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> weather',
       },
@@ -66,10 +65,8 @@ export function MapView(props: Props) {
     resizer.observe(container.current)
     let created: MapController | null = null
     map.on('load', () => {
-      if (compactAttribution) {
-        // MapLibre opens a compact credit once at start; collapse it so only the "i" button covers the map.
-        map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')?.click()
-      }
+      // MapLibre opens a compact credit once at start; collapse it so only the "i" button covers the map.
+      map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')?.click()
       created = new MapController(
         map,
         {
