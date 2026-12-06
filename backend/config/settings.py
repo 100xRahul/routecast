@@ -105,7 +105,8 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = _bool("DJANGO_SSL_REDIRECT", default=False)
     SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))
 
-# Tiles, glyphs and sprites come from OpenFreeMap; MapLibre runs its worker from a blob: URL.
+# Tiles, glyphs and sprites come from OpenFreeMap; MapLibre runs its worker from a blob: URL and
+# the offline app shell is a same-origin service worker.
 # style-src allows inline because React `style` props and MapLibre set style attributes at runtime.
 _TILES = "https://tiles.openfreemap.org"
 SECURE_CSP = {
@@ -115,7 +116,7 @@ SECURE_CSP = {
     "img-src": [CSP.SELF, "data:", "blob:", _TILES],
     "connect-src": [CSP.SELF, _TILES],
     "font-src": [CSP.SELF, _TILES],
-    "worker-src": ["blob:"],
+    "worker-src": [CSP.SELF, "blob:"],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "frame-ancestors": [CSP.NONE],

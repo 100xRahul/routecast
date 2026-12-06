@@ -4,14 +4,27 @@ import { FRAME_COUNT } from '../../lib/frames'
 
 export const LAST_HOUR = FRAME_COUNT - 1
 
+/** About four hours of forecast per second. */
+export const PLAY_STEP_MS = 250
+
 type Listener = () => void
 
 class PlaybackStore {
   private hourValue = 0
+  private playingValue = false
   private readonly listeners = new Set<Listener>()
 
   get hour(): number {
     return this.hourValue
+  }
+
+  /** Whether the hour is advancing on its own, which is when the map crossfades between hours. */
+  get playing(): boolean {
+    return this.playingValue
+  }
+
+  setPlaying = (playing: boolean): void => {
+    this.playingValue = playing
   }
 
   setHour = (hour: number): void => {

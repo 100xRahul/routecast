@@ -1,11 +1,14 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { api } from './client'
 import type { PlanRequest, PlanResponse } from './types'
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
+  defaultOptions: {
+    queries: { retry: false, refetchOnWindowFocus: false },
+    mutations: { retry: false, gcTime: 0 },
+  },
 })
 
 const GEOCODE_STALE_MS = 5 * 60_000
@@ -57,8 +60,16 @@ export function usePlan(onSuccess: (plan: PlanResponse) => void) {
 }
 
 export function useHeatmap(plan: PlanResponse | null) {
+  const generatedAt = plan?.meta.generated_at
+  // A heatmap is only ever shown for the plan it was requested for, so earlier ones are dead weight.
+  useEffect(() => {
+    queryClient.removeQueries({
+      queryKey: ['heatmap'],
+      predicate: (query) => query.queryKey[1] !== generatedAt,
+    })
+  }, [generatedAt])
   return useQuery({
-    queryKey: ['heatmap', plan?.meta.generated_at, plan?.heatmap_start_utc, plan?.inputs.load_weight_lb],
+    queryKey: ['heatmap', generatedAt, plan?.heatmap_start_utc, plan?.inputs.load_weight_lb],
     queryFn: ({ signal }) => {
       if (!plan) {
         throw new Error('Heatmap requested without a plan')
