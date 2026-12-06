@@ -175,6 +175,8 @@ shown to the user for context but do not drive classification.
 
 Load thresholds are strict (`>`): exactly 30,000 / 40,000 lb does not trigger.
 
+The effective thresholds for a given load are served by `GET /api/rules` (docs/API.md).
+
 ### 7.3 Checkpoint level
 
 `level = max(wind_level_after_load_rules, rain_level, snow_level)`.
