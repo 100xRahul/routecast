@@ -82,7 +82,8 @@ OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io").rstrip("/")
 USER_AGENT = os.environ.get("USER_AGENT", "RouteCast/1.0 (+https://github.com/example/routecast)")
 TRUCK_TARE_LB = int(os.environ.get("TRUCK_TARE_LB", "35000"))
-HEATMAP_MAX_CELLS = int(os.environ.get("HEATMAP_MAX_CELLS", "450"))
+HEATMAP_MAX_CELLS = int(os.environ.get("HEATMAP_MAX_CELLS", "280"))
+PLAN_MAX_WEATHER_LOCATIONS = int(os.environ.get("PLAN_MAX_WEATHER_LOCATIONS", "300"))
 
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -8,8 +9,13 @@ import httpx
 import pytest
 import respx
 import time_machine
+from django.core.cache import cache
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
+
+from planner.api.serializers import PlanRequestSerializer
+from planner.domain.geo import EARTH_RADIUS_MILES
+from planner.providers import open_meteo
 
 from .fake_upstream import (
     OPEN_METEO_URL,
@@ -127,7 +133,7 @@ def test_heatmap_happy_path_and_corridor_round_trip(client: APIClient) -> None:
     heatmap = response.json()
     cells = heatmap["grid"]["cells"]
     assert len(heatmap["times_utc"]) == 49
-    assert 0 < len(cells) <= 450
+    assert 0 < len(cells) <= 280
     assert heatmap["meta"] == {
         "cells": len(cells),
         "frames": 49,
@@ -162,6 +168,26 @@ def test_plan_validation_envelope(client: APIClient, patch: dict[str, Any], fiel
     assert field in response.json()["error"]["details"]
 
 
+@pytest.mark.parametrize(
+    ("miles_apart", "accepted"),
+    [(931, True), (933, False)],
+)
+@pytest.mark.usefixtures("client")
+def test_trip_distance_cap_boundary(miles_apart: int, *, accepted: bool) -> None:
+    miles_per_degree = EARTH_RADIUS_MILES * math.pi / 180
+    destination = {**PLAN_BODY["origin"], "lat": 32.7767 + miles_apart / miles_per_degree}
+    serializer = PlanRequestSerializer(data={**PLAN_BODY, "destination": destination})
+    assert serializer.is_valid() is accepted
+    if not accepted:
+        assert f"{miles_apart} mi apart" in serializer.errors["destination"][0]
+        assert "at most 932 mi" in serializer.errors["destination"][0]
+
+
+def test_health_reports_the_trip_limit(client: APIClient) -> None:
+    body = client.get("/api/health").json()
+    assert body == {"status": "ok", "limits": {"max_trip_miles": 932}}
+
+
 def test_dst_gap_departure_is_rejected() -> None:
     with time_machine.travel(datetime(2027, 3, 13, 12, 0, tzinfo=UTC), tick=False):
         response = APIClient().post(
@@ -194,6 +220,11 @@ def test_heatmap_validation_envelope(client: APIClient, patch: dict[str, Any], f
     ("reply", "status", "code"),
     [
         (httpx.Response(400, json={"error_code": 442, "error": "No path"}), 404, "no_route"),
+        (
+            httpx.Response(400, json={"error_code": 154, "error": "Path distance"}),
+            400,
+            "validation_error",
+        ),
         (httpx.Response(500), 502, "routing_unavailable"),
         (httpx.ReadTimeout("slow"), 504, "upstream_timeout"),
     ],
@@ -215,8 +246,54 @@ def test_weather_failure_is_an_error_not_a_fallback(client: APIClient) -> None:
     respx.post(VALHALLA_URL).mock(
         return_value=httpx.Response(200, json=load_fixture("valhalla_route.json"))
     )
-    respx.get(OPEN_METEO_URL).mock(return_value=httpx.Response(429, json={"reason": "limit"}))
+    respx.get(OPEN_METEO_URL).mock(return_value=httpx.Response(500, json={"reason": "down"}))
     assert error_code(client.post("/api/plan", PLAN_BODY), 502) == "weather_unavailable"
+
+
+@pytest.mark.parametrize(("headers", "retry_after_s"), [({"Retry-After": "42"}, 42), ({}, 60)])
+@respx.mock
+def test_upstream_429_becomes_rate_limited(
+    client: APIClient, headers: dict[str, str], retry_after_s: int
+) -> None:
+    respx.post(VALHALLA_URL).mock(
+        return_value=httpx.Response(200, json=load_fixture("valhalla_route.json"))
+    )
+    respx.get(OPEN_METEO_URL).mock(return_value=httpx.Response(429, headers=headers))
+    response = client.post("/api/plan", PLAN_BODY)
+    assert error_code(response, 429) == "rate_limited"
+    error = response.json()["error"]
+    assert error["message"].startswith("The free weather service's request limit was reached")
+    assert error["details"] == {"retry_after_s": retry_after_s}
+
+
+@pytest.mark.parametrize(("limit_offset", "accepted"), [(0, True), (-1, False)])
+@respx.mock
+def test_weather_location_budget_boundary(
+    client: APIClient, settings: Any, limit_offset: int, *, accepted: bool
+) -> None:
+    respx.post(VALHALLA_URL).mock(
+        return_value=httpx.Response(200, json=load_fixture("valhalla_route.json"))
+    )
+    meteo = respx.get(OPEN_METEO_URL).mock(side_effect=fake_open_meteo)
+    routes = client.post("/api/plan", PLAN_BODY).json()["routes"]
+    needed = len(
+        {
+            open_meteo.round_coord((c["lat"], c["lon"]))
+            for route in routes
+            for c in route["checkpoints"]
+        }
+    )
+    cache.clear()
+    meteo.reset()
+    settings.PLAN_MAX_WEATHER_LOCATIONS = needed + limit_offset
+    response = client.post("/api/plan", PLAN_BODY)
+    if accepted:
+        assert response.status_code == 200
+        return
+    assert error_code(response, 400) == "validation_error"
+    message = response.json()["error"]["details"]["interval_miles"][0]
+    assert message.startswith(f"This trip needs {needed} weather points at 25-mile")
+    assert meteo.call_count == 0
 
 
 @respx.mock

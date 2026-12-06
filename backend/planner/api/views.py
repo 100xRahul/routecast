@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from planner.domain import geo
 from planner.providers import photon
 from planner.services import heatmap as heatmap_service
 from planner.services import plan as plan_service
@@ -30,7 +31,7 @@ class ThrottledView(PublicView):
 
 class HealthView(PublicView):
     def get(self, _request: Request) -> Response:
-        return Response({"status": "ok"})
+        return Response({"status": "ok", "limits": {"max_trip_miles": round(geo.MAX_TRIP_MILES)}})
 
 
 class GeocodeView(ThrottledView):
