@@ -24,9 +24,7 @@ FIXED_ERRORS: dict[type[Exception], tuple[str, str]] = {
 }
 
 
-def envelope(
-    code: str, message: str, details: dict[str, list[str]] | None = None
-) -> dict[str, Any]:
+def envelope(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
     body: dict[str, Any] = {"code": code, "message": message}
     if details is not None:
         body["details"] = details

@@ -8,7 +8,12 @@ from typing import Any
 import httpx
 from django.conf import settings
 
-from .errors import ProviderTimeoutError, ProviderUnavailableError, UnexpectedPayloadError
+from .errors import (
+    ProviderTimeoutError,
+    ProviderUnavailableError,
+    UnexpectedPayloadError,
+    UpstreamRateLimitedError,
+)
 
 logger = logging.getLogger("planner.http")
 
@@ -16,6 +21,8 @@ TIMEOUT = httpx.Timeout(connect=5.0, read=20.0, write=10.0, pool=5.0)
 MAX_ATTEMPTS = 2
 HTTP_SERVER_ERROR = 500
 BODY_EXCERPT_CHARS = 500
+HTTP_TOO_MANY_REQUESTS = 429
+DEFAULT_RETRY_AFTER_S = 60
 
 
 @cache
@@ -65,6 +72,11 @@ def _send(
         return response
 
 
+def _retry_after_s(response: httpx.Response) -> int:
+    value = response.headers.get("Retry-After", "")
+    return int(value) if value.isdigit() and int(value) > 0 else DEFAULT_RETRY_AFTER_S
+
+
 def request_json(
     concern: str,
     method: str,
@@ -75,6 +87,10 @@ def request_json(
     accept_statuses: tuple[int, ...] = (),
 ) -> tuple[int, Any]:
     response = _send(concern, method, url, params, json)
+    if response.status_code == HTTP_TOO_MANY_REQUESTS:
+        raise UpstreamRateLimitedError(
+            concern, _retry_after_s(response), response.text[:BODY_EXCERPT_CHARS]
+        )
     if not (response.is_success or response.status_code in accept_statuses):
         raise ProviderUnavailableError(
             concern, f"HTTP {response.status_code}: {response.text[:BODY_EXCERPT_CHARS]}"
