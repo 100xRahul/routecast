@@ -10,18 +10,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>RouteCast</title>
-    <script>
-      ;(function () {
-        try {
-          var stored = localStorage.getItem('routecast-theme')
-          var dark =
-            stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-        } catch (error) {
-          document.documentElement.dataset.theme = 'light'
-        }
-      })()
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

@@ -2,7 +2,7 @@
 
 Weather-aware truck routing. A dispatcher or driver enters origin, destination, departure
 time and load weight; the app returns 3 truck routes, samples the forecast along each route at
-the truck's ETA, classifies risk with the rules below, recommends the safest route, and shows
+the truck's ETA, classifies risk with the rules below, recommends the route with the least weather exposure, and shows
 everything on a map with a 0–48 h corridor weather heatmap.
 
 This document is the **source of truth** for domain behaviour. `docs/API.md` is the source of
@@ -271,7 +271,9 @@ criterion that separated it** from the winner with both values, e.g.
 
 ## 11. Caching & rate limits
 
-Django cache framework (LocMem by default; backend configurable via env).
+Django cache framework (LocMem by default; backend configurable via env). Production runs one
+gunicorn worker with 8 threads because LocMem and the per-IP throttles are per process, and one
+process keeps them shared so the budget below holds (the work is I/O-bound upstream calls).
 
 - Geocode results: 24 h, key = normalised query.
 - Valhalla responses: 1 h, key = rounded (5 dp) coordinates + gross weight.

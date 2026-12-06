@@ -77,7 +77,7 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
     return response
 
 
-def not_found_view(_request: HttpRequest, _exception: Exception | None = None) -> JsonResponse:
+def not_found_view(_request: HttpRequest, **_kwargs: object) -> JsonResponse:
     return JsonResponse(envelope("not_found", "Not found."), status=404)
 
 
