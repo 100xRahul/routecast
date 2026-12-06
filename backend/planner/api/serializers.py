@@ -96,6 +96,12 @@ class PlanRequestSerializer(serializers.Serializer[dict[str, Any]]):
             raise serializers.ValidationError(
                 {"destination": ["Origin and destination must be at least 1 mile apart."]}
             )
+        if separation > geo.MAX_TRIP_MILES:
+            message = (
+                f"Origin and destination are {separation:,.0f} mi apart. "
+                f"Trips can be at most {geo.MAX_TRIP_MILES:,.0f} mi apart in a straight line."
+            )
+            raise serializers.ValidationError({"destination": [message]})
         attrs["zones"] = zones
         attrs["departure_utc"] = self._departure_utc(attrs, zones["origin"])
         return attrs

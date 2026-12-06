@@ -18,7 +18,7 @@ OPEN_METEO_UNITS = {
     "temperature_2m": "°F",
     "weather_code": "wmo code",
 }
-VALHALLA_URL = "http://127.0.0.1:8002/route"
+VALHALLA_URL = "https://valhalla1.openstreetmap.de/route"
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 PHOTON_URL = "https://photon.komoot.io/api/"
 

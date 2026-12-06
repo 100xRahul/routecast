@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -10,6 +11,9 @@ import respx
 import time_machine
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
+
+from planner.api.serializers import PlanRequestSerializer
+from planner.domain.geo import EARTH_RADIUS_MILES
 
 from .fake_upstream import (
     OPEN_METEO_URL,
@@ -157,6 +161,26 @@ def test_plan_validation_envelope(client: APIClient, patch: dict[str, Any], fiel
     response = client.post("/api/plan", {**PLAN_BODY, **patch})
     assert error_code(response, 400) == "validation_error"
     assert field in response.json()["error"]["details"]
+
+
+@pytest.mark.parametrize(
+    ("miles_apart", "accepted"),
+    [(931, True), (933, False)],
+)
+@pytest.mark.usefixtures("client")
+def test_trip_distance_cap_boundary(miles_apart: int, *, accepted: bool) -> None:
+    miles_per_degree = EARTH_RADIUS_MILES * math.pi / 180
+    destination = {**PLAN_BODY["origin"], "lat": 32.7767 + miles_apart / miles_per_degree}
+    serializer = PlanRequestSerializer(data={**PLAN_BODY, "destination": destination})
+    assert serializer.is_valid() is accepted
+    if not accepted:
+        assert f"{miles_apart} mi apart" in serializer.errors["destination"][0]
+        assert "at most 932 mi" in serializer.errors["destination"][0]
+
+
+def test_health_reports_the_trip_limit(client: APIClient) -> None:
+    body = client.get("/api/health").json()
+    assert body == {"status": "ok", "limits": {"max_trip_miles": 932}}
 
 
 def test_dst_gap_departure_is_rejected() -> None:
