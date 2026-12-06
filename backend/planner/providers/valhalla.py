@@ -7,7 +7,7 @@ from django.core.cache import cache
 
 from planner.domain.models import LatLon, Maneuver, RawRoute
 
-from .errors import NoRouteFoundError, UnexpectedPayloadError
+from .errors import NoRouteFoundError, TripTooLongError, UnexpectedPayloadError
 from .http import request_json
 
 CACHE_TTL_S = 3600
@@ -15,6 +15,7 @@ LB_PER_METRIC_TON = 2204.62
 ALTERNATES = 2
 HTTP_BAD_REQUEST = 400
 NO_ROUTE_ERROR_CODES = {170, 171, 442, 443}
+TRIP_TOO_LONG_ERROR_CODE = 154
 POLYLINE_PRECISION = 1e6
 POLYLINE_CHUNK_MASK = 0x1F
 POLYLINE_CONTINUE_BIT = 0x20
@@ -122,6 +123,8 @@ def fetch_routes(origin: LatLon, destination: LatLon, gross_weight_lb: float) ->
         accept_statuses=(HTTP_BAD_REQUEST,),
     )
     if status == HTTP_BAD_REQUEST:
+        if payload.get("error_code") == TRIP_TOO_LONG_ERROR_CODE:
+            raise TripTooLongError(str(payload.get("error")))
         if payload.get("error_code") in NO_ROUTE_ERROR_CODES:
             raise NoRouteFoundError(str(payload.get("error")))
         raise UnexpectedPayloadError("routing", str(payload)[:300])

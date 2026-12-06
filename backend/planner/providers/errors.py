@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import ClassVar
+
 SERVICE_NAMES = {
     "routing": "routing service",
     "weather": "weather service",
@@ -12,6 +14,7 @@ class ProviderError(Exception):
 
     http_status = 502
     message_template = "The {service} is currently unavailable. Please try again shortly."
+    details: ClassVar[dict[str, list[str]] | None] = None
 
     def __init__(self, concern: str, detail: str = "") -> None:
         super().__init__(detail)
@@ -45,6 +48,18 @@ class NoRouteFoundError(ProviderError):
     http_status = 404
     message_template = "No truck route could be found between these two points."
     code = "no_route"
+
+    def __init__(self, detail: str = "") -> None:
+        super().__init__("routing", detail)
+
+
+class TripTooLongError(ProviderError):
+    """Valhalla ``error_code`` 154: the trip exceeds the server's configured distance limit."""
+
+    http_status = 400
+    message_template = "Origin and destination are too far apart for the routing service."
+    code = "validation_error"
+    details: ClassVar[dict[str, list[str]] | None] = {"destination": [message_template]}
 
     def __init__(self, detail: str = "") -> None:
         super().__init__("routing", detail)

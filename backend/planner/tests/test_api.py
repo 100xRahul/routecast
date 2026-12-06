@@ -182,6 +182,11 @@ def test_heatmap_validation_envelope(client: APIClient) -> None:
     ("reply", "status", "code"),
     [
         (httpx.Response(400, json={"error_code": 442, "error": "No path"}), 404, "no_route"),
+        (
+            httpx.Response(400, json={"error_code": 154, "error": "Path distance"}),
+            400,
+            "validation_error",
+        ),
         (httpx.Response(500), 502, "routing_unavailable"),
         (httpx.ReadTimeout("slow"), 504, "upstream_timeout"),
     ],

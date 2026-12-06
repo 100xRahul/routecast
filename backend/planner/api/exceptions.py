@@ -56,7 +56,7 @@ def flatten_errors(detail: Any, prefix: str = "") -> dict[str, list[str]]:
 def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
     if isinstance(exc, ProviderError):
         logger.warning("provider error code=%s detail=%s", exc.code, exc.detail)
-        return Response(envelope(exc.code, exc.message), status=exc.http_status)
+        return Response(envelope(exc.code, exc.message, exc.details), status=exc.http_status)
 
     response = drf_exception_handler(exc, context)
     if response is None:
