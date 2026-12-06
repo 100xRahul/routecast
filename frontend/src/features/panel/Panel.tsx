@@ -1,24 +1,19 @@
-import { type Ref, useEffect } from 'react'
+import { lazy, type ReactNode, type Ref, Suspense } from 'react'
 
-import type { PlanResponse, Route } from '../../api/types'
-import { ThemeToggle } from '../../components/ThemeToggle'
+import { ThemeMenu } from '../../components/ThemeMenu'
 import { Button } from '../../components/ui/Button'
 import { formatWhen } from '../../lib/time'
-import { InlineDetail } from '../detail/InlineDetail'
 import { describeProblem } from '../trip/errors'
 import type { useInspection } from '../trip/useInspection'
 import type { useTrip } from '../trip/useTrip'
 import { TripForm } from '../trip-form/TripForm'
 import { toPlanRequest } from '../trip-form/validation'
-import { Comparison } from './Comparison'
-import { DepartureComparison } from './DepartureComparison'
 import { EmptyState } from './EmptyState'
-import { Itinerary } from './Itinerary'
 import { PlanningStatus } from './PlanningStatus'
 import { PlanProblem } from './PlanProblem'
-import { StaleNotice } from './StaleNotice'
 import { TripSummary } from './TripSummary'
-import { VerdictCore, VerdictMore } from './Verdict'
+
+const Results = lazy(() => import('./Results').then((module) => ({ default: module.Results })))
 
 type Trip = ReturnType<typeof useTrip>
 type Inspect = ReturnType<typeof useInspection>
@@ -28,8 +23,8 @@ interface Props {
   inspect: Inspect
   comparisonRef: Ref<HTMLElement>
   phone: boolean
-  /** On the half-height phone sheet the verdict stays in view while the rest scrolls. */
-  pinned: boolean
+  /** On phones the forecast basis ends the scrolling content; wide layouts pin it under the panel. */
+  strip: ReactNode
   departureFocus: boolean
   onDepartureFocused: () => void
   onChangeDeparture: () => void
@@ -60,89 +55,6 @@ function Attribution() {
       </a>
       .
     </footer>
-  )
-}
-
-/** After a keyboard submit, moves focus to the verdict once the results exist. */
-function useFocusResults({ focusResults, clearFocusRequest }: Trip) {
-  useEffect(() => {
-    if (focusResults) {
-      document.getElementById('verdict-title')?.focus()
-      clearFocusRequest()
-    }
-  }, [focusResults, clearFocusRequest])
-}
-
-function Results({
-  plan,
-  route,
-  trip,
-  inspect,
-  comparisonRef,
-  phone,
-  pinned,
-  onChangeDeparture,
-  onCompare,
-  onChoose,
-}: Props & { plan: PlanResponse; route: Route }) {
-  const winner = plan.routes.find((candidate) => candidate.id === plan.recommendation.route_id) ?? route
-  const detailOpen = phone && inspect.inspection !== null
-  useFocusResults(trip)
-  return (
-    <>
-      {trip.stale ? <StaleNotice /> : null}
-      <div className={pinned ? 'sticky top-0 z-10 bg-surface' : undefined}>
-        <VerdictCore
-          plan={plan}
-          route={winner}
-          onChangeDeparture={onChangeDeparture}
-          onCompare={onCompare}
-          onInspect={(index) => {
-            onChoose(winner.id, index)
-          }}
-        />
-      </div>
-      <VerdictMore plan={plan} />
-      {trip.previous ? <DepartureComparison plan={plan} route={winner} previous={trip.previous} /> : null}
-      <Comparison
-        sectionRef={comparisonRef}
-        plan={plan}
-        selectedRouteId={route.id}
-        hoveredCheckpoint={inspect.hoveredCheckpoint}
-        onSelect={trip.setSelectedRouteId}
-        onHover={inspect.setHoveredRouteId}
-        onPoint={(routeId, index) => {
-          if (routeId === route.id) {
-            inspect.setHoveredCheckpoint(index)
-          }
-        }}
-        onChoose={onChoose}
-      />
-      {detailOpen && inspect.inspection ? (
-        <InlineDetail
-          plan={plan}
-          route={route}
-          inspection={inspect.inspection}
-          onBack={inspect.clearInspection}
-        />
-      ) : null}
-      <div hidden={detailOpen}>
-        <Itinerary
-          key={route.id}
-          route={route}
-          originLabel={plan.inputs.origin.label}
-          destinationLabel={plan.inputs.destination.label}
-          originZone={plan.inputs.origin.timezone}
-          hoveredCheckpoint={inspect.hoveredCheckpoint}
-          inspection={inspect.inspection}
-          onHoverCheckpoint={inspect.setHoveredCheckpoint}
-          onHoverStretch={(stretch) => {
-            inspect.setHoveredSpan(stretch && { startMile: stretch.startMile, endMile: stretch.endMile })
-          }}
-          onInspect={inspect.setInspection}
-        />
-      </div>
-    </>
   )
 }
 
@@ -199,27 +111,26 @@ function announcement(trip: Trip): string {
 
 function PanelHeader() {
   return (
-    <header className="flex items-center justify-between gap-3 px-4 py-2">
+    <header className="flex items-center justify-between gap-3 px-4 py-1">
       <h1 className="text-title font-semibold">RouteCast</h1>
-      <div className="flex items-center gap-2">
-        <span className="text-small text-ink-2">Theme</span>
-        <ThemeToggle />
-      </div>
+      <ThemeMenu />
     </header>
   )
 }
 
 function TripSection({
   trip,
+  phone,
   departureFocus,
   onDepartureFocused,
-}: Pick<Props, 'trip' | 'departureFocus' | 'onDepartureFocused'>) {
+}: Pick<Props, 'trip' | 'phone' | 'departureFocus' | 'onDepartureFocused'>) {
   const { plan } = trip
   return (
     <>
       {plan ? (
         <TripSummary
           inputs={plan.inputs}
+          generatedAt={phone ? plan.meta.generated_at : null}
           editing={trip.editing}
           onToggleEdit={() => {
             trip.setEditing(!trip.editing)
@@ -249,11 +160,11 @@ export function Panel(props: Props) {
   const { trip } = props
   const { plan, planning } = trip
   const route = plan?.routes.find((r) => r.id === trip.selectedRouteId)
-  const headerAtEnd = props.phone && plan !== null
+  const planOnPhone = props.phone && plan !== null
 
   return (
     <div className="pb-6">
-      {headerAtEnd ? null : <PanelHeader />}
+      {planOnPhone ? null : <PanelHeader />}
       <p role="status" className="sr-only">
         {announcement(trip)}
       </p>
@@ -268,14 +179,18 @@ export function Panel(props: Props) {
       <Intro trip={trip} onFillExample={props.onFillExample} />
       <TripSection
         trip={trip}
+        phone={props.phone}
         departureFocus={props.departureFocus}
         onDepartureFocused={props.onDepartureFocused}
       />
       <Status trip={trip} />
       {plan && route && (!planning || trip.updating) ? (
-        <Results {...props} plan={plan} route={route} />
+        <Suspense fallback={null}>
+          <Results {...props} plan={plan} route={route} />
+        </Suspense>
       ) : null}
-      {headerAtEnd ? <PanelHeader /> : null}
+      {planOnPhone ? props.strip : null}
+      {planOnPhone ? <PanelHeader /> : null}
       <Attribution />
     </div>
   )

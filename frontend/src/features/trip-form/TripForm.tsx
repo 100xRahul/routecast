@@ -82,12 +82,13 @@ export function TripForm({
           }}
           error={errors.origin}
         />
-        <div className="relative z-10 -my-1.5 flex justify-end">
+        <div className="relative z-10 flex h-6 w-11 items-center justify-center">
           <Tip label="Swap origin and destination">
             <Button
               variant="secondary"
               aria-label="Swap origin and destination"
-              className="size-9 bg-surface px-0"
+              size="icon"
+              className="bg-surface"
               onPress={() => {
                 set({ origin: values.destination, destination: values.origin })
               }}

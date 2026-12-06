@@ -7,7 +7,9 @@ export interface SnapRequest {
 }
 
 const PEEK_PX = 112
-const HALF_SHARE = 0.52
+// Holds the trip summary, the headline, the exposure line and the trip time and arrival, and no more.
+const HALF_SHARE = 0.4
+const HALF_MIN_PX = 304
 // The sheet rests 14 px higher than its container height implies; this leaves the 48 px condensed dock on screen.
 export const FULL_GAP_PX = 62
 
@@ -21,7 +23,7 @@ export interface Viewport {
 export function snapHeights({ height, safeBottom }: Viewport): Record<SnapName, number> {
   return {
     peek: PEEK_PX + safeBottom,
-    half: Math.round(height * HALF_SHARE),
+    half: Math.max(HALF_MIN_PX, Math.round(height * HALF_SHARE)),
     full: height - FULL_GAP_PX,
   }
 }

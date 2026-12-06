@@ -1,22 +1,30 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useHeatmap } from './api/hooks'
-import { DetailLayer } from './features/detail/DetailLayer'
 import { playback } from './features/heatmap/playback'
 import { type HeatmapMode, heatmapModes } from './features/heatmap/ramps'
-import { MapView, type RevealRequest } from './features/map/MapView'
-import { ForecastStrip } from './features/panel/ForecastStrip'
+import type { RevealRequest } from './features/map/MapView'
 import { Panel } from './features/panel/Panel'
 import { useLayoutMode } from './features/shell/layout'
 import { Shell } from './features/shell/Shell'
 import type { SnapName, SnapRequest } from './features/shell/snap'
-import { Timeline } from './features/timeline/Timeline'
 import { restoreSession, saveSession } from './features/trip/session'
 import { useInspection } from './features/trip/useInspection'
 import { useTrip } from './features/trip/useTrip'
 import { EXAMPLE_TRIP } from './features/trip-form/exampleTrips'
 import { useTheme } from './lib/theme'
+
+const MapView = lazy(() => import('./features/map/MapView').then((module) => ({ default: module.MapView })))
+const DetailLayer = lazy(() =>
+  import('./features/detail/DetailLayer').then((module) => ({ default: module.DetailLayer })),
+)
+const ForecastStrip = lazy(() =>
+  import('./features/panel/ForecastStrip').then((module) => ({ default: module.ForecastStrip })),
+)
+const Timeline = lazy(() =>
+  import('./features/timeline/Timeline').then((module) => ({ default: module.Timeline })),
+)
 
 export function App() {
   const [snapRequest, setSnapRequest] = useState<SnapRequest | null>(null)
@@ -123,33 +131,41 @@ export function App() {
 
   const renderDock = (snap: SnapName | null) =>
     plan && route ? (
-      <Timeline
-        plan={plan}
-        route={route}
-        layout={layout}
-        condensed={phone && snap === 'full'}
-        mode={mode}
-        modes={modes}
-        onModeChange={setModeId}
-        visible={heatmapVisible}
-        onVisibleChange={setHeatmapVisible}
-        heatmap={heatmap.data}
-        status={{
-          loading: heatmap.isFetching,
-          error: heatmap.isError ? heatmap.error.message : null,
-          onRetry: () => void heatmap.refetch(),
-        }}
-        onUseAsDeparture={useAsDeparture}
-      />
+      <Suspense fallback={null}>
+        <Timeline
+          plan={plan}
+          route={route}
+          layout={layout}
+          condensed={phone && snap === 'full'}
+          mode={mode}
+          modes={modes}
+          onModeChange={setModeId}
+          visible={heatmapVisible}
+          onVisibleChange={setHeatmapVisible}
+          heatmap={heatmap.data}
+          status={{
+            loading: heatmap.isFetching,
+            error: heatmap.isError ? heatmap.error.message : null,
+            onRetry: () => void heatmap.refetch(),
+          }}
+          onUseAsDeparture={useAsDeparture}
+        />
+      </Suspense>
     ) : null
 
-  const renderPanel = (snap: SnapName | null) => (
+  const strip = plan ? (
+    <Suspense fallback={null}>
+      <ForecastStrip plan={plan} updating={trip.updating} onUpdate={trip.update} />
+    </Suspense>
+  ) : null
+
+  const renderPanel = () => (
     <Panel
       trip={trip}
       inspect={inspect}
       comparisonRef={comparison}
       phone={phone}
-      pinned={snap === 'half'}
+      strip={strip}
       departureFocus={wantsDepartureFocus}
       onDepartureFocused={() => {
         setWantsDepartureFocus(false)
@@ -169,39 +185,43 @@ export function App() {
         snapRequest={snapRequest}
         renderPanel={renderPanel}
         renderDock={renderDock}
-        strip={plan ? <ForecastStrip plan={plan} updating={trip.updating} onUpdate={trip.update} /> : null}
+        strip={phone ? null : strip}
         renderMap={(padding) => (
-          <MapView
-            plan={plan}
-            selectedRouteId={selectedRouteId}
-            hoveredRouteId={inspect.hoveredRouteId}
-            hoveredCheckpoint={inspect.hoveredCheckpoint}
-            revealRequest={revealRequest}
-            padding={padding}
-            heatmap={heatmap.data}
-            mode={mode}
-            heatmapVisible={heatmapVisible}
-            onMap={setMap}
-            onSelectRoute={trip.setSelectedRouteId}
-            onHoverRoute={inspect.setHoveredRouteId}
-            onHoverCheckpoint={inspect.setHoveredCheckpoint}
-            onInspectCheckpoint={(index) => {
-              if (selectedRouteId) {
-                inspectCheckpoint(selectedRouteId, index)
-              }
-            }}
-            onInspectStop={inspectStop}
-          />
+          <Suspense fallback={null}>
+            <MapView
+              plan={plan}
+              selectedRouteId={selectedRouteId}
+              hoveredRouteId={inspect.hoveredRouteId}
+              hoveredCheckpoint={inspect.hoveredCheckpoint}
+              revealRequest={revealRequest}
+              padding={padding}
+              heatmap={heatmap.data}
+              mode={mode}
+              heatmapVisible={heatmapVisible}
+              onMap={setMap}
+              onSelectRoute={trip.setSelectedRouteId}
+              onHoverRoute={inspect.setHoveredRouteId}
+              onHoverCheckpoint={inspect.setHoveredCheckpoint}
+              onInspectCheckpoint={(index) => {
+                if (selectedRouteId) {
+                  inspectCheckpoint(selectedRouteId, index)
+                }
+              }}
+              onInspectStop={inspectStop}
+            />
+          </Suspense>
         )}
       />
       {plan && route && !phone ? (
-        <DetailLayer
-          map={map}
-          plan={plan}
-          route={route}
-          inspection={inspect.inspection}
-          onClose={clearInspection}
-        />
+        <Suspense fallback={null}>
+          <DetailLayer
+            map={map}
+            plan={plan}
+            route={route}
+            inspection={inspect.inspection}
+            onClose={clearInspection}
+          />
+        </Suspense>
       ) : null}
     </>
   )

@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { RadioGroup } from 'react-aria-components'
 
 import type { PlanResponse } from '../../api/types'
+import { InfoPopover } from '../../components/ui/InfoPopover'
 import { RouteRow } from './RouteRow'
 
 interface Props {
@@ -36,14 +37,16 @@ export function Comparison({
   return (
     <section ref={sectionRef} aria-labelledby="routes-title" className="scroll-mt-2 border-t border-line">
       <div className="px-4 pt-3 pb-2">
-        <h2 id="routes-title" className="text-title font-semibold">
-          Routes
-        </h2>
-        {routes.length > 1 ? (
-          <p className="text-small text-ink-2">
-            Ranked by No Travel, Severe and High miles, then average risk, then trip time.
-          </p>
-        ) : null}
+        <div className="flex items-center gap-1">
+          <h2 id="routes-title" className="text-title font-semibold">
+            Routes
+          </h2>
+          {routes.length > 1 ? (
+            <InfoPopover label="How routes are ranked">
+              Ranked by No Travel, Severe and High miles, then average risk, then trip time.
+            </InfoPopover>
+          ) : null}
+        </div>
         {routes_returned === 1 ? (
           <p className="mt-1 text-small">
             Only 1 truck route found. No alternatives were returned, so there is nothing to compare.

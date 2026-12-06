@@ -59,24 +59,16 @@ export function ForecastStrip({ plan, updating, onUpdate }: Props) {
   const zone = inputs.origin.timezone
 
   return (
-    <div className="relative border-t border-line bg-surface">
+    <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-1">
       <DialogTrigger>
-        <Button
-          variant="quiet"
-          className="h-auto min-h-11 w-full flex-col items-stretch gap-0 px-4 py-2 text-left text-small font-normal hovered:bg-transparent"
-        >
-          <span className={`block text-ink ${onUpdate ? 'pr-36' : ''}`}>
+        <Button variant="quiet" size="text" className="min-w-0 flex-1 flex-col items-start gap-0 text-left">
+          <span className="block text-small font-normal text-ink">
             {online ? null : <span className="font-medium">Offline. </span>}
             Generated {formatWhen(meta.generated_at, zone)}
           </span>
-          <span className="flex items-center justify-between gap-2 text-ink-2">
-            <span>
-              {provider(meta.routing_provider)} and {provider(meta.weather_provider)}
-            </span>
-            <span className="flex shrink-0 items-center gap-0.5">
-              Forecast basis
-              <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
-            </span>
+          <span className="flex items-center gap-0.5 text-small font-normal text-ink-2">
+            Forecast basis
+            <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
           </span>
         </Button>
         <ModalOverlay
@@ -91,12 +83,7 @@ export function ForecastStrip({ plan, updating, onUpdate }: Props) {
                     <Heading slot="title" className="text-heading font-semibold">
                       Forecast basis
                     </Heading>
-                    <Button
-                      variant="quiet"
-                      aria-label="Close"
-                      className="size-11 shrink-0 px-0"
-                      onPress={close}
-                    >
+                    <Button variant="quiet" aria-label="Close" size="icon" onPress={close}>
                       <X size={16} strokeWidth={1.5} aria-hidden="true" />
                     </Button>
                   </div>
@@ -109,11 +96,11 @@ export function ForecastStrip({ plan, updating, onUpdate }: Props) {
         </ModalOverlay>
       </DialogTrigger>
       {onUpdate ? (
-        <div className="absolute top-1 right-4 text-right">
-          <Button isDisabled={!online || updating} className="h-9" onPress={onUpdate}>
+        <div className="shrink-0 text-right">
+          <Button isDisabled={!online || updating} onPress={onUpdate}>
             {updating ? 'Updating' : 'Update forecast'}
           </Button>
-          {online ? null : <p className="mt-0.5 text-caption text-ink-2">Needs a connection</p>}
+          {online ? null : <p className="text-caption text-ink-2">Needs a connection</p>}
         </div>
       ) : null}
     </div>

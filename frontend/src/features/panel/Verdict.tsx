@@ -1,5 +1,6 @@
 import { OctagonAlert, TriangleAlert } from 'lucide-react'
 import type { CSSProperties } from 'react'
+import { Button as AriaButton } from 'react-aria-components'
 
 import type { PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
@@ -65,16 +66,15 @@ function FirstHazard({ route, onInspect }: Pick<CoreProps, 'route' | 'onInspect'
     return <p className="text-body">No High or worse checkpoints on this route.</p>
   }
   return (
-    <Button
-      variant="quiet"
-      className="h-auto min-h-11 w-full justify-start px-0 py-1 text-left text-body font-normal text-ink hovered:bg-transparent"
+    <AriaButton
+      className="flex min-h-11 w-full items-center text-left text-body underline decoration-ink-3 underline-offset-4 outline-none hovered:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-8"
       onPress={() => {
         onInspect(found.index)
       }}
     >
       First {LEVEL_LABEL[found.risk.level]} at mile {Math.round(found.mile).toString()},{' '}
       {formatWeekdayClock(found.eta_utc, found.timezone)}
-    </Button>
+    </AriaButton>
   )
 }
 
@@ -103,7 +103,7 @@ function Advisory({ plan, onChangeDeparture }: Pick<CoreProps, 'plan' | 'onChang
   )
 }
 
-/** The answer: headline, advisory, exposure, trip time, first hazard and the compare action. */
+/** The answer: headline, exposure and trip time first, then the advisory, first hazard and compare action. */
 export function VerdictCore({ plan, route, onChangeDeparture, onCompare, onInspect }: CoreProps) {
   const { advisory, headline } = plan.recommendation
   return (
@@ -115,13 +115,13 @@ export function VerdictCore({ plan, route, onChangeDeparture, onCompare, onInspe
       <h2
         id="verdict-title"
         tabIndex={-1}
-        className="text-heading font-semibold text-pretty outline-none lg:text-display"
+        className="text-heading font-semibold text-pretty outline-none lg:text-verdict"
       >
         {headline}
       </h2>
-      <Advisory plan={plan} onChangeDeparture={onChangeDeparture} />
       <Exposure route={route} />
       <TripTime plan={plan} route={route} />
+      <Advisory plan={plan} onChangeDeparture={onChangeDeparture} />
       <FirstHazard route={route} onInspect={onInspect} />
       {plan.routes.length > 1 ? (
         <Button variant="secondary" size="lg" className="w-full lg:hidden" onPress={onCompare}>

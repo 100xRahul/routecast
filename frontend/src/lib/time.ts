@@ -10,7 +10,8 @@ function parts(utcMs: number, timeZone: string, options: Intl.DateTimeFormatOpti
   return (type) => list.find((p) => p.type === type)?.value ?? ''
 }
 
-function clock(utcMs: number, timeZone: string): string {
+/** `6:00 AM`, without the zone. */
+export function formatTimeOfDay(utcMs: number, timeZone: string): string {
   const get = parts(utcMs, timeZone, { hour: 'numeric', minute: '2-digit', hour12: true })
   return `${get('hour')}:${get('minute')} ${get('dayPeriod')}`
 }
@@ -43,7 +44,7 @@ export function formatZoneName(timeZone: string, utcMs: number): string {
 /** `6:00 AM CST` */
 export function formatClock(iso: string, timeZone: string): string {
   const ms = Date.parse(iso)
-  return `${clock(ms, timeZone)} ${zoneAbbr(ms, timeZone)}`
+  return `${formatTimeOfDay(ms, timeZone)} ${zoneAbbr(ms, timeZone)}`
 }
 
 function relativeDay(gap: number): string | undefined {
@@ -81,10 +82,10 @@ export function formatTimeRange(startIso: string, endIso: string, timeZone: stri
   const end = Date.parse(endIso)
   const abbr = zoneAbbr(end, timeZone)
   if (dayNumber(start, timeZone) !== dayNumber(end, timeZone)) {
-    return `${weekday(start, timeZone)} ${clock(start, timeZone)} to ${weekday(end, timeZone)} ${clock(end, timeZone)} ${abbr}`
+    return `${weekday(start, timeZone)} ${formatTimeOfDay(start, timeZone)} to ${weekday(end, timeZone)} ${formatTimeOfDay(end, timeZone)} ${abbr}`
   }
-  const a = clock(start, timeZone)
-  const b = clock(end, timeZone)
+  const a = formatTimeOfDay(start, timeZone)
+  const b = formatTimeOfDay(end, timeZone)
   const samePeriod = a.slice(-2) === b.slice(-2)
   return `${samePeriod ? a.slice(0, -3) : a}–${b} ${abbr}`
 }

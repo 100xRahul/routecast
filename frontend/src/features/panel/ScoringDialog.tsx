@@ -78,12 +78,7 @@ export function ScoringDialog({ loadWeightLb }: { loadWeightLb: number | null })
                   <Heading slot="title" className="text-heading font-semibold">
                     How risk is scored
                   </Heading>
-                  <Button
-                    variant="quiet"
-                    aria-label="Close"
-                    className="size-11 shrink-0 px-0"
-                    onPress={close}
-                  >
+                  <Button variant="quiet" aria-label="Close" size="icon" onPress={close}>
                     <X size={16} strokeWidth={1.5} aria-hidden="true" />
                   </Button>
                 </div>

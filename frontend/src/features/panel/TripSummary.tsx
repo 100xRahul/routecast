@@ -6,17 +6,19 @@ import { Button } from '../../components/ui/Button'
 import { Tip } from '../../components/ui/Tip'
 import { formatInt } from '../../lib/format'
 import { shortPlace } from '../../lib/place'
-import { formatWhen } from '../../lib/time'
+import { formatTimeOfDay, formatWhen } from '../../lib/time'
 import { encodePlanRequest } from '../../lib/urlState'
 
 interface Props {
   inputs: PlanInputs
+  /** Phones show the generation time here, because the forecast basis strip sits at the end of the sheet. */
+  generatedAt: string | null
   editing: boolean
   onToggleEdit: () => void
   shareRequest: PlanRequest | null
 }
 
-export function TripSummary({ inputs, editing, onToggleEdit, shareRequest }: Props) {
+export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareRequest }: Props) {
   const [copied, setCopied] = useState(false)
   const when = formatWhen(inputs.departure_utc, inputs.origin.timezone)
 
@@ -41,12 +43,7 @@ export function TripSummary({ inputs, editing, onToggleEdit, shareRequest }: Pro
         </p>
         <div className="flex shrink-0 items-center gap-1">
           <Tip label={copied ? 'Link copied' : 'Copy link to this trip'}>
-            <Button
-              variant="quiet"
-              aria-label="Copy link to this trip"
-              className="size-9 px-0"
-              onPress={copy}
-            >
+            <Button variant="quiet" size="icon" aria-label="Copy link to this trip" onPress={copy}>
               <Link size={16} strokeWidth={1.5} aria-hidden="true" />
             </Button>
           </Tip>
@@ -55,8 +52,11 @@ export function TripSummary({ inputs, editing, onToggleEdit, shareRequest }: Pro
           </Button>
         </div>
       </div>
-      <p className="text-body text-ink-2">
-        Leaves {when} with {formatInt(inputs.load_weight_lb)} lb cargo
+      <p className={generatedAt ? 'text-caption text-ink-2' : 'text-small text-ink-2'}>
+        Leaves {when}, {formatInt(inputs.load_weight_lb)} lb
+        {generatedAt
+          ? `. Generated ${formatTimeOfDay(Date.parse(generatedAt), inputs.origin.timezone)}`
+          : ' cargo'}
       </p>
     </div>
   )

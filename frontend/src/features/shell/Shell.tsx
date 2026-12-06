@@ -1,27 +1,31 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { type CSSProperties, type ReactNode, useState } from 'react'
+import { type CSSProperties, lazy, type ReactNode, Suspense, useState } from 'react'
 
 import { Button } from '../../components/ui/Button'
 import { useElementHeight } from '../../lib/useElementHeight'
 import { type CameraPadding, type LayoutMode } from './layout'
-import { PhoneSheet } from './PhoneSheet'
 import { snapHeights, type SnapName, type SnapRequest } from './snap'
 import { usePanelCollapsed } from './usePanelCollapsed'
 import { useViewport } from './useViewport'
+
+// Only phones need the sheet and the animation library behind it.
+const PhoneSheet = lazy(() => import('./PhoneSheet').then((module) => ({ default: module.PhoneSheet })))
 
 const DESKTOP_PANEL_PX = 400
 const TABLET_PANEL_PX = 340
 const TABLET_PANEL_SHARE = 0.42
 const EDGE_PX = 24
 // Place names sit to the right of their pins, so the camera keeps room for them.
-const LABEL_ROOM_PX = 72
+const LABEL_ROOM_PX = 96
+// Below this much visible map the credit control would land on the zoom buttons; the panel footer repeats the credit.
+const MIN_CREDIT_ROOM_PX = 140
 
 interface Props {
   layout: LayoutMode
   initialSnap: SnapName
   snapRequest: SnapRequest | null
   renderMap: (padding: CameraPadding) => ReactNode
-  renderPanel: (snap: SnapName | null) => ReactNode
+  renderPanel: () => ReactNode
   renderDock: (snap: SnapName | null) => ReactNode
   strip: ReactNode
 }
@@ -55,7 +59,8 @@ function WidePanel({
           variant="secondary"
           aria-label={collapsed ? 'Show trip panel' : 'Hide trip panel'}
           aria-expanded={!collapsed}
-          className={`absolute top-3 z-20 size-11 bg-surface px-0 shadow-float ${collapsed ? 'left-3' : 'left-[min(352px,calc(42vw+12px))]'}`}
+          size="icon"
+          className={`absolute top-3 z-20 bg-surface shadow-float ${collapsed ? 'left-3' : 'left-[min(352px,calc(42vw+12px))]'}`}
           onPress={onToggle}
         >
           {collapsed ? (
@@ -104,7 +109,7 @@ export function Shell({
         className="absolute inset-0"
         style={
           {
-            '--map-covered-bottom': `${coveredBottom.toString()}px`,
+            '--map-covered-bottom': `${(viewport.height - coveredBottom < MIN_CREDIT_ROOM_PX ? viewport.height : coveredBottom).toString()}px`,
             '--map-covered-left': `${leftInset.toString()}px`,
           } as CSSProperties
         }
@@ -112,16 +117,17 @@ export function Shell({
         {renderMap(padding)}
       </div>
       {phone ? (
-        <PhoneSheet
-          dock={renderDock}
-          dockRef={dockRef}
-          strip={strip}
-          initialSnap={initialSnap}
-          snapRequest={snapRequest}
-          onSnap={setSnap}
-        >
-          {renderPanel(snap)}
-        </PhoneSheet>
+        <Suspense fallback={null}>
+          <PhoneSheet
+            dock={renderDock}
+            dockRef={dockRef}
+            initialSnap={initialSnap}
+            snapRequest={snapRequest}
+            onSnap={setSnap}
+          >
+            {renderPanel()}
+          </PhoneSheet>
+        </Suspense>
       ) : (
         <>
           <WidePanel
@@ -132,7 +138,7 @@ export function Shell({
               setCollapsed(!collapsed)
             }}
           >
-            {renderPanel(null)}
+            {renderPanel()}
           </WidePanel>
           <div
             ref={dockRef}

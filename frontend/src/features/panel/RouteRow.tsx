@@ -25,22 +25,40 @@ const FLAGS: [keyof Route['flags'], string][] = [
   ['has_ferry', 'Ferry'],
 ]
 
-function Cell({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+/** Labels never truncate: a cell that cannot fit wraps to the next line instead. */
+function Cell({
+  label,
+  className,
+  strong,
+  children,
+}: {
+  label: string
+  className: string
+  strong?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <div className="min-w-0">
-      <div className="truncate text-caption text-ink-2">{label}</div>
-      <div className="text-body font-semibold tabular-nums">{children}</div>
+    <div className={className}>
+      <div className="text-caption whitespace-nowrap text-ink-2">{label}</div>
+      <div className={`tabular-nums ${strong ? 'text-body font-semibold' : 'text-small'}`}>{children}</div>
     </div>
   )
 }
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+const NOWRAP = 'whitespace-nowrap'
+
+/** Day and clock stay whole words, so a narrow cell breaks between them. */
+function Moment({ day, clock }: { day: string; clock: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="truncate text-caption text-ink-2">{label}</dt>
-      <dd className="text-small tabular-nums">{children}</dd>
-    </div>
+    <>
+      <span className={NOWRAP}>{day}</span> <span className={NOWRAP}>{clock}</span>
+    </>
   )
+}
+
+function splitWhen(text: string): [string, string] {
+  const space = text.indexOf(' ')
+  return [text.slice(0, space), text.slice(space + 1)]
 }
 
 export function RouteRow({
@@ -58,6 +76,8 @@ export function RouteRow({
   const firstHigh = firstAtOrAbove(route, 2)
   const flags = FLAGS.filter(([key]) => route.flags[key]).map(([, label]) => label)
   const deltas = route.id === winner.id ? [] : routeDeltas(route, winner)
+  const [arrivalDay, arrivalClock] = splitWhen(formatWhen(route.arrival_utc, route.arrival_timezone))
+  const arrival = { day: arrivalDay, clock: arrivalClock }
 
   return (
     <RadioField value={route.id}>
@@ -74,12 +94,15 @@ export function RouteRow({
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-inverse text-small font-semibold text-on-inverse">
             {route.id}
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-title font-semibold break-words" title={route.name}>
-              {route.name}
-            </span>
-            {route.is_recommended ? <span className="block text-small font-medium">Recommended</span> : null}
+          <span
+            className="line-clamp-2 min-w-0 flex-1 text-title font-semibold break-words"
+            title={route.name}
+          >
+            {route.name}
           </span>
+          {route.is_recommended ? (
+            <span className="shrink-0 pt-0.5 text-small font-medium">Recommended</span>
+          ) : null}
           <LevelChip level={summary.max_level} />
         </div>
         <RiskStrip
@@ -92,23 +115,44 @@ export function RouteRow({
             onChoose(route.id, index)
           }}
         />
-        <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.1fr)_minmax(0,1.7fr)] gap-x-2">
-          <Cell label="No Travel">{milesText(miles.no_travel)} mi</Cell>
-          <Cell label="Severe">{milesText(miles.severe)} mi</Cell>
-          <Cell label="High">{milesText(miles.high)} mi</Cell>
-          <Cell label="Trip time">{formatDuration(route.trip_time_s)}</Cell>
-          <Cell label="Arrival">{formatWhen(route.arrival_utc, route.arrival_timezone)}</Cell>
+        <div className="flex flex-wrap gap-x-2 gap-y-1 [&>*]:shrink-0">
+          <Cell strong label="No Travel" className="min-w-[3.3rem]">
+            {milesText(miles.no_travel)} mi
+          </Cell>
+          <Cell strong label="Severe" className="min-w-[2.9rem]">
+            {milesText(miles.severe)} mi
+          </Cell>
+          <Cell strong label="High" className="min-w-[2.9rem]">
+            {milesText(miles.high)} mi
+          </Cell>
+          <Cell strong label="Trip time" className="min-w-[4.1rem]">
+            <span className={NOWRAP}>{formatDuration(route.trip_time_s)}</span>
+          </Cell>
+          <Cell strong label="Arrival" className="min-w-24 flex-1">
+            <Moment {...arrival} />
+          </Cell>
         </div>
-        <dl className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2.8fr)] gap-x-2">
-          <Detail label="Average risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
-          <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
-          <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
-          <Detail label="First High or worse">
-            {firstHigh
-              ? `Mile ${Math.round(firstHigh.mile).toString()}, ${formatWeekdayClock(firstHigh.eta_utc, firstHigh.timezone)}`
-              : 'None'}
-          </Detail>
-        </dl>
+        <div className="flex flex-wrap gap-x-2 gap-y-1 [&>*]:shrink-0">
+          <Cell label="Avg risk" className="min-w-[3.4rem]">
+            <span className={NOWRAP}>{formatNumber(summary.average_risk, 3)} / 4</span>
+          </Cell>
+          <Cell label="Drive time" className="min-w-[3.75rem]">
+            <span className={NOWRAP}>{formatDuration(route.drive_time_s)}</span>
+          </Cell>
+          <Cell label="Distance" className="min-w-[3.3rem]">
+            <span className={NOWRAP}>{milesText(route.distance_miles)} mi</span>
+          </Cell>
+          <Cell label="First High or worse" className="min-w-28 flex-1">
+            {firstHigh ? (
+              <Moment
+                day={`Mile ${Math.round(firstHigh.mile).toString()},`}
+                clock={formatWeekdayClock(firstHigh.eta_utc, firstHigh.timezone)}
+              />
+            ) : (
+              'None'
+            )}
+          </Cell>
+        </div>
         {flags.length || detail || deltas.length ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
             {flags.map((flag) => (

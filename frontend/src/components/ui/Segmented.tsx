@@ -12,23 +12,11 @@ interface Props<T extends string | number> {
   value: T
   onChange: (value: T) => void
   isDisabled?: boolean
-  compact?: boolean
   /** 44 px options for controls that are used while scrubbing. */
   tall?: boolean
 }
 
-const SIZE = {
-  tall: 'h-11 min-w-14 px-3',
-  compact: 'h-7 min-w-12 px-2 text-small',
-  normal: 'h-9 min-w-14 px-3',
-} as const
-
-function sizeOf(tall: boolean, compact: boolean): keyof typeof SIZE {
-  if (tall) {
-    return 'tall'
-  }
-  return compact ? 'compact' : 'normal'
-}
+const SIZE = { tall: 'h-11 min-w-14 px-3', normal: 'h-9 min-w-14 px-3' } as const
 
 export function Segmented<T extends string | number>({
   label,
@@ -36,7 +24,6 @@ export function Segmented<T extends string | number>({
   value,
   onChange,
   isDisabled,
-  compact = false,
   tall = false,
 }: Props<T>) {
   return (
@@ -61,7 +48,7 @@ export function Segmented<T extends string | number>({
           id={option.value}
           className={clsx(
             'rounded-[4px] font-medium',
-            SIZE[sizeOf(tall, compact)],
+            SIZE[tall ? 'tall' : 'normal'],
             'text-ink-2 transition-colors duration-150 not-selected:hovered:text-ink selected:bg-inverse selected:text-on-inverse unavailable:opacity-50',
           )}
         >
