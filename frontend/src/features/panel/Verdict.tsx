@@ -45,7 +45,7 @@ function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
         {formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
       </p>
       {plan.inputs.apply_hos ? (
-        <InfoPopover label="Includes modelled HOS stops" showLabel>
+        <InfoPopover label="Includes modelled HOS stops">
           Simplified fresh-driver estimate, not compliance proof. The 14-hour window, weekly limits, fuel
           stops and parking availability are not modelled.
         </InfoPopover>

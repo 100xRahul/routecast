@@ -12,14 +12,14 @@ const PEEK_PX = 112
 // The full sheet leaves its condensed dock row on screen above it.
 const FULL_GAP_PX = 62
 const HALF_MIN_SHARE = 0.4
-const HALF_MAX_SHARE = 0.72
+const HALF_MAX_SHARE = 0.77
 const HALF_DEFAULT_SHARE = 0.5
 
 export const NEXT_SNAP: Record<SnapName, SnapName> = { peek: 'half', half: 'full', full: 'peek' }
 
 /**
  * Visible sheet height in px at each snap. Half is measured: the handle, everything down to the end of the
- * answer, and the action bar, kept between 40 % and 72 % of the screen so a calm result leaves map and a
+ * answer, and the action bar, kept between 40 % and 76 % of the screen so a calm result leaves map and a
  * No Travel result gets the room its answer needs.
  */
 export function snapHeights(

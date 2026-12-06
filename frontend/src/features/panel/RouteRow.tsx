@@ -106,14 +106,19 @@ export function RouteRow({
         />
       </div>
       <Text slot="description" elementType="div" className="space-y-0.5">
-        <span className="flex flex-wrap gap-x-2 gap-y-1">
+        <span className="grid grid-cols-4 gap-x-2 gap-y-0.5">
           <Cell label="No Travel">{milesText(miles.no_travel)} mi</Cell>
           <Cell label="Severe">{milesText(miles.severe)} mi</Cell>
           <Cell label="High">{milesText(miles.high)} mi</Cell>
           <Cell label="Trip time">{formatDuration(route.trip_time_s)}</Cell>
-          <Cell label="Arrival">{formatWhen(route.arrival_utc, route.arrival_timezone)}</Cell>
+          <span className="col-span-4 flex items-baseline gap-2 whitespace-nowrap">
+            <span className="text-caption text-ink-2">Arrival</span>
+            <span className="text-body font-semibold tabular-nums">
+              {formatWhen(route.arrival_utc, route.arrival_timezone)}
+            </span>
+          </span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-small">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption lg:gap-x-3 lg:text-small">
           <Detail label="Avg risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
           <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
           <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
