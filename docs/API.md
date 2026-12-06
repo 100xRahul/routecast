@@ -207,7 +207,7 @@ never copy them. Sent with `Cache-Control: public, max-age=3600`; throttled like
   ],
   "recommendation": {
     "route_id": "B",
-    "headline": "Route B (via US-287 & I-25) avoids all Severe weather and is the safest option.",
+    "headline": "Route B (via US-287 & I-25) avoids all Severe weather and has the least weather exposure.",
     "comparisons": [
       { "route_id": "A", "decided_by": "severe_miles", "detail": "Route A: 25.0 Severe miles vs 0.0 on Route B" },
       { "route_id": "C", "decided_by": "trip_time_s",  "detail": "Same weather exposure; Route B is 42 min faster" }

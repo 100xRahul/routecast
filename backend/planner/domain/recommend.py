@@ -117,13 +117,13 @@ def _headline(winner: RouteMetrics, others: Sequence[RouteMetrics]) -> str:
             f"{label} has the least Severe exposure ({winner.severe_miles:.1f} mi) "
             "but still crosses Severe weather."
         )
-    outcome = "has the lowest weather risk and is the safest option."
+    outcome = "has the least weather exposure."
     if same_weather:
         outcome = "is the fastest option; weather exposure is the same on all routes."
     elif any(m.no_travel_miles > 0 for m in others):
-        outcome = "avoids all No Travel and Severe weather and is the safest option."
+        outcome = "avoids all No Travel and Severe weather and has the least weather exposure."
     elif any(m.severe_miles > 0 for m in others):
-        outcome = "avoids all Severe weather and is the safest option."
+        outcome = "avoids all Severe weather and has the least weather exposure."
     return f"{label} {outcome}"
 
 
