@@ -24,9 +24,15 @@ WIND_SCORE_EDGES = (0.0, *WIND_EDGES)
 RAIN_SCORE_EDGES = (0.0, *RAIN_EDGES, RAIN_NO_TRAVEL_ABOVE)
 SNOW_SCORE_EDGES = (0.0, *SNOW_EDGES, SNOW_NO_TRAVEL_ABOVE)
 
+# (wind level the rule fires on, cargo must exceed this many lb, level it raises wind to)
+LOAD_RULES = (
+    (SEVERE, HEAVY_LOAD_NO_TRAVEL_LB, NO_TRAVEL),
+    (HIGH, HEAVY_LOAD_SEVERE_LB, SEVERE),
+)
+
 WIND_RULE_TEXT = {
-    NO_TRAVEL: f"above the {HEAVY_LOAD_NO_TRAVEL_LB:,} lb limit for 45 to 54 mph",
-    SEVERE: f"above the {HEAVY_LOAD_SEVERE_LB:,} lb limit for 35 to 44 mph",
+    NO_TRAVEL: f"above the {HEAVY_LOAD_NO_TRAVEL_LB:,} lb limit for 45 to under 55 mph",
+    SEVERE: f"above the {HEAVY_LOAD_SEVERE_LB:,} lb limit for 35 to under 45 mph",
 }
 CONDITION_NOUNS = {"rain": "Rainfall", "snow": "Snowfall"}
 
@@ -52,10 +58,9 @@ def snow_level(snow_in_hr: float) -> int:
 
 def apply_load_rules(base_wind_level: int, load_lb: float) -> int:
     """SPEC §7.2: strict thresholds."""
-    if base_wind_level == SEVERE and load_lb > HEAVY_LOAD_NO_TRAVEL_LB:
-        return NO_TRAVEL
-    if base_wind_level == HIGH and load_lb > HEAVY_LOAD_SEVERE_LB:
-        return SEVERE
+    for fires_on, cargo_above_lb, raised_to in LOAD_RULES:
+        if base_wind_level == fires_on and load_lb > cargo_above_lb:
+            return raised_to
     return base_wind_level
 
 
