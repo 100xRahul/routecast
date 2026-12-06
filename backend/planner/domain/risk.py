@@ -6,13 +6,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 LEVELS: tuple[str, ...] = ("low", "moderate", "high", "severe", "no_travel")
-LEVEL_LABELS = {
-    "low": "Low",
-    "moderate": "Moderate",
-    "high": "High",
-    "severe": "Severe",
-    "no_travel": "No Travel",
-}
 HIGH = 2
 SEVERE = 3
 NO_TRAVEL = 4
@@ -31,11 +24,11 @@ WIND_SCORE_EDGES = (0.0, *WIND_EDGES)
 RAIN_SCORE_EDGES = (0.0, *RAIN_EDGES, RAIN_NO_TRAVEL_ABOVE)
 SNOW_SCORE_EDGES = (0.0, *SNOW_EDGES, SNOW_NO_TRAVEL_ABOVE)
 
-EN_DASH = "–"  # noqa: RUF001 - SPEC §7.3 summary text uses an en dash
 WIND_RULE_TEXT = {
-    NO_TRAVEL: f">{HEAVY_LOAD_NO_TRAVEL_LB:,} lb at 45{EN_DASH}54 mph",
-    SEVERE: f">{HEAVY_LOAD_SEVERE_LB:,} lb at 35{EN_DASH}44 mph",
+    NO_TRAVEL: f"above the {HEAVY_LOAD_NO_TRAVEL_LB:,} lb limit for 45 to 54 mph",
+    SEVERE: f"above the {HEAVY_LOAD_SEVERE_LB:,} lb limit for 35 to 44 mph",
 }
+CONDITION_NOUNS = {"rain": "Rainfall", "snow": "Snowfall"}
 
 
 def wind_level(wind_mph: float) -> int:
@@ -116,12 +109,17 @@ class RiskAssessment:
         return LEVELS[self.level_index]
 
 
+def _trim(value: float, decimals: int) -> str:
+    text = f"{value:.{decimals}f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def _driver_text(factor: Factor, load_lb: float) -> str:
     if factor.condition != "wind":
-        return f"{factor.condition} {factor.value:.2f} in/hr"
-    text = f"wind {factor.value:.1f}".removesuffix(".0") + " mph"
+        return f"{CONDITION_NOUNS[factor.condition]} {_trim(factor.value, 2)} in/hr"
+    text = f"Sustained wind {_trim(factor.value, 1)} mph"
     if factor.load_rule_applied:
-        text += f" with {load_lb:,.0f} lb load (load rule: {WIND_RULE_TEXT[factor.level_index]})"
+        text += f" with {load_lb:,.0f} lb cargo, {WIND_RULE_TEXT[factor.level_index]}"
     return text
 
 
@@ -136,11 +134,7 @@ def assess(wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lb: float
     )
     level = max(f.level_index for f in factors)
     drivers = tuple(f for f in factors if f.level_index == level) if level else ()
-    if drivers:
-        detail = ", ".join(_driver_text(f, load_lb) for f in drivers)
-        summary = f"{LEVEL_LABELS[LEVELS[level]]} — {detail}"
-    else:
-        summary = "Low — no significant weather"
+    summary = "; ".join(_driver_text(f, load_lb) for f in drivers) or "No significant weather"
     score = risk_score(wind_mph, rain_in_hr, snow_in_hr, load_lb)
     return RiskAssessment(level, score, factors, drivers, summary)
 
