@@ -10,7 +10,7 @@ def _bool(name: str, *, default: bool) -> bool:
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
-DEBUG = _bool("DJANGO_DEBUG", default=True)
+DEBUG = _bool("DJANGO_DEBUG", default=False)
 
 if DEBUG:
     SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-key-not-for-production")
