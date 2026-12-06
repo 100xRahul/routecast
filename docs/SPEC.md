@@ -181,7 +181,7 @@ Load thresholds are strict (`>`): exactly 30,000 / 40,000 lb does not trigger.
 `factors` lists all three conditions with value, level and whether a load rule fired;
 `drivers` = conditions at the max level (when level > low). A one-line plain-language `summary` of the cause (the level is shown separately and is not
 repeated), e.g. `"Sustained wind 38 mph with 42,000 lb cargo, above the 40,000 lb limit for 35 to
-44 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing text uses the level
+under 45 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing text uses the level
 names exactly as Low, Moderate, High, Severe, No Travel, with no dashes or middle dots.
 
 ### 7.4 Continuous risk score (heatmap & tie-free visuals)

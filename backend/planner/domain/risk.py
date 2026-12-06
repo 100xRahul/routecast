@@ -25,8 +25,8 @@ RAIN_SCORE_EDGES = (0.0, *RAIN_EDGES, RAIN_NO_TRAVEL_ABOVE)
 SNOW_SCORE_EDGES = (0.0, *SNOW_EDGES, SNOW_NO_TRAVEL_ABOVE)
 
 WIND_RULE_TEXT = {
-    NO_TRAVEL: f"above the {HEAVY_LOAD_NO_TRAVEL_LB:,} lb limit for 45 to 54 mph",
-    SEVERE: f"above the {HEAVY_LOAD_SEVERE_LB:,} lb limit for 35 to 44 mph",
+    NO_TRAVEL: f"above the {HEAVY_LOAD_NO_TRAVEL_LB:,} lb limit for 45 to under 55 mph",
+    SEVERE: f"above the {HEAVY_LOAD_SEVERE_LB:,} lb limit for 35 to under 45 mph",
 }
 CONDITION_NOUNS = {"rain": "Rainfall", "snow": "Snowfall"}
 

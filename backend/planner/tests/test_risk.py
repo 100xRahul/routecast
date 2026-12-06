@@ -71,7 +71,7 @@ def test_drivers_are_conditions_at_the_max_level() -> None:
             42_000,
             (
                 "Sustained wind 38 mph with 42,000 lb cargo, "
-                "above the 40,000 lb limit for 35 to 44 mph"
+                "above the 40,000 lb limit for 35 to under 45 mph"
             ),
         ),
         (
@@ -81,7 +81,7 @@ def test_drivers_are_conditions_at_the_max_level() -> None:
             42_000,
             (
                 "Sustained wind 50 mph with 42,000 lb cargo, "
-                "above the 30,000 lb limit for 45 to 54 mph"
+                "above the 30,000 lb limit for 45 to under 55 mph"
             ),
         ),
     ],
