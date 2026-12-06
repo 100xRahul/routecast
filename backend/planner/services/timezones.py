@@ -1,25 +1,20 @@
-"""IANA time zone lookup via timezonefinder (SPEC §1)."""
-
 from __future__ import annotations
 
-import threading
-from functools import lru_cache
+from functools import cache
 
 from timezonefinder import TimezoneFinder
 
-_lock = threading.Lock()
-_finder: TimezoneFinder | None = None
+COORD_DECIMALS = 3
 
 
-def _get_finder() -> TimezoneFinder:
-    global _finder
-    with _lock:
-        if _finder is None:
-            _finder = TimezoneFinder()
-        return _finder
+@cache
+def _finder() -> TimezoneFinder:
+    return TimezoneFinder()
 
 
-@lru_cache(maxsize=8192)
+@cache
 def timezone_at(lat: float, lon: float) -> str | None:
-    """IANA zone name for a coordinate, or ``None`` when none applies (e.g. open ocean)."""
-    return _get_finder().timezone_at(lat=round(lat, 3), lng=round(lon, 3))
+    zone: str | None = _finder().timezone_at(
+        lat=round(lat, COORD_DECIMALS), lng=round(lon, COORD_DECIMALS)
+    )
+    return zone

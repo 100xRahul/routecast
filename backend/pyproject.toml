@@ -4,15 +4,31 @@ target-version = "py314"
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
-ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
+select = [
+  "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "C90", "DTZ", "T10", "T20", "ISC", "PIE", "PT",
+  "RET", "SIM", "TID", "ARG", "PTH", "ERA", "PL", "TRY", "BLE", "FBT", "PERF", "RUF", "S", "DJ",
+  "LOG", "G", "FIX",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 6
 
 [tool.ruff.lint.per-file-ignores]
-"planner/tests/*" = ["E501"]
+"planner/tests/*" = ["S101", "PLR2004"]
+
+[tool.mypy]
+strict = true
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+exclude = ["^\\.venv/"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 testpaths = ["planner/tests"]
 addopts = "-q -p no:cacheprovider"
-markers = ["live: hits real upstream providers (never run by default)"]

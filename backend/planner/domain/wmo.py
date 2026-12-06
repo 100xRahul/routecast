@@ -1,8 +1,6 @@
-"""WMO weather interpretation codes (as used by Open-Meteo) → short description."""
-
 from __future__ import annotations
 
-_WMO: dict[int, str] = {
+WMO_DESCRIPTIONS: dict[int, str] = {
     0: "Clear sky",
     1: "Mainly clear",
     2: "Partly cloudy",
@@ -35,5 +33,4 @@ _WMO: dict[int, str] = {
 
 
 def describe_weather_code(code: int) -> str:
-    """Human description for a WMO code; unknown codes are reported as such, not guessed."""
-    return _WMO.get(code, f"Weather code {code}")
+    return WMO_DESCRIPTIONS.get(code, f"Weather code {code}")

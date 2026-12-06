@@ -1,5 +1,3 @@
-"""Checkpoint sampling and attribution windows (SPEC §4)."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,7 +17,7 @@ class Checkpoint:
 
 
 def checkpoint_miles(total_miles: float, interval_miles: float) -> list[float]:
-    """Miles ``0, N, 2N, … kN`` (all < total) followed by the destination at ``total`` (§4)."""
+    """SPEC §4: 0, N, 2N, ... below total, then the destination."""
     miles: list[float] = []
     k = 0
     while k * interval_miles < total_miles:
@@ -30,14 +28,16 @@ def checkpoint_miles(total_miles: float, interval_miles: float) -> list[float]:
 
 
 def build_checkpoints(total_miles: float, interval_miles: float) -> list[Checkpoint]:
-    """Checkpoints with attribution windows: each owns the span between midpoints with its
-    neighbours; the first owns ``[0, mid]`` and the last ``[mid, total]`` (§4). Window lengths
-    sum exactly to ``total_miles``."""
+    """SPEC §4: each checkpoint owns the span between midpoints with its neighbours."""
     miles = checkpoint_miles(total_miles, interval_miles)
-    n = len(miles)
-    result: list[Checkpoint] = []
-    for i, mile in enumerate(miles):
-        start = 0.0 if i == 0 else (miles[i - 1] + mile) / 2
-        end = total_miles if i == n - 1 else (mile + miles[i + 1]) / 2
-        result.append(Checkpoint(i, mile, start, end, is_destination=i == n - 1))
-    return result
+    last = len(miles) - 1
+    return [
+        Checkpoint(
+            index=i,
+            mile=mile,
+            window_start_mile=0.0 if i == 0 else (miles[i - 1] + mile) / 2,
+            window_end_mile=total_miles if i == last else (mile + miles[i + 1]) / 2,
+            is_destination=i == last,
+        )
+        for i, mile in enumerate(miles)
+    ]

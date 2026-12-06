@@ -1,5 +1,3 @@
-"""Error envelope (API.md §Errors) for every non-2xx response."""
-
 from __future__ import annotations
 
 import logging
@@ -14,6 +12,17 @@ from planner.providers.errors import ProviderError
 
 logger = logging.getLogger("planner.api")
 
+INTERNAL_ERROR = ("internal_error", "Something went wrong on our side. Please try again.")
+FIXED_ERRORS: dict[type[Exception], tuple[str, str]] = {
+    drf.ParseError: ("validation_error", "Request body must be valid JSON."),
+    drf.NotFound: ("not_found", "Not found."),
+    drf.MethodNotAllowed: ("method_not_allowed", "Method not allowed."),
+    drf.UnsupportedMediaType: (
+        "unsupported_media_type",
+        "Send the request body as application/json.",
+    ),
+}
+
 
 def envelope(
     code: str, message: str, details: dict[str, list[str]] | None = None
@@ -24,69 +33,55 @@ def envelope(
     return {"error": body}
 
 
-def _flatten(detail: Any, prefix: str = "") -> dict[str, list[str]]:
-    """DRF error structure → ``{"field.sub": ["msg", …]}``."""
-    out: dict[str, list[str]] = {}
+def flatten_errors(detail: Any, prefix: str = "") -> dict[str, list[str]]:
+    """DRF nested error structure to ``{"field.sub": [messages]}``."""
     if isinstance(detail, dict):
+        flat: dict[str, list[str]] = {}
         for key, value in detail.items():
-            out.update(_flatten(value, f"{prefix}.{key}" if prefix else str(key)))
-    elif isinstance(detail, list):
-        if all(isinstance(v, (str, drf.ErrorDetail)) for v in detail):
-            out[prefix or "non_field_errors"] = [str(v) for v in detail]
-        else:
-            for i, value in enumerate(detail):
-                out.update(_flatten(value, f"{prefix}[{i}]" if prefix else f"[{i}]"))
-    else:
-        out[prefix or "non_field_errors"] = [str(detail)]
-    return out
+            nested = (
+                prefix if key == "non_field_errors" and prefix else f"{prefix}.{key}".lstrip(".")
+            )
+            flat.update(flatten_errors(value, nested))
+        return flat
+    if isinstance(detail, list) and all(isinstance(v, str) for v in detail):
+        return {prefix or "non_field_errors": [str(v) for v in detail]}
+    if isinstance(detail, list):
+        flat = {}
+        for index, value in enumerate(detail):
+            flat.update(flatten_errors(value, f"{prefix}[{index}]"))
+        return flat
+    return {prefix or "non_field_errors": [str(detail)]}
 
 
-def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
+def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
     if isinstance(exc, ProviderError):
         logger.warning("provider error code=%s detail=%s", exc.code, exc.detail)
         return Response(envelope(exc.code, exc.message), status=exc.http_status)
 
     response = drf_exception_handler(exc, context)
     if response is None:
-        logger.exception("unhandled error", exc_info=exc)
-        return Response(
-            envelope("internal_error", "Something went wrong on our side. Please try again."),
-            status=500,
-        )
+        logger.error("unhandled error", exc_info=exc)
+        return Response(envelope(*INTERNAL_ERROR), status=500)
 
     if isinstance(exc, drf.ValidationError):
-        details = _flatten(exc.detail)
         response.data = envelope(
             "validation_error",
             "Some inputs are invalid. Please check the highlighted fields.",
-            details,
+            flatten_errors(exc.detail),
         )
-    elif isinstance(exc, drf.ParseError):
-        response.data = envelope("validation_error", "Request body must be valid JSON.", {})
     elif isinstance(exc, drf.Throttled):
-        wait = int(exc.wait) + 1 if exc.wait else 60
-        response.data = envelope(
-            "rate_limited", f"Too many requests. Please retry in about {wait} seconds."
-        )
-    elif isinstance(exc, drf.NotFound):
-        response.data = envelope("not_found", "Not found.")
-    elif isinstance(exc, drf.MethodNotAllowed):
-        response.data = envelope("method_not_allowed", "Method not allowed.")
-    elif isinstance(exc, drf.UnsupportedMediaType):
-        response.data = envelope(
-            "unsupported_media_type", "Send the request body as application/json."
-        )
+        retry_after = response.headers.get("Retry-After", "60")
+        message = f"Too many requests. Please retry in about {retry_after} seconds."
+        response.data = envelope("rate_limited", message)
     else:
-        response.data = envelope(getattr(exc, "default_code", "error"), str(exc.detail))
+        code, message = FIXED_ERRORS.get(type(exc), ("error", str(exc)))
+        response.data = envelope(code, message)
     return response
 
 
-def not_found_view(request: HttpRequest, exception: Exception | None = None) -> JsonResponse:
+def not_found_view(_request: HttpRequest, _exception: Exception | None = None) -> JsonResponse:
     return JsonResponse(envelope("not_found", "Not found."), status=404)
 
 
-def server_error_view(request: HttpRequest) -> JsonResponse:
-    return JsonResponse(
-        envelope("internal_error", "Something went wrong on our side. Please try again."),
-        status=500,
-    )
+def server_error_view(_request: HttpRequest) -> JsonResponse:
+    return JsonResponse(envelope(*INTERNAL_ERROR), status=500)

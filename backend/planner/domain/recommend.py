@@ -1,5 +1,3 @@
-"""Route ranking, explanation and advisory (SPEC §9)."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -13,6 +11,8 @@ CRITERIA: tuple[str, ...] = (
     "trip_time_s",
     "provider_rank",
 )
+SECONDS_PER_MINUTE = 60
+MINUTES_PER_HOUR = 60
 
 NO_TRAVEL_ADVISORY = (
     "Every route crosses No-Travel conditions. Delay departure — use the forecast slider "
@@ -50,11 +50,11 @@ class Recommendation:
     comparisons: list[Comparison]
     advisory: str | None
     advisory_message: str | None
-    ranks: dict[str, int]  # route_id → 1-based rank
+    ranks: dict[str, int]
 
 
 def ranking_key(m: RouteMetrics) -> tuple[float, ...]:
-    """Ascending sort key with rounding so float noise cannot decide (§9)."""
+    """SPEC §9: ascending tuple, rounded so float noise cannot decide."""
     return (
         round(m.no_travel_miles, 1),
         round(m.severe_miles, 1),
@@ -66,38 +66,43 @@ def ranking_key(m: RouteMetrics) -> tuple[float, ...]:
 
 
 def _duration_text(seconds: float) -> str:
-    minutes = max(1, round(seconds / 60))
-    if minutes < 60:
-        return f"{minutes} min"
-    hours, rest = divmod(minutes, 60)
+    minutes = max(1, round(seconds / SECONDS_PER_MINUTE))
+    hours, rest = divmod(minutes, MINUTES_PER_HOUR)
+    if not hours:
+        return f"{rest} min"
     return f"{hours} h {rest} min" if rest else f"{hours} h"
 
 
 def _detail(criterion: str, loser: RouteMetrics, winner: RouteMetrics) -> str:
-    lid, wid = loser.route_id, winner.route_id
     miles = {
         "no_travel_miles": ("No-Travel", loser.no_travel_miles, winner.no_travel_miles),
         "severe_miles": ("Severe", loser.severe_miles, winner.severe_miles),
         "high_miles": ("High", loser.high_miles, winner.high_miles),
     }
     if criterion in miles:
-        label, lv, wv = miles[criterion]
-        return f"Route {lid}: {lv:.1f} {label} miles vs {wv:.1f} on Route {wid}"
-    if criterion == "average_risk":
-        return (
-            f"Route {lid}: average risk {loser.average_risk:.3f} vs "
-            f"{winner.average_risk:.3f} on Route {wid}"
-        )
-    if criterion == "trip_time_s":
-        gap = loser.trip_time_s - winner.trip_time_s
-        return f"Same weather exposure; Route {wid} is {_duration_text(gap)} faster"
-    return (
-        f"Same weather exposure and trip time; Route {wid} was listed first by the routing provider"
+        label, loser_miles, winner_miles = miles[criterion]
+        text = f"{loser_miles:.1f} {label} miles vs {winner_miles:.1f} on Route {winner.route_id}"
+        return f"Route {loser.route_id}: {text}"
+    others = {
+        "average_risk": (
+            f"Route {loser.route_id}: average risk {loser.average_risk:.3f} vs "
+            f"{winner.average_risk:.3f} on Route {winner.route_id}"
+        ),
+        "trip_time_s": (
+            f"Same weather exposure; Route {winner.route_id} is "
+            f"{_duration_text(loser.trip_time_s - winner.trip_time_s)} faster"
+        ),
+    }
+    return others.get(
+        criterion,
+        f"Same weather exposure and trip time; Route {winner.route_id} "
+        "was listed first by the routing provider",
     )
 
 
 def _headline(winner: RouteMetrics, others: Sequence[RouteMetrics]) -> str:
     label = f"Route {winner.route_id} ({winner.name})"
+    same_weather = len({ranking_key(m)[:4] for m in (winner, *others)}) == 1
     if not others:
         return f"{label} is the only truck route found."
     if winner.no_travel_miles > 0:
@@ -110,39 +115,44 @@ def _headline(winner: RouteMetrics, others: Sequence[RouteMetrics]) -> str:
             f"{label} has the least Severe exposure ({winner.severe_miles:.1f} mi) "
             "but still crosses Severe weather."
         )
-    weather_keys = {ranking_key(m)[:4] for m in (winner, *others)}
-    if len(weather_keys) == 1:
-        return f"{label} is the fastest option; weather exposure is the same on all routes."
-    if any(m.no_travel_miles > 0 for m in others):
-        return f"{label} avoids all No-Travel and Severe weather and is the safest option."
-    if any(m.severe_miles > 0 for m in others):
-        return f"{label} avoids all Severe weather and is the safest option."
-    return f"{label} has the lowest weather risk and is the safest option."
+    outcome = "has the lowest weather risk and is the safest option."
+    if same_weather:
+        outcome = "is the fastest option; weather exposure is the same on all routes."
+    elif any(m.no_travel_miles > 0 for m in others):
+        outcome = "avoids all No-Travel and Severe weather and is the safest option."
+    elif any(m.severe_miles > 0 for m in others):
+        outcome = "avoids all Severe weather and is the safest option."
+    return f"{label} {outcome}"
+
+
+def _advisory(winner: RouteMetrics) -> tuple[str, str] | tuple[None, None]:
+    if winner.no_travel_miles > 0:
+        return "no_travel", NO_TRAVEL_ADVISORY
+    if winner.severe_miles > 0:
+        return "severe", SEVERE_ADVISORY
+    return None, None
 
 
 def recommend(routes: Sequence[RouteMetrics]) -> Recommendation:
-    """Rank routes, explain what separated each from the winner, and derive the advisory (§9)."""
+    """SPEC §9."""
     ordered = sorted(routes, key=ranking_key)
     winner, others = ordered[0], ordered[1:]
-    win_key = ranking_key(winner)
-    comparisons: list[Comparison] = []
+    winner_key = ranking_key(winner)
+    comparisons = []
     for route in sorted(others, key=lambda r: r.provider_rank):
-        key = ranking_key(route)
-        idx = next(i for i, (a, b) in enumerate(zip(key, win_key, strict=True)) if a != b)
-        criterion = CRITERIA[idx]
+        first_difference = next(
+            i
+            for i, (mine, best) in enumerate(zip(ranking_key(route), winner_key, strict=True))
+            if mine != best
+        )
+        criterion = CRITERIA[first_difference]
         comparisons.append(Comparison(route.route_id, criterion, _detail(criterion, route, winner)))
-
-    if winner.no_travel_miles > 0:
-        advisory, message = "no_travel", NO_TRAVEL_ADVISORY
-    elif winner.severe_miles > 0:
-        advisory, message = "severe", SEVERE_ADVISORY
-    else:
-        advisory = message = None
+    advisory, advisory_message = _advisory(winner)
     return Recommendation(
         route_id=winner.route_id,
         headline=_headline(winner, others),
         comparisons=comparisons,
         advisory=advisory,
-        advisory_message=message,
+        advisory_message=advisory_message,
         ranks={r.route_id: i + 1 for i, r in enumerate(ordered)},
     )

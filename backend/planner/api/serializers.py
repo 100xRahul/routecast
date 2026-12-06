@@ -1,119 +1,120 @@
-"""Request validation (SPEC §2, API.md). Produces domain request objects."""
-
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from rest_framework import serializers
 
 from planner.domain import geo, heatmap_grid
-from planner.domain.timeutil import NonexistentLocalTime, local_to_utc
+from planner.domain.timeutil import NonexistentLocalTimeError, local_to_utc
 from planner.services.heatmap import HeatmapRequest
 from planner.services.plan import Place, PlanRequest
 from planner.services.timezones import timezone_at
 
 MIN_SEPARATION_MILES = 1.0
 MAX_LOAD_LB = 80_000
+INTERVALS_MILES = [10, 25, 50]
 MAX_LINES = 3
 MAX_LINE_VERTICES = 300
 MAX_SPAN_LON = 60.0
 MAX_SPAN_LAT = 40.0
-_DEPARTURE_FORMAT = "%Y-%m-%dT%H:%M"
+MAX_LABEL_CHARS = 200
+MIN_QUERY_CHARS = 3
+MAX_GEOCODE_LIMIT = 10
+DEFAULT_GEOCODE_LIMIT = 6
+MAX_PAST = timedelta(hours=1)
+MAX_FUTURE = timedelta(days=7)
+DEPARTURE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+BAD_DEPARTURE_FORMAT = "Use the format YYYY-MM-DDTHH:MM (local time at the origin)."
+DEPARTURE_IN_GAP = "This local time does not exist at the origin (DST gap)."
+DEPARTURE_TOO_EARLY = "Departure cannot be more than 1 hour in the past."
+DEPARTURE_TOO_LATE = "Departure must be within the next 7 days."
+BOUNDS_ORDER = "east and north must exceed west and south."
+BOUNDS_TOO_LARGE = (
+    f"Bounds may span at most {MAX_SPAN_LON:g} degrees of longitude "
+    f"and {MAX_SPAN_LAT:g} degrees of latitude."
+)
+NOT_ON_THE_HOUR = "start_utc must be on the hour."
 
 
-class LocationSerializer(serializers.Serializer):
+class LocationSerializer(serializers.Serializer[dict[str, Any]]):
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)
-    label = serializers.CharField(max_length=200)
+    label = serializers.CharField(max_length=MAX_LABEL_CHARS)  # type: ignore[assignment]  # shadows Field.label; the wire name is fixed by API.md
 
 
-class PlanRequestSerializer(serializers.Serializer):
+class PlanRequestSerializer(serializers.Serializer[dict[str, Any]]):
     origin = LocationSerializer()
     destination = LocationSerializer()
     departure_local = serializers.CharField()
     load_weight_lb = serializers.IntegerField(min_value=1, max_value=MAX_LOAD_LB)
-    interval_miles = serializers.ChoiceField(choices=[10, 25, 50])
+    interval_miles = serializers.ChoiceField(choices=INTERVALS_MILES)
     apply_hos = serializers.BooleanField(default=True)
 
     def validate_departure_local(self, value: str) -> str:
+        if not DEPARTURE_PATTERN.match(value):
+            raise serializers.ValidationError(BAD_DEPARTURE_FORMAT)
         try:
-            datetime.strptime(value, _DEPARTURE_FORMAT)
-        except ValueError as exc:
-            raise serializers.ValidationError(
-                "Use the format YYYY-MM-DDTHH:MM (local time at the origin)."
-            ) from exc
+            datetime.fromisoformat(value)
+        except ValueError:
+            raise serializers.ValidationError(BAD_DEPARTURE_FORMAT) from None
         return value
 
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        errors: dict[str, list[str]] = {}
+    def _zones(self, attrs: dict[str, Any]) -> dict[str, str]:
         zones: dict[str, str] = {}
+        errors: dict[str, list[str]] = {}
         for field in ("origin", "destination"):
-            loc = attrs[field]
-            zone = timezone_at(loc["lat"], loc["lon"])
+            zone = timezone_at(attrs[field]["lat"], attrs[field]["lon"])
             if zone is None:
                 errors[field] = ["Could not determine a time zone for this location."]
             else:
                 zones[field] = zone
         if errors:
             raise serializers.ValidationError(errors)
+        return zones
 
-        o, d = attrs["origin"], attrs["destination"]
-        if geo.haversine_miles((o["lat"], o["lon"]), (d["lat"], d["lon"])) < MIN_SEPARATION_MILES:
+    def _departure_utc(self, attrs: dict[str, Any], origin_zone: str) -> datetime:
+        try:
+            departure = local_to_utc(datetime.fromisoformat(attrs["departure_local"]), origin_zone)
+        except NonexistentLocalTimeError:
+            raise serializers.ValidationError({"departure_local": [DEPARTURE_IN_GAP]}) from None
+        now = datetime.now(UTC)
+        if departure < now - MAX_PAST:
+            raise serializers.ValidationError({"departure_local": [DEPARTURE_TOO_EARLY]})
+        if departure > now + MAX_FUTURE:
+            raise serializers.ValidationError({"departure_local": [DEPARTURE_TOO_LATE]})
+        return departure
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        zones = self._zones(attrs)
+        origin, destination = attrs["origin"], attrs["destination"]
+        separation = geo.haversine_miles(
+            (origin["lat"], origin["lon"]), (destination["lat"], destination["lon"])
+        )
+        if separation < MIN_SEPARATION_MILES:
             raise serializers.ValidationError(
                 {"destination": ["Origin and destination must be at least 1 mile apart."]}
             )
-
-        naive = datetime.strptime(attrs["departure_local"], _DEPARTURE_FORMAT)
-        try:
-            departure_utc = local_to_utc(naive, zones["origin"])
-        except NonexistentLocalTime:
-            raise serializers.ValidationError(
-                {
-                    "departure_local": [
-                        "This local time does not exist at the origin (daylight-saving gap). "
-                        "Choose a different time."
-                    ]
-                }
-            ) from None
-        now = datetime.now(UTC)
-        if departure_utc < now - timedelta(hours=1):
-            raise serializers.ValidationError(
-                {"departure_local": ["Departure cannot be more than 1 hour in the past."]}
-            )
-        if departure_utc > now + timedelta(days=7):
-            raise serializers.ValidationError(
-                {"departure_local": ["Departure must be within the next 7 days."]}
-            )
-        attrs["_zones"] = zones
-        attrs["_departure_utc"] = departure_utc
+        attrs["zones"] = zones
+        attrs["departure_utc"] = self._departure_utc(attrs, zones["origin"])
         return attrs
 
     def to_request(self) -> PlanRequest:
         v = self.validated_data
-        zones = v["_zones"]
+        zones = v["zones"]
         return PlanRequest(
-            origin=Place(
-                v["origin"]["lat"],
-                v["origin"]["lon"],
-                v["origin"]["label"].strip(),
-                zones["origin"],
-            ),
-            destination=Place(
-                v["destination"]["lat"],
-                v["destination"]["lon"],
-                v["destination"]["label"].strip(),
-                zones["destination"],
-            ),
+            origin=Place(**v["origin"], timezone=zones["origin"]),
+            destination=Place(**v["destination"], timezone=zones["destination"]),
             departure_local=v["departure_local"],
-            departure_utc=v["_departure_utc"],
+            departure_utc=v["departure_utc"],
             load_weight_lb=v["load_weight_lb"],
             interval_miles=int(v["interval_miles"]),
             apply_hos=v["apply_hos"],
         )
 
 
-class BoundsSerializer(serializers.Serializer):
+class BoundsSerializer(serializers.Serializer[dict[str, float]]):
     west = serializers.FloatField(min_value=-180, max_value=180)
     south = serializers.FloatField(min_value=-90, max_value=90)
     east = serializers.FloatField(min_value=-180, max_value=180)
@@ -121,32 +122,22 @@ class BoundsSerializer(serializers.Serializer):
 
     def validate(self, attrs: dict[str, float]) -> dict[str, float]:
         if attrs["east"] <= attrs["west"] or attrs["north"] <= attrs["south"]:
-            raise serializers.ValidationError("east/north must be greater than west/south.")
-        if (
-            attrs["east"] - attrs["west"] > MAX_SPAN_LON
-            or attrs["north"] - attrs["south"] > MAX_SPAN_LAT
-        ):
-            raise serializers.ValidationError(
-                f"Bounds may span at most {MAX_SPAN_LON:g}° of longitude "
-                f"and {MAX_SPAN_LAT:g}° of latitude."
-            )
+            raise serializers.ValidationError(BOUNDS_ORDER)
+        too_wide = attrs["east"] - attrs["west"] > MAX_SPAN_LON
+        too_tall = attrs["north"] - attrs["south"] > MAX_SPAN_LAT
+        if too_wide or too_tall:
+            raise serializers.ValidationError(BOUNDS_TOO_LARGE)
         return attrs
 
 
 class LonLatField(serializers.ListField):
     child = serializers.FloatField()
 
-    def __init__(self, **kwargs: Any):
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__(min_length=2, max_length=2, **kwargs)
 
-    def to_internal_value(self, data: Any) -> list[float]:
-        lon, lat = super().to_internal_value(data)
-        if not (-180 <= lon <= 180 and -90 <= lat <= 90):
-            raise serializers.ValidationError("Coordinates must be [lon, lat] within valid ranges.")
-        return [lon, lat]
 
-
-class CorridorSerializer(serializers.Serializer):
+class CorridorSerializer(serializers.Serializer[dict[str, Any]]):
     bounds = BoundsSerializer()
     lines = serializers.ListField(
         child=serializers.ListField(
@@ -157,16 +148,15 @@ class CorridorSerializer(serializers.Serializer):
     )
 
 
-class HeatmapRequestSerializer(serializers.Serializer):
+class HeatmapRequestSerializer(serializers.Serializer[dict[str, Any]]):
     corridor = CorridorSerializer()
     start_utc = serializers.DateTimeField()
     load_weight_lb = serializers.IntegerField(min_value=1, max_value=MAX_LOAD_LB)
 
     def validate_start_utc(self, value: datetime) -> datetime:
-        value = value.astimezone(UTC)
         if value.minute or value.second or value.microsecond:
-            raise serializers.ValidationError("start_utc must be on the hour.")
-        return value
+            raise serializers.ValidationError(NOT_ON_THE_HOUR)
+        return value.astimezone(UTC)
 
     def to_request(self) -> HeatmapRequest:
         v = self.validated_data
@@ -179,6 +169,8 @@ class HeatmapRequestSerializer(serializers.Serializer):
         )
 
 
-class GeocodeQuerySerializer(serializers.Serializer):
-    q = serializers.CharField(min_length=3, trim_whitespace=True)
-    limit = serializers.IntegerField(min_value=1, max_value=10, default=6)
+class GeocodeQuerySerializer(serializers.Serializer[dict[str, Any]]):
+    q = serializers.CharField(min_length=MIN_QUERY_CHARS, trim_whitespace=True)
+    limit = serializers.IntegerField(
+        min_value=1, max_value=MAX_GEOCODE_LIMIT, default=DEFAULT_GEOCODE_LIMIT
+    )

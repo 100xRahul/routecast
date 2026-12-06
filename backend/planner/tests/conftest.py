@@ -1,23 +1,25 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
+import httpcore
 import pytest
 from django.core.cache import cache
 
 
 @pytest.fixture(autouse=True)
-def _clean_cache():
-    """Each test starts with an empty cache (also resets DRF throttle counters)."""
+def clean_cache() -> Iterator[None]:
     cache.clear()
     yield
     cache.clear()
 
 
 @pytest.fixture(autouse=True)
-def _no_network(monkeypatch):
-    """Tests must never reach a real provider; respx replaces this guard inside its context."""
-    import httpcore
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """respx patches ``handle_request`` by name, so this guard only fires for unmocked calls."""
 
-    def handle_request(self, request):  # respx matches patch targets by function name
-        raise AssertionError(f"unmocked network call in test: {request.method} {request.url}")
+    def handle_request(_self: object, request: httpcore.Request) -> httpcore.Response:
+        message = f"unmocked network call: {request.method!r} {request.url}"
+        raise AssertionError(message)
 
     monkeypatch.setattr(httpcore.ConnectionPool, "handle_request", handle_request)

@@ -1,5 +1,3 @@
-"""Risk classification, continuous score and route summary (SPEC §7–8)."""
-
 from __future__ import annotations
 
 import math
@@ -8,102 +6,93 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 LEVELS: tuple[str, ...] = ("low", "moderate", "high", "severe", "no_travel")
-LEVEL_LABELS: dict[str, str] = {
+LEVEL_LABELS = {
     "low": "Low",
     "moderate": "Moderate",
     "high": "High",
     "severe": "Severe",
     "no_travel": "No Travel",
 }
+HIGH = 2
+SEVERE = 3
 NO_TRAVEL = 4
 
-# §7.1 lower band edges (inclusive) for Moderate, High, Severe, No Travel.
 WIND_EDGES = (25.0, 35.0, 45.0, 55.0)
-# Rain/snow: Severe's upper bound is inclusive, so No Travel is "strictly greater than".
 RAIN_EDGES = (0.10, 0.25, 0.50)
 RAIN_NO_TRAVEL_ABOVE = 1.00
 SNOW_EDGES = (0.5, 1.0, 2.0)
 SNOW_NO_TRAVEL_ABOVE = 3.0
 
-# §7.2 load rules (strict ">").
-HEAVY_LOAD_NO_TRAVEL_LB = 30_000  # with 45 ≤ w < 55
-HEAVY_LOAD_SEVERE_LB = 40_000  # with 35 ≤ w < 45
+HEAVY_LOAD_NO_TRAVEL_LB = 30_000
+HEAVY_LOAD_SEVERE_LB = 40_000
+INCLUSIVE_ENDPOINT_SCORE = 3.999
 
-_INCLUSIVE_ENDPOINT_SCORE = 3.999  # §7.4: score for r = 1.00 / s = 3.0 must stay in [3, 4)
+WIND_SCORE_EDGES = (0.0, *WIND_EDGES)
+RAIN_SCORE_EDGES = (0.0, *RAIN_EDGES, RAIN_NO_TRAVEL_ABOVE)
+SNOW_SCORE_EDGES = (0.0, *SNOW_EDGES, SNOW_NO_TRAVEL_ABOVE)
+
+EN_DASH = "–"  # noqa: RUF001 - SPEC §7.3 summary text uses an en dash
+WIND_RULE_TEXT = {
+    NO_TRAVEL: f">{HEAVY_LOAD_NO_TRAVEL_LB:,} lb at 45{EN_DASH}54 mph",
+    SEVERE: f">{HEAVY_LOAD_SEVERE_LB:,} lb at 35{EN_DASH}44 mph",
+}
 
 
 def wind_level(wind_mph: float) -> int:
-    """Base wind level before load rules (§7.1)."""
+    """SPEC §7.1."""
     return bisect_right(WIND_EDGES, wind_mph)
 
 
 def rain_level(rain_in_hr: float) -> int:
-    """Rain level; 1.00 in/hr is still Severe (§7.1)."""
+    """SPEC §7.1: 1.00 in/hr is still Severe."""
     if rain_in_hr > RAIN_NO_TRAVEL_ABOVE:
         return NO_TRAVEL
     return bisect_right(RAIN_EDGES, rain_in_hr)
 
 
 def snow_level(snow_in_hr: float) -> int:
-    """Snow level; 3.0 in/hr is still Severe (§7.1)."""
+    """SPEC §7.1: 3.0 in/hr is still Severe."""
     if snow_in_hr > SNOW_NO_TRAVEL_ABOVE:
         return NO_TRAVEL
     return bisect_right(SNOW_EDGES, snow_in_hr)
 
 
 def apply_load_rules(base_wind_level: int, load_lb: float) -> int:
-    """Raise the wind level for heavy loads (§7.2). Thresholds are strict."""
-    if base_wind_level == 3 and load_lb > HEAVY_LOAD_NO_TRAVEL_LB:
+    """SPEC §7.2: strict thresholds."""
+    if base_wind_level == SEVERE and load_lb > HEAVY_LOAD_NO_TRAVEL_LB:
         return NO_TRAVEL
-    if base_wind_level == 2 and load_lb > HEAVY_LOAD_SEVERE_LB:
-        return 3
+    if base_wind_level == HIGH and load_lb > HEAVY_LOAD_SEVERE_LB:
+        return SEVERE
     return base_wind_level
 
 
-def _piecewise(value: float, edges: Sequence[float], inclusive_top: bool) -> float:
-    """Map ``value`` to [0, 4] with band ``[lo, hi)`` of level L → ``[L, L+1)`` (§7.4).
-
-    ``edges`` are the five points ``0, e1, e2, e3, e4``; the open top band maps to 4.0.
-    """
+def piecewise_score(value: float, edges: Sequence[float], *, inclusive_top: bool) -> float:
+    """SPEC §7.4: band [lo, hi) of level L maps to [L, L+1); the open top band is 4.0."""
     top = edges[-1]
     if value > top or (value >= top and not inclusive_top):
-        return 4.0
+        return float(NO_TRAVEL)
     if value <= 0:
         return 0.0
-    level = min(bisect_right(edges, value) - 1, 3)
+    level = min(bisect_right(edges, value) - 1, SEVERE)
     lo, hi = edges[level], edges[level + 1]
     score = level + (value - lo) / (hi - lo)
-    cap = (
-        _INCLUSIVE_ENDPOINT_SCORE if level == 3 and inclusive_top else math.nextafter(level + 1, 0)
-    )
-    return min(score, cap)
-
-
-_WIND_SCORE_EDGES = (0.0, *WIND_EDGES)
-_RAIN_SCORE_EDGES = (0.0, *RAIN_EDGES, RAIN_NO_TRAVEL_ABOVE)
-_SNOW_SCORE_EDGES = (0.0, *SNOW_EDGES, SNOW_NO_TRAVEL_ABOVE)
-
-
-def condition_scores(
-    wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lb: float
-) -> tuple[float, float, float]:
-    """Continuous (wind, rain, snow) scores (§7.4); wind is lifted by load rules."""
-    wind = _piecewise(wind_mph, _WIND_SCORE_EDGES, inclusive_top=False)
-    raised = apply_load_rules(wind_level(wind_mph), load_lb)
-    wind = max(wind, float(raised))
-    rain = _piecewise(rain_in_hr, _RAIN_SCORE_EDGES, inclusive_top=True)
-    snow = _piecewise(snow_in_hr, _SNOW_SCORE_EDGES, inclusive_top=True)
-    return wind, rain, snow
+    if level == SEVERE and inclusive_top:
+        return min(score, INCLUSIVE_ENDPOINT_SCORE)
+    return min(score, math.nextafter(level + 1, 0))
 
 
 def risk_score(wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lb: float) -> float:
-    """Overall continuous score in [0, 4] (§7.4). Invariant: ``min(floor(s), 4) == level``."""
-    return max(0.0, min(4.0, max(condition_scores(wind_mph, rain_in_hr, snow_in_hr, load_lb))))
+    """SPEC §7.4; invariant min(floor(score), 4) == level index."""
+    wind = piecewise_score(wind_mph, WIND_SCORE_EDGES, inclusive_top=False)
+    wind = max(wind, float(apply_load_rules(wind_level(wind_mph), load_lb)))
+    rain = piecewise_score(rain_in_hr, RAIN_SCORE_EDGES, inclusive_top=True)
+    snow = piecewise_score(snow_in_hr, SNOW_SCORE_EDGES, inclusive_top=True)
+    return max(wind, rain, snow)
 
 
 @dataclass(frozen=True, slots=True)
 class Factor:
-    condition: str  # "wind" | "rain" | "snow"
+    condition: str
     value: float
     unit: str
     level_index: int
@@ -127,43 +116,33 @@ class RiskAssessment:
         return LEVELS[self.level_index]
 
 
-def _num(value: float, decimals: int) -> str:
-    text = f"{value:.{decimals}f}"
-    return text.rstrip("0").rstrip(".") if "." in text else text
-
-
-def _driver_text(f: Factor, load_lb: float) -> str:
-    if f.condition == "wind":
-        text = f"wind {_num(f.value, 1)} mph"
-        if f.load_rule_applied:
-            if f.level_index == NO_TRAVEL:
-                rule = f">{HEAVY_LOAD_NO_TRAVEL_LB:,} lb at 45–54 mph"
-            else:
-                rule = f">{HEAVY_LOAD_SEVERE_LB:,} lb at 35–44 mph"
-            text += f" with {load_lb:,.0f} lb load (load rule: {rule})"
-        return text
-    return f"{f.condition} {f.value:.2f} in/hr"
+def _driver_text(factor: Factor, load_lb: float) -> str:
+    if factor.condition != "wind":
+        return f"{factor.condition} {factor.value:.2f} in/hr"
+    text = f"wind {factor.value:.1f}".removesuffix(".0") + " mph"
+    if factor.load_rule_applied:
+        text += f" with {load_lb:,.0f} lb load (load rule: {WIND_RULE_TEXT[factor.level_index]})"
+    return text
 
 
 def assess(wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lb: float) -> RiskAssessment:
-    """Classify one checkpoint (§7.3). Uses full-precision inputs."""
-    base = wind_level(wind_mph)
-    raised = apply_load_rules(base, load_lb)
+    """SPEC §7.3, on full-precision inputs."""
+    base_wind = wind_level(wind_mph)
+    raised_wind = apply_load_rules(base_wind, load_lb)
     factors = (
-        Factor("wind", wind_mph, "mph", raised, raised != base),
-        Factor("rain", rain_in_hr, "in/hr", rain_level(rain_in_hr), False),
-        Factor("snow", snow_in_hr, "in/hr", snow_level(snow_in_hr), False),
+        Factor("wind", wind_mph, "mph", raised_wind, load_rule_applied=raised_wind != base_wind),
+        Factor("rain", rain_in_hr, "in/hr", rain_level(rain_in_hr), load_rule_applied=False),
+        Factor("snow", snow_in_hr, "in/hr", snow_level(snow_in_hr), load_rule_applied=False),
     )
     level = max(f.level_index for f in factors)
-    drivers = tuple(f for f in factors if f.level_index == level) if level > 0 else ()
-    if level == 0:
-        summary = "Low — no significant weather"
-    else:
+    drivers = tuple(f for f in factors if f.level_index == level) if level else ()
+    if drivers:
         detail = ", ".join(_driver_text(f, load_lb) for f in drivers)
         summary = f"{LEVEL_LABELS[LEVELS[level]]} — {detail}"
-    return RiskAssessment(
-        level, risk_score(wind_mph, rain_in_hr, snow_in_hr, load_lb), factors, drivers, summary
-    )
+    else:
+        summary = "Low — no significant weather"
+    score = risk_score(wind_mph, rain_in_hr, snow_in_hr, load_lb)
+    return RiskAssessment(level, score, factors, drivers, summary)
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,21 +150,21 @@ class RouteRiskSummary:
     miles_by_level: dict[str, float]
     average_risk: float
     max_level_index: int
-    has_no_travel: bool
 
     @property
     def max_level(self) -> str:
         return LEVELS[self.max_level_index]
 
+    @property
+    def has_no_travel(self) -> bool:
+        return self.max_level_index == NO_TRAVEL
+
 
 def summarize_route(levels: Sequence[int], window_miles: Sequence[float]) -> RouteRiskSummary:
-    """Aggregate checkpoint windows into route totals (§8)."""
+    """SPEC §8."""
     miles = dict.fromkeys(LEVELS, 0.0)
-    for level, w in zip(levels, window_miles, strict=True):
-        miles[LEVELS[level]] += w
+    for level, window in zip(levels, window_miles, strict=True):
+        miles[LEVELS[level]] += window
     total = sum(window_miles)
-    average = (
-        sum(lv * w for lv, w in zip(levels, window_miles, strict=True)) / total if total else 0.0
-    )
-    max_level = max(levels) if levels else 0
-    return RouteRiskSummary(miles, average, max_level, max_level == NO_TRAVEL)
+    weighted = sum(level * window for level, window in zip(levels, window_miles, strict=True))
+    return RouteRiskSummary(miles, weighted / total if total else 0.0, max(levels, default=0))

@@ -1,5 +1,3 @@
-"""Django settings. All configuration comes from environment variables (see .env.example)."""
-
 from __future__ import annotations
 
 import os
@@ -8,11 +6,11 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def _bool(name: str, default: bool) -> bool:
+def _bool(name: str, *, default: bool) -> bool:
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
-DEBUG = _bool("DJANGO_DEBUG", True)
+DEBUG = _bool("DJANGO_DEBUG", default=True)
 
 if DEBUG:
     SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-key-not-for-production")
@@ -73,7 +71,6 @@ REST_FRAMEWORK = {
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
 
-# --- RouteCast ------------------------------------------------------------------------------
 VALHALLA_URL = os.environ.get("VALHALLA_URL", "https://valhalla1.openstreetmap.de").rstrip("/")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
 OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
@@ -82,13 +79,12 @@ USER_AGENT = os.environ.get("USER_AGENT", "RouteCast/1.0 (+https://github.com/ex
 TRUCK_TARE_LB = int(os.environ.get("TRUCK_TARE_LB", "35000"))
 HEATMAP_MAX_CELLS = int(os.environ.get("HEATMAP_MAX_CELLS", "450"))
 
-# --- Production hardening ---------------------------------------------------------------------
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = "same-origin"
     X_FRAME_OPTIONS = "DENY"
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = _bool("DJANGO_SSL_REDIRECT", False)
+    SECURE_SSL_REDIRECT = _bool("DJANGO_SSL_REDIRECT", default=False)
     SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))
 
 LOGGING = {

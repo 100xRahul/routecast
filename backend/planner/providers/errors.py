@@ -1,51 +1,50 @@
-"""Typed provider errors. ``message`` is safe to show verbatim in the UI (API.md §Errors)."""
-
 from __future__ import annotations
+
+SERVICE_NAMES = {
+    "routing": "routing service",
+    "weather": "weather service",
+    "geocoding": "place-search service",
+}
 
 
 class ProviderError(Exception):
-    """Base class; carries the provider concern and a user-facing message."""
+    """Upstream failure; ``message`` is safe to show verbatim in the UI."""
 
     http_status = 502
-    code_suffix = "unavailable"
+    message_template = "The {service} is currently unavailable. Please try again shortly."
 
-    def __init__(self, concern: str, message: str, *, detail: str = ""):
-        super().__init__(detail or message)
-        self.concern = concern  # "routing" | "weather" | "geocoding"
-        self.message = message
+    def __init__(self, concern: str, detail: str = "") -> None:
+        super().__init__(detail)
+        self.concern = concern
         self.detail = detail
 
     @property
+    def message(self) -> str:
+        return self.message_template.format(service=SERVICE_NAMES[self.concern])
+
+    @property
     def code(self) -> str:
-        return f"{self.concern}_{self.code_suffix}"
+        return f"{self.concern}_unavailable"
 
 
-class ProviderUnavailable(ProviderError):
-    """Upstream returned an error status or could not be reached."""
+class ProviderUnavailableError(ProviderError):
+    pass
 
 
-class UnexpectedPayload(ProviderError):
-    """Upstream answered but the payload is not what the contract expects."""
+class UnexpectedPayloadError(ProviderError):
+    message_template = "The {service} returned an unexpected response."
 
 
-class ProviderTimeout(ProviderError):
+class ProviderTimeoutError(ProviderError):
     http_status = 504
-
-    @property
-    def code(self) -> str:
-        return "upstream_timeout"
+    message_template = "The {service} took too long to respond. Please try again."
+    code = "upstream_timeout"
 
 
-class NoRouteFound(ProviderError):
+class NoRouteFoundError(ProviderError):
     http_status = 404
+    message_template = "No truck route could be found between these two points."
+    code = "no_route"
 
-    def __init__(self, detail: str = ""):
-        super().__init__(
-            "routing",
-            "No truck route could be found between these two points.",
-            detail=detail,
-        )
-
-    @property
-    def code(self) -> str:
-        return "no_route"
+    def __init__(self, detail: str = "") -> None:
+        super().__init__("routing", detail)
