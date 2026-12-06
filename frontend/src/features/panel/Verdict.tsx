@@ -5,29 +5,25 @@ import { Button as AriaButton } from 'react-aria-components'
 import type { PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { InfoPopover } from '../../components/ui/InfoPopover'
-import { formatDuration, milesText } from '../../lib/format'
+import { formatDuration, formatNumber, milesText } from '../../lib/format'
 import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock, formatWhen } from '../../lib/time'
 
-const FORECAST_LIMITS =
-  'Forecast weather only. No road surface, visibility, closures, traffic or official advisories.'
-
-interface CoreProps {
+interface Props {
   plan: PlanResponse
   route: Route
+  phone: boolean
   onChangeDeparture: () => void
-  onCompare: () => void
   onInspect: (checkpointIndex: number) => void
 }
 
 function advisoryStyle(advisory: 'severe' | 'no_travel'): CSSProperties {
   const color = riskVar(advisory)
-  const weight = advisory === 'no_travel' ? '2px dashed' : '1px solid'
+  const noTravel = advisory === 'no_travel'
   return {
-    backgroundColor: `color-mix(in srgb, ${color} ${advisory === 'no_travel' ? 14 : 9}%, var(--surface))`,
-    borderTop: `${weight} ${color}`,
-    borderBottom: `${weight} ${color}`,
+    backgroundColor: `color-mix(in srgb, ${color} ${noTravel ? 16 : 9}%, var(--surface))`,
+    border: `${noTravel ? '2px dashed' : '1px solid'} ${color}`,
   }
 }
 
@@ -45,7 +41,7 @@ function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
       <p className="text-body tabular-nums">
-        <span className="font-medium">{formatDuration(route.trip_time_s)}</span>, arrives{' '}
+        <span className="font-medium whitespace-nowrap">{formatDuration(route.trip_time_s)}</span>, arrives{' '}
         {formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
       </p>
       {plan.inputs.apply_hos ? (
@@ -60,86 +56,81 @@ function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
   )
 }
 
-function FirstHazard({ route, onInspect }: Pick<CoreProps, 'route' | 'onInspect'>) {
+function FirstHazard({ route, onInspect }: Pick<Props, 'route' | 'onInspect'>) {
   const found = firstAtOrAbove(route, 3) ?? firstAtOrAbove(route, 2)
   if (!found) {
     return <p className="text-body">No High or worse checkpoints on this route.</p>
   }
   return (
     <AriaButton
-      className="flex min-h-11 w-full items-center text-left text-body underline decoration-ink-3 underline-offset-4 outline-none hovered:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-8"
+      className="flex min-h-6 w-full items-center text-left max-lg:min-h-11 pointer-coarse:min-h-11 text-body underline decoration-ink-3 underline-offset-4 outline-none hovered:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       onPress={() => {
         onInspect(found.index)
       }}
     >
-      First {LEVEL_LABEL[found.risk.level]} at mile {Math.round(found.mile).toString()},{' '}
+      First {LEVEL_LABEL[found.risk.level]} at mile {formatNumber(found.mile, 1)},{' '}
       {formatWeekdayClock(found.eta_utc, found.timezone)}
     </AriaButton>
   )
 }
 
-function Advisory({ plan, onChangeDeparture }: Pick<CoreProps, 'plan' | 'onChangeDeparture'>) {
+function Advisory({ plan, phone, onChangeDeparture }: Pick<Props, 'plan' | 'phone' | 'onChangeDeparture'>) {
   const { advisory, advisory_message } = plan.recommendation
   if (!advisory) {
     return null
   }
   const Icon = advisory === 'no_travel' ? OctagonAlert : TriangleAlert
   return (
-    <div className="space-y-2">
+    <div className="space-y-1 rounded-control p-2.5 lg:px-3 lg:py-2" style={advisoryStyle(advisory)}>
       <p className="flex items-start gap-2 text-body">
         <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
-        {advisory_message}
+        <span>
+          {advisory_message}
+          {advisory === 'no_travel' ? (
+            <span className="mt-1 block text-small">
+              No Travel is modelled weather risk, not a legal prohibition or official closure.
+            </span>
+          ) : null}
+        </span>
       </p>
-      {advisory === 'no_travel' ? (
-        <p className="text-small text-ink-2">
-          No Travel is modelled weather risk, not a legal prohibition or official closure.
+      <div className="flex items-center gap-3">
+        {phone ? null : (
+          <Button className="shrink-0 whitespace-nowrap" onPress={onChangeDeparture}>
+            Change departure
+          </Button>
+        )}
+        <p className="min-w-0 text-caption text-ink-2 lg:text-small">
+          Scrubbing inspects this plan. It never changes departure.
         </p>
-      ) : null}
-      <p className="text-small text-ink-2">
-        Scrubbing the timeline inspects this plan. To plan a later departure, change the departure time.
-      </p>
-      <Button onPress={onChangeDeparture}>Change departure</Button>
+      </div>
     </div>
   )
 }
 
-/** The answer: headline, exposure and trip time first, then the advisory, first hazard and compare action. */
-export function VerdictCore({ plan, route, onChangeDeparture, onCompare, onInspect }: CoreProps) {
-  const { advisory, headline } = plan.recommendation
+/** Why the winner won: the API's sentence for the runner-up, so the defensible reason sits with the answer. */
+function WhyItWon({ plan }: { plan: PlanResponse }) {
+  const second = plan.routes.find((route) => route.rank === 2)
+  const why = second && plan.recommendation.comparisons.find((item) => item.route_id === second.id)
+  return why ? <p className="text-body">{why.detail}</p> : null
+}
+
+/** The answer in the order a driver needs it; everything above the marker is what the phone's half snap shows. */
+export function Verdict({ plan, route, phone, onChangeDeparture, onInspect }: Props) {
   return (
-    <section
-      aria-labelledby="verdict-title"
-      className="space-y-2 border-t border-line px-4 py-3"
-      style={advisory ? advisoryStyle(advisory) : undefined}
-    >
+    <section aria-labelledby="verdict-title" className="space-y-1 border-t border-line px-4 py-2 lg:py-3">
       <h2
         id="verdict-title"
         tabIndex={-1}
-        className="text-heading font-semibold text-pretty outline-none lg:text-verdict"
+        className="pb-1 text-heading font-semibold text-pretty outline-none lg:text-verdict"
       >
-        {headline}
+        {plan.recommendation.headline}
       </h2>
+      <Advisory plan={plan} phone={phone} onChangeDeparture={onChangeDeparture} />
       <Exposure route={route} />
       <TripTime plan={plan} route={route} />
-      <Advisory plan={plan} onChangeDeparture={onChangeDeparture} />
       <FirstHazard route={route} onInspect={onInspect} />
-      {plan.routes.length > 1 ? (
-        <Button variant="secondary" size="lg" className="w-full lg:hidden" onPress={onCompare}>
-          Compare routes
-        </Button>
-      ) : null}
+      <div data-answer-end className="h-0" />
+      <WhyItWon plan={plan} />
     </section>
-  )
-}
-
-/** Why the winner won, and the standing limits of a forecast-only tool. */
-export function VerdictMore({ plan }: { plan: PlanResponse }) {
-  const second = plan.routes.find((route) => route.rank === 2)
-  const why = second && plan.recommendation.comparisons.find((item) => item.route_id === second.id)
-  return (
-    <div className="space-y-1 px-4 pt-1 pb-3">
-      {why ? <p className="text-body lg:hidden">{why.detail}</p> : null}
-      <p className="text-small text-ink-2">{FORECAST_LIMITS}</p>
-    </div>
   )
 }

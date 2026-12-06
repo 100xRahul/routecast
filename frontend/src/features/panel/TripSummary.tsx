@@ -36,7 +36,7 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
   }
 
   return (
-    <div className="px-4 py-2">
+    <div className="px-4 pb-1.5">
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 text-title font-semibold break-words">
           {shortPlace(inputs.origin.label)} to {shortPlace(inputs.destination.label)}

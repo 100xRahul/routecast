@@ -8,7 +8,7 @@ import { RouteRow } from './RouteRow'
 interface Props {
   plan: PlanResponse
   selectedRouteId: string
-  hoveredCheckpoint: number | null
+  highlightedCheckpoint: number | null
   onSelect: (routeId: string) => void
   onHover: (routeId: string | null) => void
   onPoint: (routeId: string, index: number | null) => void
@@ -19,7 +19,7 @@ interface Props {
 export function Comparison({
   plan,
   selectedRouteId,
-  hoveredCheckpoint,
+  highlightedCheckpoint,
   onSelect,
   onHover,
   onPoint,
@@ -27,18 +27,14 @@ export function Comparison({
   sectionRef,
 }: Props) {
   const routes = [...plan.routes].sort((a, b) => a.rank - b.rank)
-  const winner = routes[0]
   const details = new Map(plan.recommendation.comparisons.map((c) => [c.route_id, c.detail]))
   const { routes_returned } = plan.meta
-  if (!winner) {
-    return null
-  }
 
   return (
-    <section ref={sectionRef} aria-labelledby="routes-title" className="scroll-mt-2 border-t border-line">
-      <div className="px-4 pt-3 pb-2">
+    <section ref={sectionRef} aria-labelledby="routes-title" className="border-t border-line">
+      <div className="px-4 pt-3 pb-1">
         <div className="flex items-center gap-1">
-          <h2 id="routes-title" className="text-title font-semibold">
+          <h2 id="routes-title" className="section-label">
             Routes
           </h2>
           {routes.length > 1 ? (
@@ -66,10 +62,9 @@ export function Comparison({
           <RouteRow
             key={route.id}
             route={route}
-            winner={winner}
             detail={details.get(route.id)}
             selected={route.id === selectedRouteId}
-            hoveredCheckpoint={hoveredCheckpoint}
+            highlightedCheckpoint={highlightedCheckpoint}
             onHover={onHover}
             onPoint={onPoint}
             onChoose={onChoose}

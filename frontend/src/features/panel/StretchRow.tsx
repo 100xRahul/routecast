@@ -1,9 +1,9 @@
 import clsx from 'clsx'
 import { ChevronRight } from 'lucide-react'
 
-import type { RiskCondition } from '../../api/types'
 import { RiskLabel } from '../../components/ui/RiskLabel'
 import { Shape } from '../../components/ui/Shape'
+import { FACTOR_NAME, factorValue } from '../../lib/factors'
 import { formatNumber } from '../../lib/format'
 import { riskVar } from '../../lib/risk'
 import type { Stretch } from '../../lib/stretches'
@@ -11,14 +11,8 @@ import { formatEtaRange } from '../../lib/time'
 import { CheckpointRows } from './CheckpointRows'
 import { Rail, RailNode } from './Rail'
 
-const CAUSE: Record<RiskCondition, { text: string; digits: number }> = {
-  wind: { text: 'Sustained wind', digits: 0 },
-  rain: { text: 'Rain', digits: 2 },
-  snow: { text: 'Snowfall', digits: 1 },
-}
-
 const milesRange = (stretch: Stretch) =>
-  `${Math.max(0, Math.round(stretch.startMile)).toString()}–${Math.round(stretch.endMile).toString()}`
+  `${formatNumber(Math.max(0, stretch.startMile), 1)}–${formatNumber(stretch.endMile, 1)}`
 
 function etaText(stretch: Stretch): string {
   const first = stretch.checkpoints[0]
@@ -60,7 +54,7 @@ export function StretchRow({
         type="button"
         aria-expanded={open}
         className={clsx(
-          'grid min-h-11 w-full grid-cols-[4.25rem_1fr_auto] items-start gap-x-2 rounded-control py-2 pr-2 text-left hover:bg-hover',
+          'grid min-h-11 w-full grid-cols-[auto_1fr_auto] items-start gap-x-2 rounded-control py-2 pr-2 text-left hover:bg-hover',
           highlighted && 'bg-selected',
         )}
         style={
@@ -82,7 +76,7 @@ export function StretchRow({
           hoverStretch(null)
         }}
       >
-        <span className="pl-2 text-body font-medium tabular-nums">
+        <span className="pl-2 text-body font-medium whitespace-nowrap tabular-nums">
           {milesRange(stretch)} <span className="text-small font-normal text-ink-2">mi</span>
         </span>
         <RiskLabel
@@ -93,7 +87,10 @@ export function StretchRow({
           size={16}
           strokeWidth={1.5}
           aria-hidden="true"
-          className={clsx('mt-0.5 shrink-0 transition-transform duration-150', open && 'rotate-90')}
+          className={clsx(
+            'mt-0.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none',
+            open && 'rotate-90',
+          )}
         />
         <span className="col-span-3 col-start-1 mt-0.5 block pl-2 text-small">
           {calm ? null : (
@@ -101,8 +98,8 @@ export function StretchRow({
               {stretch.driverMax.length
                 ? stretch.driverMax.map((driver) => (
                     <span key={driver.condition} className="block tabular-nums">
-                      {CAUSE[driver.condition].text} up to{' '}
-                      {formatNumber(driver.value, CAUSE[driver.condition].digits)} {driver.unit}
+                      {FACTOR_NAME[driver.condition]} up to{' '}
+                      {factorValue(driver.condition, driver.value, driver.unit)}
                     </span>
                   ))
                 : stretch.worst.risk.summary}

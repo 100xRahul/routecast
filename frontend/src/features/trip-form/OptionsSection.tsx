@@ -36,7 +36,7 @@ export function OptionsSection({ intervalMiles, applyHos, onInterval, onHos, def
             size={16}
             strokeWidth={1.5}
             aria-hidden="true"
-            className="transition-transform duration-150 group-data-[expanded]:rotate-180"
+            className="transition-transform duration-150 motion-reduce:transition-none group-data-[expanded]:rotate-180"
           />
         </Button>
       </Heading>

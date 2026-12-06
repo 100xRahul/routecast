@@ -1,6 +1,7 @@
 import { useRules } from '../../api/hooks'
-import type { Checkpoint, RiskCondition, RiskFactor } from '../../api/types'
+import type { Checkpoint, RiskCondition } from '../../api/types'
 import { RiskLabel } from '../../components/ui/RiskLabel'
+import { factorValue } from '../../lib/factors'
 import { formatNumber } from '../../lib/format'
 import { firedRuleSentence, loadRuleForWind } from '../../lib/rules'
 import { formatFullWhen, formatUtcOffset } from '../../lib/time'
@@ -21,9 +22,6 @@ const DRIVER_NAME: Record<RiskCondition, string> = { wind: 'wind', rain: 'rain',
 
 const CONDITION_NOTE: Partial<Record<RiskCondition, string>> = { wind: 'Used for classification' }
 
-const factorValue = (factor: RiskFactor) =>
-  `${formatNumber(factor.value, factor.condition === 'wind' ? 0 : 2)} ${factor.unit}`
-
 function Row({
   name,
   value,
@@ -40,8 +38,8 @@ function Row({
       <th scope="row" className="py-1.5 pr-3 text-left text-small font-normal text-ink-2">
         {name}
       </th>
-      <td className="py-1.5 pr-3 text-body font-medium tabular-nums">{value}</td>
-      <td className="py-1.5 text-small">
+      <td className="py-1.5 pr-3 text-body font-medium whitespace-nowrap tabular-nums">{value}</td>
+      <td className="py-1.5 text-small whitespace-nowrap">
         {level ? <RiskLabel level={level} className="font-normal" /> : null}
         {note ? <span className="block text-ink-2">{note}</span> : null}
       </td>
@@ -70,7 +68,7 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-x-4 text-small">
         <span>{weather.description}</span>
-        <span className="tabular-nums">{formatNumber(weather.temperature_f, 0)} °F</span>
+        <span className="whitespace-nowrap tabular-nums">{formatNumber(weather.temperature_f, 1)} °F</span>
       </div>
       <table className="w-full">
         <caption className="sr-only">Weather factors at this checkpoint</caption>
@@ -79,12 +77,12 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
             <Row
               key={factor.condition}
               name={CONDITION_NAME[factor.condition]}
-              value={factorValue(factor)}
+              value={factorValue(factor.condition, factor.value, factor.unit)}
               level={factor.level}
               note={CONDITION_NOTE[factor.condition]}
             />
           ))}
-          <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 0)} mph`} note="Context only" />
+          <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 1)} mph`} note="Context only" />
           <Row name="Drivers" value={drivers.length ? drivers.join(' and ') : 'None'} />
         </tbody>
       </table>
@@ -93,8 +91,8 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
         <div className="flex gap-2">
           <dt className="text-ink-2">Represents</dt>
           <dd className="tabular-nums">
-            miles {formatNumber(checkpoint.window_start_mile, 0)} to{' '}
-            {formatNumber(checkpoint.window_end_mile, 0)}
+            miles {formatNumber(checkpoint.window_start_mile, 1)}–
+            {formatNumber(checkpoint.window_end_mile, 1)}
           </dd>
         </div>
         <div className="flex gap-2">
