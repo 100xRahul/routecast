@@ -11,6 +11,11 @@ export const LEVEL_LABEL: Record<RiskLevel, string> = {
   no_travel: 'No Travel',
 }
 
+/** SPEC 7.4 guarantees level index = floor(score), capped at No Travel. */
+export function levelForScore(score: number): RiskLevel {
+  return RISK_LEVELS[Math.min(Math.floor(score), RISK_LEVELS.length - 1)] ?? 'low'
+}
+
 export type LevelShape = 'circle' | 'triangle' | 'diamond' | 'octagon'
 
 /** High, Severe and No Travel read without colour: each has its own outline. */

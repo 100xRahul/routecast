@@ -67,6 +67,9 @@ export function formatWhen(iso: string, timeZone: string, options: WhenOptions =
   return `${day} ${formatClock(iso, timeZone)}${offset}`
 }
 
+/** `Tue` */
+export const formatWeekday = (utcMs: number, timeZone: string): string => weekday(utcMs, timeZone)
+
 /** `Tue 2:00 PM CST`, always with the weekday. */
 export function formatWeekdayClock(iso: string, timeZone: string): string {
   return `${weekday(Date.parse(iso), timeZone)} ${formatClock(iso, timeZone)}`

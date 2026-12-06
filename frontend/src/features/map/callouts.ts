@@ -1,6 +1,6 @@
 import type { Position, Route } from '../../api/types'
 import { formatDuration, milesText } from '../../lib/format'
-import { haversineMiles } from '../../lib/geo'
+import { cumulativeMiles, haversineMiles } from '../../lib/geo'
 import { LEVEL_LABEL } from '../../lib/risk'
 
 export interface Callout {
@@ -36,16 +36,6 @@ function exposureText(route: Route): string {
   return level === 'low' ? LEVEL_LABEL.low : `${LEVEL_LABEL[level]} ${milesText(miles)} mi`
 }
 
-function cumulativeMiles(coords: readonly Position[]): number[] {
-  const miles = [0]
-  for (let i = 1; i < coords.length; i++) {
-    const from = coords[i - 1]
-    const to = coords[i]
-    miles.push((miles[i - 1] ?? 0) + (from && to ? haversineMiles(from, to) : 0))
-  }
-  return miles
-}
-
 /** Route vertices cluster in cities and switchbacks, so spread candidates by distance, not by index. */
 function pointAtFraction(coords: readonly Position[], miles: readonly number[], fraction: number) {
   const target = (miles[miles.length - 1] ?? 0) * fraction
@@ -61,7 +51,7 @@ export function calloutAnchors(routes: readonly Route[], selectedId: string | nu
   return routes.flatMap((route) => {
     const coords = route.geometry.coordinates
     const others = routes.filter((other) => other.id !== route.id)
-    const miles = cumulativeMiles(coords)
+    const miles = cumulativeMiles(coords, route.distance_miles)
     const text = `${route.id}  ${exposureText(route)}\n${formatDuration(route.trip_time_s)}${route.is_recommended ? ', Recommended' : ''}`
     const priority = route.id === selectedId ? 0 : route.rank
     return CANDIDATE_FRACTIONS.flatMap((fraction) => {

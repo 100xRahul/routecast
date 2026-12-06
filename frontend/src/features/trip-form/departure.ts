@@ -1,5 +1,6 @@
 import {
   type CalendarDateTime,
+  fromAbsolute,
   now,
   parseDateTime,
   toZoned,
@@ -36,3 +37,7 @@ export function currentLocalText(timeZone: string, addHours = 0): string {
   const rounded = current.second > 0 || current.millisecond > 0 ? current.add({ minutes: 1 }) : current
   return toLocalText(rounded.add({ hours: addHours }))
 }
+
+/** Wall-clock text for an instant in the origin's zone, the shape the departure field keeps. */
+export const localTextOf = (utcMs: number, timeZone: string): string =>
+  toLocalText(fromAbsolute(utcMs, timeZone))

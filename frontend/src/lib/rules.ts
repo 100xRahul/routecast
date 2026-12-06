@@ -36,3 +36,6 @@ export const firedRuleSentence = (rule: LoadRule, cargoLb: number): string =>
 /** The applicable load rule whose wind range holds this speed. */
 export const loadRuleForWind = (rules: RulesResponse, windMph: number): LoadRule | undefined =>
   appliedLoadRules(rules).find((rule) => windMph >= rule.wind_from_mph && windMph < rule.wind_to_mph)
+
+/** Where one band hands over to the next, for legend ticks; the first band always starts at zero. */
+export const bandEdges = (bands: readonly RuleBand[]): number[] => bands.slice(1).map((band) => band.from)

@@ -116,20 +116,30 @@ export function App() {
     }))
   }
 
-  const renderDock = () =>
-    plan ? (
+  const useAsDeparture = (localText: string) => {
+    trip.setValues((current) => ({ ...current, departureLocal: localText }))
+    changeDeparture()
+  }
+
+  const renderDock = (snap: SnapName | null) =>
+    plan && route ? (
       <Timeline
         plan={plan}
+        route={route}
+        layout={layout}
+        condensed={phone && snap === 'full'}
         mode={mode}
         modes={modes}
         onModeChange={setModeId}
         visible={heatmapVisible}
         onVisibleChange={setHeatmapVisible}
+        heatmap={heatmap.data}
         status={{
           loading: heatmap.isFetching,
           error: heatmap.isError ? heatmap.error.message : null,
           onRetry: () => void heatmap.refetch(),
         }}
+        onUseAsDeparture={useAsDeparture}
       />
     ) : null
 

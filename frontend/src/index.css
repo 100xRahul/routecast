@@ -209,6 +209,67 @@ button {
   border-radius: 6px;
 }
 
+@keyframes rc-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.rc-progress {
+  animation: rc-progress 1.2s ease-in-out infinite;
+}
+
+/* The native range keeps keyboard, touch and screen-reader behaviour; only its look is drawn here. */
+.rc-range {
+  appearance: none;
+  background: transparent;
+  margin: 0;
+  height: 44px;
+  cursor: pointer;
+}
+.rc-range:focus-visible {
+  outline: none;
+}
+.rc-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--control-line);
+}
+.rc-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--control-line);
+}
+.rc-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  border: 2px solid var(--surface);
+  background: var(--inverse);
+  box-shadow: 0 0 0 1px var(--control-line);
+}
+.rc-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 2px solid var(--surface);
+  background: var(--inverse);
+  box-shadow: 0 0 0 1px var(--control-line);
+}
+.rc-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.rc-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
 @custom-variant selected (&[data-selected]);
 @custom-variant hovered (&[data-hovered]);
 @custom-variant pressed (&[data-pressed]);

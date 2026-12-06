@@ -9,6 +9,7 @@ function route(id: string, rank: number, coordinates: Position[]): Route {
     rank,
     is_recommended: rank === 1,
     trip_time_s: 3600,
+    distance_miles: 100,
     geometry: { type: 'LineString', coordinates },
     risk_summary: { max_level: 'severe', miles_by_level: { severe: 12 } },
   } as unknown as Route

@@ -1,6 +1,6 @@
 import type { HeatmapGrid, HeatmapLayerName, HeatmapResponse } from '../../api/types'
 import { formatNumber } from '../../lib/format'
-import { LEVEL_LABEL, RISK_LEVELS } from '../../lib/risk'
+import { LEVEL_LABEL, levelForScore } from '../../lib/risk'
 
 const mercatorY = (latDeg: number): number => Math.log(Math.tan(Math.PI / 4 + (latDeg * Math.PI) / 360))
 
@@ -54,9 +54,7 @@ export function cellText(
   const value = raw / layer.scale
   const { name, digits } = WORDS[layerName]
   if (layerName === 'risk') {
-    // SPEC 7.4 guarantees level index = floor(score), capped at No Travel.
-    const level = RISK_LEVELS[Math.min(Math.floor(value), RISK_LEVELS.length - 1)]
-    return `${level ? LEVEL_LABEL[level] : ''}, score ${formatNumber(value, digits)} / 4`
+    return `${LEVEL_LABEL[levelForScore(value)]}, score ${formatNumber(value, digits)} / 4`
   }
   return `${name} ${formatNumber(value, digits)} ${layer.unit}`
 }
