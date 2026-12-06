@@ -53,7 +53,7 @@ export function MapView(props: Props) {
       center: US_CENTER,
       zoom: 3.6,
       attributionControl: {
-        compact: true,
+        compact: window.matchMedia('(max-width: 767px)').matches,
         customAttribution:
           '<a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">Valhalla</a> routing, <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> weather',
       },

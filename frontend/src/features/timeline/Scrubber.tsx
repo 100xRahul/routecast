@@ -10,7 +10,7 @@ import { axisLabels, SPAN_HOURS, trackMarks } from './axis'
 
 const HOURS = Array.from({ length: SPAN_HOURS + 1 }, (_, hour) => hour)
 const MAJOR_EVERY_HOURS = 6
-const SHAPE_PX = { low: 8, moderate: 8, high: 12, severe: 14, no_travel: 14 } as const
+const SHAPE_PX = { low: 0, moderate: 8, high: 12, severe: 14, no_travel: 14 } as const
 const BIG_STEP = 6
 const SHIFT_STEPS: Record<string, number> = {
   ArrowRight: BIG_STEP,
@@ -22,15 +22,13 @@ const SHIFT_STEPS: Record<string, number> = {
 const at = (hour: number) => `${((hour / SPAN_HOURS) * 100).toString()}%`
 
 /**
- * Everything drawn on the track comes from the selected route's own times. Checkpoints are
- * joined only by a neutral hairline because the API has no weather between them to draw.
+ * Everything drawn on the track comes from the selected route's own times. Low checkpoints are
+ * implied by the plain track, because the API has no weather between checkpoints to draw.
  */
 function Marks({ plan, route }: { plan: PlanResponse; route: Route }) {
   const zone = plan.inputs.origin.timezone
   const labels = useMemo(() => axisLabels(plan.heatmap_start_utc, zone), [plan.heatmap_start_utc, zone])
   const marks = useMemo(() => trackMarks(route, plan.heatmap_start_utc), [route, plan.heatmap_start_utc])
-  const first = marks.checkpoints[0]
-  const last = marks.checkpoints[marks.checkpoints.length - 1]
   return (
     <div className="pointer-events-none absolute inset-x-2 inset-y-0" aria-hidden="true">
       {HOURS.map((hour) => (
@@ -50,24 +48,17 @@ function Marks({ plan, route }: { plan: PlanResponse; route: Route }) {
           }}
         />
       ))}
-      {first && last ? (
-        <span
-          className="absolute top-[7px] h-px bg-control"
-          style={{
-            left: at(first.hour),
-            width: `${(((last.hour - first.hour) / SPAN_HOURS) * 100).toString()}%`,
-          }}
-        />
-      ) : null}
-      {marks.checkpoints.map((cp) => (
-        <span
-          key={cp.index}
-          className="absolute top-[7px] -translate-x-1/2 -translate-y-1/2"
-          style={{ left: at(cp.hour) }}
-        >
-          <Shape level={cp.level} size={SHAPE_PX[cp.level]} />
-        </span>
-      ))}
+      {marks.checkpoints
+        .filter((cp) => cp.level !== 'low')
+        .map((cp) => (
+          <span
+            key={cp.index}
+            className="absolute top-[22px] -translate-x-1/2 -translate-y-1/2"
+            style={{ left: at(cp.hour) }}
+          >
+            <Shape level={cp.level} size={SHAPE_PX[cp.level]} />
+          </span>
+        ))}
       {marks.departure === null ? null : (
         <span
           className="absolute top-[13px] h-[18px] w-0.5 -translate-x-1/2 bg-ink"
