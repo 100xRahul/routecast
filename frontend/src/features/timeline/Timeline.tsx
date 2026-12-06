@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 
 import type { PlanResponse } from '../../api/types'
-import { SegmentedControl } from '../../components/SegmentedControl'
-import { formatSliderTime } from '../../lib/format'
+import { Segmented } from '../../components/ui/Segmented'
+import { FRAME_COUNT, frameTimeMs } from '../../lib/frames'
+import { formatWeekdayClock } from '../../lib/time'
 import { Legend } from '../heatmap/Legend'
-import { FRAME_COUNT, LAST_HOUR, playback, useHour } from '../heatmap/playback'
+import { LAST_HOUR, playback, useHour } from '../heatmap/playback'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
 
 const FRAME_INTERVAL_MS = 250
-const HOUR_MS = 3_600_000
 const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48]
 
 interface HeatmapStatus {
@@ -42,7 +42,7 @@ export function Timeline({ plan, mode, modes, onModeChange, visible, onVisibleCh
   const hour = useHour()
   const [playing, setPlaying] = useState(false)
   const zone = plan.inputs.origin.timezone
-  const label = `${formatSliderTime(new Date(Date.parse(plan.heatmap_start_utc) + hour * HOUR_MS).toISOString(), zone)} · +${hour.toString()} h`
+  const label = `${formatWeekdayClock(new Date(frameTimeMs(plan.heatmap_start_utc, hour)).toISOString(), zone)} · +${hour.toString()} h`
 
   useEffect(() => {
     if (!playing) {
@@ -74,13 +74,12 @@ export function Timeline({ plan, mode, modes, onModeChange, visible, onVisibleCh
         <output className="min-w-52 text-sm font-semibold text-slate-900 tabular-nums" aria-live="off">
           {label}
         </output>
-        <SegmentedControl
-          legend="Heatmap layer"
-          hideLegend
+        <Segmented
+          label="Heatmap layer"
           options={modes.map(({ id, label }) => ({ value: id, label }))}
           value={mode.id}
           onChange={onModeChange}
-          disabled={status.loading || status.error !== null}
+          isDisabled={status.loading || status.error !== null}
         />
         <label className="flex items-center gap-1.5 text-sm text-slate-700">
           <input

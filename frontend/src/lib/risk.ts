@@ -11,6 +11,17 @@ export const LEVEL_LABEL: Record<RiskLevel, string> = {
   no_travel: 'No Travel',
 }
 
+export type LevelShape = 'circle' | 'triangle' | 'diamond' | 'octagon'
+
+/** High, Severe and No Travel read without colour: each has its own outline. */
+export const LEVEL_SHAPE: Record<RiskLevel, LevelShape> = {
+  low: 'circle',
+  moderate: 'circle',
+  high: 'triangle',
+  severe: 'diamond',
+  no_travel: 'octagon',
+}
+
 /*
  * The only place risk colours are defined. Chosen with a Machado 2009 simulation of protanopia,
  * deuteranopia and tritanopia plus greyscale: Moderate to No Travel get strictly lower

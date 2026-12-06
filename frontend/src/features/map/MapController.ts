@@ -1,7 +1,8 @@
 import type { FeatureCollection } from 'geojson'
-import { type Map as MapLibreMap, type MapMouseEvent, Popup } from 'maplibre-gl'
+import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
+import { frameTimeMs } from '../../lib/frames'
 import type { Theme } from '../../lib/theme'
 import { interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
@@ -18,15 +19,15 @@ import {
 import { HeatmapOverlay } from './HeatmapOverlay'
 import { addMapIcons } from './icons'
 import { addMapLayers, LAYER, setGeoJson, SRC } from './layers'
-import { checkpointPopupContent } from './popup'
 
 export interface MapHandlers {
   onSelectRoute: (routeId: string) => void
   onHoverRoute: (routeId: string | null) => void
   onHoverCheckpoint: (index: number | null) => void
+  onInspectCheckpoint: (index: number) => void
+  onInspectStop: (index: number) => void
 }
 
-const HOUR_MS = 3_600_000
 const FOCUS_MIN_ZOOM = 9
 
 export class MapController {
@@ -35,18 +36,6 @@ export class MapController {
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: number | null = null
   private overlay: HeatmapOverlay
-  private readonly tooltip = new Popup({
-    closeButton: false,
-    closeOnClick: false,
-    offset: 12,
-    className: 'rc-tooltip',
-  })
-  private readonly pinned = new Popup({
-    closeButton: true,
-    closeOnClick: false,
-    offset: 12,
-    maxWidth: '320px',
-  })
   private readonly unsubscribe: () => void
 
   constructor(
@@ -85,7 +74,13 @@ export class MapController {
     map.on('click', LAYER.checkpoints, (event) => {
       const index = event.features?.[0]?.properties.index as number | undefined
       if (index !== undefined) {
-        this.pin(index)
+        this.handlers.onInspectCheckpoint(index)
+      }
+    })
+    map.on('click', 'rest-stops', (event) => {
+      const index = event.features?.[0]?.properties.index as number | undefined
+      if (index !== undefined) {
+        this.handlers.onInspectStop(index)
       }
     })
     map.on('mouseenter', LAYER.routesHit, () => {
@@ -140,8 +135,6 @@ export class MapController {
   setPlan(plan: PlanResponse | null, selectedId: string | null): void {
     this.plan = plan
     this.selectedId = selectedId
-    this.tooltip.remove()
-    this.pinned.remove()
     this.hoverCheckpoint = null
     this.pushPlanSources()
     if (plan) {
@@ -163,8 +156,6 @@ export class MapController {
       return
     }
     this.selectedId = routeId
-    this.tooltip.remove()
-    this.pinned.remove()
     this.applySelection()
     this.onHour(playback.hour)
   }
@@ -198,43 +189,22 @@ export class MapController {
       this.map.setFeatureState({ source: SRC.checkpoints, id: this.hoverCheckpoint }, { hover: false })
     }
     this.hoverCheckpoint = index
-    const checkpoint = index === null ? undefined : this.route?.checkpoints[index]
-    if (index === null || !checkpoint || !this.route) {
-      this.tooltip.remove()
-      return
+    if (index !== null) {
+      this.map.setFeatureState({ source: SRC.checkpoints, id: index }, { hover: true })
     }
-    this.map.setFeatureState({ source: SRC.checkpoints, id: index }, { hover: true })
-    this.tooltip
-      .setLngLat([checkpoint.lon, checkpoint.lat])
-      .setDOMContent(checkpointPopupContent(checkpoint, this.route.name))
-      .addTo(this.map)
   }
 
-  private pin(index: number): void {
-    const route = this.route
-    const checkpoint = route?.checkpoints[index]
-    if (!route || !checkpoint) {
-      return
-    }
-    this.tooltip.remove()
-    this.pinned
-      .setLngLat([checkpoint.lon, checkpoint.lat])
-      .setDOMContent(checkpointPopupContent(checkpoint, route.name))
-      .addTo(this.map)
-  }
-
-  focusCheckpoint(index: number): void {
-    const checkpoint = this.route?.checkpoints[index]
-    if (!checkpoint) {
+  /** Pans to a point only when it is off screen, so clicking a marker never moves the map. */
+  reveal(lon: number, lat: number): void {
+    if (this.map.getBounds().contains([lon, lat])) {
       return
     }
     this.map.flyTo({
-      center: [checkpoint.lon, checkpoint.lat],
+      center: [lon, lat],
       zoom: Math.max(this.map.getZoom(), FOCUS_MIN_ZOOM),
-      duration: 900,
+      duration: 800,
       essential: true,
     })
-    this.pin(index)
   }
 
   setHeatmap(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
@@ -251,7 +221,7 @@ export class MapController {
     if (!plan) {
       return
     }
-    const tMs = Date.parse(plan.heatmap_start_utc) + hour * HOUR_MS
+    const tMs = frameTimeMs(plan.heatmap_start_utc, hour)
     const positions = plan.routes.map((route) => ({
       routeId: route.id,
       position: interpolateTrack(
@@ -268,7 +238,5 @@ export class MapController {
   dispose(): void {
     this.unsubscribe()
     this.overlay.dispose()
-    this.tooltip.remove()
-    this.pinned.remove()
   }
 }

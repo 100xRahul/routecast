@@ -13,6 +13,7 @@ export class ApiError extends Error {
     readonly code: ApiErrorCode | 'network_error' | 'invalid_response',
     message: string,
     readonly details: Record<string, string[]> = {},
+    readonly retryAfterS: number | null = null,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -39,7 +40,13 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     if (isErrorBody(body)) {
-      throw new ApiError(body.error.code, body.error.message, body.error.details)
+      const retryAfter = Number(response.headers.get('Retry-After'))
+      throw new ApiError(
+        body.error.code,
+        body.error.message,
+        body.error.details,
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+      )
     }
     throw new ApiError(
       'invalid_response',

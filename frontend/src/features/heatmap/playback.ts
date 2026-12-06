@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-export const FRAME_COUNT = 49
+import { FRAME_COUNT } from '../../lib/frames'
+
 export const LAST_HOUR = FRAME_COUNT - 1
 
 type Listener = () => void

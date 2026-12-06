@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 
 import { api } from './client'
 import type { PlanRequest, PlanResponse } from './types'
@@ -21,7 +21,7 @@ export function useGeocode(query: string) {
 
 export function usePlan(onSuccess: (plan: PlanResponse) => void) {
   const controller = useRef<AbortController | null>(null)
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: (payload: PlanRequest) => {
       controller.current?.abort()
       controller.current = new AbortController()
@@ -29,6 +29,12 @@ export function usePlan(onSuccess: (plan: PlanResponse) => void) {
     },
     onSuccess,
   })
+  const { reset } = mutation
+  const cancel = useCallback(() => {
+    controller.current?.abort()
+    reset()
+  }, [reset])
+  return { ...mutation, cancel }
 }
 
 export function useHeatmap(plan: PlanResponse | null) {

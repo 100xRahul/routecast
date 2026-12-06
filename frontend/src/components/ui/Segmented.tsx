@@ -1,0 +1,50 @@
+import { ToggleButton, ToggleButtonGroup } from 'react-aria-components'
+
+interface Option<T extends string | number> {
+  value: T
+  label: string
+}
+
+interface Props<T extends string | number> {
+  label: string
+  options: readonly Option<T>[]
+  value: T
+  onChange: (value: T) => void
+  isDisabled?: boolean
+}
+
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  isDisabled,
+}: Props<T>) {
+  return (
+    <ToggleButtonGroup
+      aria-label={label}
+      selectionMode="single"
+      disallowEmptySelection
+      isDisabled={isDisabled}
+      selectedKeys={[value]}
+      onSelectionChange={(keys) => {
+        const [key] = keys
+        const match = options.find((option) => option.value === key)
+        if (match) {
+          onChange(match.value)
+        }
+      }}
+      className="inline-flex rounded-control border border-control p-0.5"
+    >
+      {options.map((option) => (
+        <ToggleButton
+          key={option.value}
+          id={option.value}
+          className="h-9 min-w-14 rounded-[4px] px-3 font-medium text-ink-2 transition-colors duration-150 hovered:text-ink selected:bg-inverse selected:text-on-inverse unavailable:opacity-50"
+        >
+          {option.label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  )
+}
