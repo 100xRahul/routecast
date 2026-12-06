@@ -6,7 +6,7 @@ import { LevelChip } from '../../components/ui/LevelChip'
 import { formatDuration, formatNumber, milesText } from '../../lib/format'
 import { LEVEL_LABEL } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
-import { formatWeekdayClock, formatWhen } from '../../lib/time'
+import { formatWeekdayClock } from '../../lib/time'
 import { RiskStrip } from './RiskStrip'
 
 interface Props {
@@ -60,7 +60,7 @@ export function RouteRow({
   return (
     <RadioField
       value={route.id}
-      className="relative space-y-1 px-3 py-1.5 hover:bg-hover lg:px-4 data-[selected]:bg-hover data-[selected]:shadow-[inset_3px_0_0_var(--ink)]"
+      className="relative space-y-0.5 px-3 py-1.5 hover:bg-hover lg:px-4 lg:py-1 data-[selected]:bg-hover data-[selected]:shadow-[inset_3px_0_0_var(--ink)]"
     >
       <RadioButton
         onHoverStart={() => {
@@ -70,7 +70,7 @@ export function RouteRow({
           onHover(null)
         }}
         // The label's box stretches over the whole row so it all selects, while the strip stays above it.
-        className="flex cursor-pointer items-start gap-2 outline-none after:absolute after:inset-0 focus-ring:after:outline-2 focus-ring:after:-outline-offset-2 focus-ring:after:outline-focus"
+        className="group flex cursor-pointer items-start gap-2 outline-none after:absolute after:inset-0 focus-ring:after:outline-2 focus-ring:after:-outline-offset-2 focus-ring:after:outline-focus"
       >
         <span
           aria-hidden="true"
@@ -79,7 +79,10 @@ export function RouteRow({
           {route.id}
         </span>
         <span className="sr-only">Route {route.id}, </span>
-        <span className="line-clamp-2 min-w-0 flex-1 text-title font-semibold break-words" title={route.name}>
+        <span
+          className="min-w-0 flex-1 truncate text-title font-semibold group-data-[focus-visible]:break-words group-data-[focus-visible]:whitespace-normal"
+          title={route.name}
+        >
           {route.name}
         </span>
         {route.is_recommended ? <span className="sr-only">, recommended, </span> : null}
@@ -105,20 +108,20 @@ export function RouteRow({
           }}
         />
       </div>
-      <Text slot="description" elementType="div" className="space-y-0.5">
-        <span className="grid grid-cols-4 gap-x-2 gap-y-0.5">
+      <Text slot="description" elementType="div">
+        <span className="grid grid-cols-4 gap-x-2 gap-y-0.5 lg:flex lg:flex-wrap lg:gap-x-3">
           <Cell label="No Travel">{milesText(miles.no_travel)} mi</Cell>
           <Cell label="Severe">{milesText(miles.severe)} mi</Cell>
           <Cell label="High">{milesText(miles.high)} mi</Cell>
           <Cell label="Trip time">{formatDuration(route.trip_time_s)}</Cell>
-          <span className="col-span-4 flex items-baseline gap-2 whitespace-nowrap">
-            <span className="text-caption text-ink-2">Arrival</span>
-            <span className="text-body font-semibold tabular-nums">
-              {formatWhen(route.arrival_utc, route.arrival_timezone)}
+          <span className="col-span-4 flex items-baseline gap-2 whitespace-nowrap lg:block">
+            <span className="text-caption text-ink-2 lg:block">Arrival</span>
+            <span className="text-body font-semibold tabular-nums lg:block">
+              {formatWeekdayClock(route.arrival_utc, route.arrival_timezone)}
             </span>
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption lg:gap-x-3 lg:text-small">
+        <span className="flex flex-wrap items-center gap-x-3 text-caption">
           <Detail label="Avg risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
           <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
           <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
