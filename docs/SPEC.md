@@ -143,6 +143,13 @@ raise a provider error if they differ — never guess conversions.
 Coordinates are rounded to 0.05° before requesting (dedupes nearby points across routes and
 improves cache hits; finer than the forecast models' effective resolution).
 
+**Per-plan location budget.** After routing and before any weather call, the server counts the
+unique rounded locations across all routes. Above `PLAN_MAX_WEATHER_LOCATIONS` (env, default 300)
+the plan fails with 400 `validation_error` on `interval_miles`, e.g. "This trip needs 412 weather
+points at 10-mile checkpoints. The free forecast service allows 300 per plan, so choose 25 or 50
+miles." Only larger spacings whose count fits are suggested (counted the same way); if none fits
+the sentence ends after the limit.
+
 ### 6.1 Which forecast hour applies at an ETA `t`
 
 Open-Meteo hourly semantics: `wind_*`, `temperature_2m`, `weather_code` are **instantaneous**
@@ -250,7 +257,7 @@ criterion that separated it** from the winner with both values, e.g.
   server-side (client bounds are not accepted), padded by 0.5°. Cell size chosen adaptively: start at 20 km and grow ×1.25 until the number of
   **corridor cells** (cell centre within 50 miles of any route, measured as the exact distance to
   the route's line segments, not to sample points) is ≤
-  `HEATMAP_MAX_CELLS` (env, default 450). Grid ≤ 120 × 120 overall.
+  `HEATMAP_MAX_CELLS` (env, default 280). Grid ≤ 120 × 120 overall.
 - **Request limits** (bound the work per request): ≤ 3 lines, ≤ 300 vertices each, every vertex
   lat within ±85° and lon within ±180°, total line length ≤ 9,000 miles, derived span ≤ 60° lon
   × 40° lat.
@@ -270,6 +277,16 @@ Django cache framework (LocMem by default; backend configurable via env).
 - Valhalla responses: 1 h, key = rounded (5 dp) coordinates + gross weight.
 - Open-Meteo: 30 min, key = rounded coordinate + UTC hour window.
 - DRF throttling (anon, per IP): plan 60/h, heatmap 60/h, geocode 600/h.
+- **Open-Meteo free tier:** 600 calls/min, 5,000/h, 10,000/day per IP, and every location in a
+  multi-location request is one call. A plan is capped at 300 locations (`PLAN_MAX_WEATHER_LOCATIONS`)
+  and its heatmap at 280 cells (`HEATMAP_MAX_CELLS`), so 300 + 280 < 600 per minute. Worst case
+  that is 580 calls per plan, so about 17 worst-case plans per day (10,000 / 580); typical trips
+  and the per-location cache (above) allow more. Dallas to Denver at 25 mi needs 95 plan
+  locations plus under 280 cells.
+- **Upstream 429 is our 429.** An HTTP 429 from any upstream becomes 429 `rate_limited` with a
+  plain message naming the service ("The free weather service's request limit was reached. Try
+  again in a minute.") and `details.retry_after_s` from the upstream `Retry-After` header (whole
+  seconds) when present, else 60. No retry.
 
 ## 12. Non-goals
 
