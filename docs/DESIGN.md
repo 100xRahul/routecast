@@ -1,0 +1,384 @@
+# RouteCast design direction
+
+How the interface should look, behave and read. `docs/UX.md` holds the user research and the
+acceptance checklist; this document turns it into concrete design decisions. When the two
+disagree, evidence in UX.md wins and this file is updated. Where this file deliberately departs
+from a UX.md suggestion, the reason is written next to the decision.
+
+## Character
+
+An instrument, not a marketing page: in Impeccable's terms an *Operate* surface, where ambition
+shows as precision and restraint. The reference points are dispatch consoles and the best
+consumer map products: calm neutral chrome, typography-led hierarchy, dense but quiet data, and
+colour reserved for meaning. Benchmarks for quality:
+
+- Google Maps directions: route alternatives on the map, one selected route, padding-aware camera.
+- Windy and Ventusky: a forecast timeline docked under the map with its legend beside it.
+- Flighty: trips told as a timeline, exact typographic numbers, restrained status colour.
+- Linear: borders over shadows, aligned columns, a neutral palette, nothing decorative.
+- Apple Maps on iOS: the bottom sheet with exact snap points on phones.
+
+RouteCast is a planning surface used while parked (UX.md §1). Nothing autoplays, flashes or
+asks for continued attention.
+
+## Answer first
+
+Every screen answers in this order (UX.md §2):
+
+1. **Action**: which route to take, and whether to leave at the chosen time.
+2. **Route choice evidence**: No Travel, Severe and High miles, then average risk, then time.
+   Safety leads; time is the tie-breaker and never visually beats a safer route.
+3. **Where and when**: the hazard stretches along the chosen route, with local clock times.
+4. **Detail on demand**: individual checkpoints, raw weather values, the rule that fired.
+
+Levels 1 and 2 are visible without scrolling at 1440×900 and 390×844 (checklist 1 and 2).
+
+## Layout
+
+**Desktop (≥ 1024 px).** Full-bleed map. A 400 px left panel attached to the edge (1 px right
+border, not a floating card). A timeline dock along the bottom of the map area only, never under
+the panel. Map controls top-right.
+
+**Tablet (768–1023 px).** A collapsible panel `min(340px, 42vw)` wide, so the map keeps at least
+about 440 px. The collapsed state survives rotation.
+
+**Phone (< 768 px).** Full-screen map with a bottom sheet:
+
+- Snap points: peek = 112 px plus the bottom safe area; half = 52dvh; full = `calc(100dvh - 48px)`.
+- Before the first plan the form opens at full. When a plan arrives the sheet moves to half. At
+  half, the verdict block and a 44 px "Compare routes" action are pinned; lower content scrolls
+  inside the sheet. The half snap alone must satisfy checklist item 1. "Compare routes" scrolls
+  the same sheet to the comparison.
+- Checkpoint detail replaces the itinerary part of the same sheet (never a second sheet), with
+  "Back to itinerary" that restores the scroll position and returns focus to the row.
+- The sheet has a visible handle that is also a button cycling the snap points, with its state
+  in `aria-expanded` and text, so it never depends on a drag gesture.
+- At 200% text zoom the primary action stays sticky at the bottom of the sheet.
+- *Departure from UX.md §3 "map third":* a stacked page pushes the map below the fold and loses
+  the route-to-map link the comparison depends on; the sheet keeps the answer first and the map
+  one drag away, as Google and Apple Maps do.
+
+**Camera.** Every fit (first result, route selection, panel collapse, sheet snap, rotation,
+resize) uses padding for the UI covering the map: desktop left = panel width + 32 px, bottom =
+dock height + 24 px; phone bottom = visible sheet height + dock height + 16 px, top 56 px, sides
+24 px. Refitting never resets the selected route or the timeline frame.
+
+**State that survives interruption.** The form draft and the last successful plan (with its
+input snapshot, selected route and checkpoint, layer, frame and generation time) are stored on
+the device. A reload in the same tab restores them as they were; a later visit offers "Restore
+plan generated Tue 2:05 PM CST" instead of presenting it as current. Restored content always
+shows its generation time. Layouts are designed and tested at 320 px width and at 200% text zoom
+with no horizontal page scroll.
+
+**Selection.** Every new plan selects the recommended route and clears the checkpoint selection;
+user selections persist only within that plan.
+
+## The panel, top to bottom
+
+**1. Trip form.** Origin and destination stacked with a connecting rail and a swap control
+between them. Place search shows a waiting state within 1 s, lists US places only, and keeps
+recent places for the session.
+
+- **Departure time at origin**: a floating date and time, never interpreted in the device's
+  zone. It is disabled until an origin is chosen, with the helper "Choose an origin first.
+  Departure uses the origin's local time." Once an origin is chosen and the field is untouched,
+  it fills with the current origin time rounded up to the minute, with **Now** and **+1 h**
+  shortcuts. The helper shows the resolved zone ("Central Time, CST") and the allowed window
+  (1 hour ago to 7 days ahead). Changing the origin keeps the entered wall time, revalidates the
+  window and announces the new zone; nothing is silently converted.
+- **Cargo weight (lb)**: numeric keyboard, helper "Cargo only, not gross vehicle weight. 1 to
+  80,000 lb." Below it, every load rule this cargo triggers, worded from `GET /api/rules` so the
+  thresholds have one source. Above 40,000 lb: "Because cargo is above 40,000 lb, sustained wind
+  from 35 to under 45 mph is Severe, and from 45 to under 55 mph is No Travel." Above 30,000 lb:
+  "Because cargo is above 30,000 lb, sustained wind from 45 to under 55 mph is No Travel."
+  Nothing at 30,000 lb or below.
+- **Options** disclosure (collapsed on phones, open on desktop): checkpoint spacing as a
+  segmented control (10, 25, 50 mi; default 25) and the HOS switch with its rule as the
+  description: "Simplified fresh-driver estimate, not compliance proof. 30-minute break after
+  8 driving hours, 10-hour rest after 11."
+- Full-width primary button **Plan routes**, with one quiet line under it: "Plan while parked.
+  RouteCast is not turn-by-turn navigation."
+- Any service limit on trip length or coverage is stated in the form, and violations show under
+  the field that caused them.
+
+After planning, the form collapses to a two-line summary ("Dallas, TX to Denver, CO" over
+"Leaves Mon 6:00 AM CST with 42,000 lb cargo") and an **Edit** button. Editing any input after
+a plan marks the results "These results are for your previous inputs. Plan again to update."
+until resubmitted.
+
+**2. Verdict block.** In order:
+
+1. The API headline verbatim, the largest text (`text-wrap: pretty`).
+2. Exposure at this departure for the winner: "0 mi No Travel, 0 mi Severe, 38 mi High".
+3. Trip time and arrival with its zone. With HOS on, an info button beside them reads "Includes
+   modelled HOS stops" and opens: "Simplified fresh-driver estimate, not compliance proof. The
+   14-hour window, weekly limits, fuel stops and parking availability are not modelled." With HOS
+   off: "Driving time only. No breaks modelled."
+4. Why it won: the API comparison sentence for the rank 2 route, verbatim.
+5. The first decisive hazard: "First Severe at mile 214, Tue 9:20 AM MST"; if nothing Severe or
+   worse, "First High at mile 148, …"; if none, "No High or worse checkpoints on this route."
+6. One persistent line: "Forecast weather only. No road surface, visibility, closures, traffic or
+   official advisories."
+
+When the advisory is `severe` the block uses the warning tint and icon; `no_travel` is visibly
+stronger (deepest risk colour, heavier border, the dashed No Travel pattern). Both show the API
+advisory verbatim, the helper "Scrubbing the timeline inspects this plan. To plan a later
+departure, change the departure time." and a **Change departure** button that expands the form
+and then focuses the departure field. No Travel copy says it is modelled risk, not a legal
+prohibition or official closure.
+
+**Departure comparison.** Shown only when the previous plan had identical inputs except
+departure. It lists both plans, current marked, with full date and zone: departure, the
+recommended route's No Travel, Severe and High miles (always "0 mi", never "none"), trip time
+and arrival. Old geometry and weather are never drawn.
+
+**3. Route comparison.** A radio group of rows sorted by `rank` (arrow keys move, visible
+focus), each on a fixed grid so values align across rows:
+
+- Header: route letter, `via …` name (wraps to two lines, then truncates with the full name on
+  focus or tap), maximum level chip, and "Recommended" on rank 1.
+- The **positional risk strip**, 10–12 px high and full width: exact proportional checkpoint
+  windows, quartile mile ticks, a stronger tick at the first High-or-worse point. It is
+  focusable: arrow keys move between checkpoints, pointer position picks the nearest checkpoint,
+  and both sync the map and itinerary.
+- Primary metrics in fixed columns: No Travel, Severe, High (miles), trip time, arrival.
+- Secondary metrics in fixed columns: average risk `0.256 / 4`, drive time, distance, first
+  High-or-worse checkpoint.
+- Toll, highway and ferry as small labelled text chips.
+- For every non-winner, the API comparison sentence verbatim, full width, plus deltas labelled
+  "vs recommended" (for example "+1 h 12 m trip", "+25 mi Severe").
+
+The selected row has a left accent bar. "Only 2 distinct truck routes found" appears once when
+two return. With one: "Only 1 truck route found. No alternatives were returned, so there is
+nothing to compare." and the comparison affordances collapse. Prove the vertical budget at 1440×900 with the longest headline and route
+names: verdict and all three rows fit without scrolling.
+
+**4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
+Depart, then **stretches**, HOS stops inline at their real position, then Arrive.
+
+- A stretch merges consecutive checkpoints with the same level *and* the same driver set; a
+  change in either starts a new stretch.
+- Columns: miles (210–260), level, cause, and "Checkpoint ETAs" (the first and last checkpoint
+  ETAs in the stretch; the UI never invents times at window edges). Multi-driver stretches list
+  each driver's maximum on its own line ("Sustained wind up to 38 mph", "Snowfall up to
+  1.4 in/hr"). When the range crosses zones, both ends carry their abbreviation ("9:20 AM CST to
+  11:05 AM MST"). A day header appears whenever the local date changes.
+- When High or worse stretches exist, the list opens filtered to them with a count ("6 of 34
+  stretches") and **Show all stretches**. Low stretches are compact.
+- Each stretch expands to its checkpoints; every checkpoint and HOS stop is a keyboard-focusable
+  row (checklist 16).
+- HOS rows: "Modelled 30-minute break, mile 470.2" or "Modelled 10-hour rest, mile 612.8", with
+  start and end local times, and an info button revealing "Simplified HOS estimate, not
+  compliance proof. Not verified parking."
+
+**5. Checkpoint detail** (popover on desktop, in-sheet on phones). Level and the API summary
+first; then the weather line (description and temperature in separate columns); then a factor
+table: sustained wind ("Used for classification"), gust ("Context only"), rain in in/hr,
+"Snowfall rate, not accumulation" in in/hr, and a Drivers row naming the conditions that set the
+level (or "None"); then "Represents miles 210–235" and "Forecast at estimated arrival" with date,
+time, zone and, on first use, UTC offset. When a load rule fired, one sentence states it: "Load
+rule applied: cargo 42,000 lb is above 40,000 lb, so sustained wind from 35 to under 45 mph is
+Severe." Every No Travel detail repeats that it is modelled risk, not a legal prohibition or
+official closure.
+
+**6. Forecast basis strip.** Persistent at the bottom of the desktop panel and in the sheet's
+peek and half header: "Generated Tue 2:05 PM CST" (origin zone), then "Valhalla and Open-Meteo",
+then "Forecast basis" as separate columns. The whole strip is a button opening the submitted
+inputs snapshot, gross weight from the API, providers, and the limits: "Forecast weather only.
+No observed road surface, closures, traffic or official advisories." It also links **How risk is
+scored** (threshold table and load rules). Offline, the strip starts with "Offline." and keeps
+everything else. Beside the generation time, **Update forecast** resubmits the same inputs,
+keeps the current plan until the new one arrives, and is disabled offline with the reason shown.
+
+**7. Panel header.** The product name and a labelled theme control (System, Light, Dark),
+persisted on the device.
+
+## The map
+
+Each risk encoding has one job: row strips for choosing a route, map colour for geography, the
+itinerary for miles and times, the timeline for the departure window.
+
+**Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
+routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, the
+estimated-position marker, route callouts. Heatmap opacity at most 0.55 in light and 0.45 in dark
+(saturated weather must not become glare in a dark cab), no blend modes; check No Travel dashes over the worst red and purple cells in both themes.
+
+- Basemap: OpenFreeMap Positron in light mode and Dark in dark mode.
+- Unselected routes: risk-coloured like the selected route but 3 px at about 65% opacity with a
+  neutral casing, so a dispatcher sees where each corridor's hazards are without selecting it.
+  Where routes share road, the selected route draws on top; the rows' strips remain the exact
+  comparison. Invisible hit stroke 24 px wide (32 px on coarse pointers).
+- Selected route: 6 px, coloured by risk per checkpoint window, with a thin dark casing so every
+  colour, including Low, separates from the basemap and the heatmap. No Travel segments are also
+  dashed, so risk never depends on colour alone.
+- **Route callouts**: a MapLibre symbol layer, so collision and priority come from the engine.
+  Two lines: the route letter beside its maximum-level exposure ("Severe 12 mi", or "Low" when
+  clean), then trip time; "Recommended" on rank 1. Candidate anchors along each route where it
+  is farthest from the others; `symbol-sort-key` favours rank 1 and the selected route, and
+  lower-priority callouts drop out when space is short. Clicking selects the route; the rows are
+  the keyboard equivalent.
+- Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
+  shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least
+  24×24 px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse
+  checkpoint, any No Travel checkpoint, HOS stops or endpoints. Overlapping Severe or worse
+  markers cluster with a count instead of dropping.
+- HOS stops: one neutral shape with a "30m" or "10h" text badge, never a weather shape. Origin is
+  a solid dot and the destination a pin, each with its place name. Letters are reserved for
+  routes.
+- Estimated position: a heading-aware chevron on the selected route at the timeline's time,
+  interpolated along the route geometry between the API's 10-minute track samples, stationary
+  during modelled stops, labelled "Estimated position" on hover or focus, parked at the
+  destination after arrival.
+- Heatmap: smooth, with no visible cells at any zoom and soft corridor edges. Clicking or tapping
+  the corridor shows the exact returned value for that cell and hour: "High, score 2.7 / 4" on
+  the risk layer, the physical value and unit on the others.
+- Responses are keyed to the plan they were requested for; a heatmap that arrives for an older
+  plan is discarded.
+- Hover sync on desktop (row and line, stretch and segment, marker and row); every hover has a
+  click, tap and keyboard equivalent.
+
+## Timeline dock
+
+The forecast slider is also the trip's clock, so the dock shows both. It scrubs corridor forecast
+time for the current plan and is never labelled as a departure control.
+
+**Content.**
+
+- Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
+  "+8 h, origin time, UTC−6".
+- The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
+  On the track, for the selected route: the actual departure marker (frame 0 is the floored
+  hour), shaded HOS stops, an arrival flag, and small **checkpoint ticks at each checkpoint's
+  `eta_utc`**, shaped and coloured by its returned level, High or worse enlarged, joined only by
+  a neutral hairline. No continuous risk band: the API has no time series between checkpoints
+  and the UI must not interpolate one. Past +48 h the track ends with a labelled "End of
+  forecast" boundary and nothing is extrapolated.
+- Layer control (Risk for 42,000 lb, Wind, Rain, Snow) and a show/hide heatmap control.
+- Legend: Risk is a five-segment gradient with ticks at scores 1, 2, 3 and 4 and the five band
+  names, plus the No Travel caveat in its help. Wind, Rain and Snow are single-hue continuous
+  ramps (not the risk hues) with units and ticks at the thresholds from `GET /api/rules` for the
+  current cargo, so wind is labelled "Sustained wind, levels for 42,000 lb cargo" and its ticks
+  move with the load rules. Caption: "Corridor weather at this time for the area around all
+  routes. Not route-specific. The chevron shows this plan's estimated position."
+- When the frame differs from departure, a secondary action reads "Use Tue 8:00 PM CST as
+  departure". It expands the form, fills that origin-local time and focuses the field; it never
+  submits, and the current plan only becomes stale once the field changes.
+- A "Frame data" disclosure gives the text equivalent for the committed frame: time and zone,
+  highest corridor risk with its score, and maximum wind, rain and snow, computed from the
+  returned cells.
+
+**Arrangement.** Desktop: one row. Tablet: two rows. Phone: three rows, 136–148 px plus the
+bottom safe area: (1) previous, play, next, compact time, and a "Layer: Risk" button opening a
+radio list; (2) a full-width 44 px scrubber; (3) a 24–28 px legend strip that scrolls sideways
+if needed. At the full sheet snap the dock condenses to row 2 only.
+
+**Behaviour.** All 49 frames load once; scrubbing makes no network requests and does not recreate
+sources. Play never starts on its own, advances about 4 hours per second and stops at the end.
+Shortcuts are scoped to the dock: Space or Enter on the focused play button, arrows step one hour
+on the slider, Shift+arrows six, declared with `aria-keyshortcuts`. The plan renders as soon as
+`/plan` returns; while `/heatmap` loads the dock shows a thin progress line, and if it fails only
+the dock shows the error with Retry.
+
+## Visual system
+
+**Type.** IBM Plex Sans with tabular figures on all data. Roles: verdict 28/34 desktop and 20/26
+phone; route titles and primary numbers 16/24; primary evidence 14/20; secondary metadata 13/18;
+12/16 only for non-critical captions. Weights 400, 500, 600. Units may be one step smaller than
+their number but never below 12 px, and never in the lightest text colour when they disambiguate
+a safety value.
+
+**Spacing tokens.** 4 (number to unit, icon to label), 8 (related metrics), 12 (row padding on
+phones), 16 (panel and row padding on desktop), 24 (between panel sections), 32 (only before a
+new decision region). No ad-hoc values.
+
+**Themes.** Light and dark, following the system with a manual toggle. Light: canvas `#F6F7F9`,
+surface `#FCFCFD`, borders `#E4E7EC`, text `#0F172A`, `#475467`, `#667085`. Dark: canvas
+`#0B0F14`, surface `#11161D`, borders `#232B36`, text `#E6EAF0`, `#A9B3C1`, `#8A95A5`. Both
+meet WCAG 2.2 AA for text and 3:1 for meaningful non-text UI. Primary actions in ink (`#0F172A`,
+inverted in dark); blue only for focus rings and links.
+
+**Risk colour.** Semantic only, one token set per theme, used for lines, markers, legend glyphs
+and the strip. Starting values to validate, not to accept blindly:
+
+| Level | Light | Dark |
+|---|---|---|
+| Low | `#0F766E` | `#2DD4BF` |
+| Moderate | `#D97706` | `#FACC15` |
+| High | `#C2410C` | `#FB923C` |
+| Severe | `#B91C1C` | `#F87171` |
+| No Travel | `#6B21A8` | `#A855F7` |
+
+Moderate to No Travel must run in monotonic lightness in each theme, adjacent levels must stay
+distinguishable under protanopia, deuteranopia, tritanopia and greyscale, and each must reach 3:1
+against its surface. Adjust values until the check passes and record the results. Chips use
+neutral text on a tint (about 14% of the risk colour mixed into the surface), not white text on
+every hue. The heatmap has its own opacity tokens per theme.
+
+**Shape and depth.** Radius 6 px on controls, 8 px on floating surfaces, fully round only for
+dots and the play button. Borders separate in-flow content; shadows only on surfaces floating
+over the map, soft and low.
+
+**Icons and motion.** Lucide, 16 px, 1.5 stroke, only where they speed up scanning. 150–200 ms
+ease-out for panel changes, about 800 ms for map fly-to, nothing that plays on its own. Honour
+`prefers-reduced-motion`.
+
+## States and accessibility
+
+- **First visit:** the continental US, the form and one sentence on what RouteCast answers.
+  Concrete placeholders and recent places teach the fields; desktop alone has one quiet "Fill an
+  example trip" link (the user still presses Plan routes). No sample map or fabricated route.
+- **Planning:** feedback within 100 ms, the form stays visible, skeletons in the final layout, an
+  honest status ("Planning truck routes and sampling weather at each checkpoint") and Cancel,
+  which aborts the request and restores the last completed plan (or the editable form) with
+  "Planning cancelled". After 8 s the status adds "Long trips sample more weather points." No
+  invented stage progress: `/plan` is one request. A new submit aborts any request still running.
+- **Errors:** inline, specific and actionable. The API message verbatim, the failed stage named
+  from the error code (routing, weather, geocoding), all inputs kept, Retry where it can help,
+  and the retry delay for rate limits. Validation errors sit under their field. No connection
+  is distinguished from a service error: "No connection. Your inputs are kept on this device.
+  Try again when you are back online."
+- **No Travel** is a result, never an error state. **Fewer than 3 routes** is stated once.
+- **Announcements:** a polite live region for planning progress and "Results ready"; errors are
+  announced. On a failed submit, focus moves to the first invalid field; on success from a
+  keyboard submit, focus moves to the results heading.
+- **Long content:** every row and callout has `min-width: 0`, wraps names to two lines, and
+  truncates only with the full text available on focus or tap.
+
+## Writing
+
+Sentence case. Plain, factual, short. Risk levels are always written exactly as Low, Moderate,
+High, Severe and No Travel. Numbers carry units: 42,000 lb, 38 mph, 0.30 in/hr, 851 mi,
+13 h 22 m. Times always carry a zone; the first time in a view whose zones differ also carries
+the UTC offset. Use "Today" and "Tomorrow" where they help. Never write "safe" or "safe to
+travel". Separate facts with layout (columns, lines, labels), not with strings of middle dots or
+spaced dashes. No exclamation marks, no emoji, no marketing language.
+
+## Building blocks
+
+Use proven, maintained libraries for interaction-heavy pieces; style every one of them with the
+tokens above so no library's default look survives.
+
+| Need | Use | Why |
+|---|---|---|
+| Place search, date/time in the origin zone, slider, segmented controls, radio group, switch, disclosure, tooltip, popover, dialog | `react-aria-components` with `@internationalized/date` | The most complete accessible set, including floating date and time values and a touch-ready slider |
+| Map engine | `maplibre-gl` with the existing `MapController` (GeoJSON sources updated via `setData`) | Already fast and owned by us |
+| Map DOM pieces: controls, popovers, markers | Evaluate `mapcn` (shadcn-style MapLibre components); adopt where it removes custom code without fighting the controller | Maintained, built directly on MapLibre |
+| Phone bottom sheet with snap points | `react-modal-sheet`, non-modal over the map; if it cannot be non-modal, Motion drag with snap points | Maintained and Motion-based; `vaul` is unmaintained |
+| Motion | `motion` | Sheet physics and the few deliberate transitions |
+| Icons | `lucide-react` | One consistent family |
+| Type | `@fontsource-variable/ibm-plex-sans` | Self-hosted |
+| Long lists | `@tanstack/react-virtual` | Expanded checkpoint lists |
+
+Do not add a full component kit (MUI, Chakra, Mantine, Ant) or shadcn's stock theme: each brings
+a recognisable default look.
+
+## What this must never look like
+
+The visual tells of a generated UI, all banned: gradients outside data ramps and legends;
+glassmorphism or backdrop blur; shadows on in-flow cards; cards inside cards; coloured icon
+tiles; emoji; decorative illustrations; badges on things that are not statuses; all-caps or
+tracked-out eyebrow labels; meta strings joined with middle dots; labels built as "Word —
+fragment"; everything centred; radii above 8 px; text below 12 px; low-contrast grey on grey;
+uniform padding with no hierarchy; a spinner as the only loading state; toasts for things that
+belong inline. Run `impeccable detect` on `frontend/src` and on the running page; it must come
+back clean.

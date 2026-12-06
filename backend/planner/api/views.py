@@ -9,9 +9,15 @@ from planner.domain import geo
 from planner.providers import photon
 from planner.services import heatmap as heatmap_service
 from planner.services import plan as plan_service
+from planner.services.rules import build_rules
 from planner.services.timezones import timezone_at
 
-from .serializers import GeocodeQuerySerializer, HeatmapRequestSerializer, PlanRequestSerializer
+from .serializers import (
+    GeocodeQuerySerializer,
+    HeatmapRequestSerializer,
+    PlanRequestSerializer,
+    RulesQuerySerializer,
+)
 
 
 class PublicView(APIView):
@@ -47,6 +53,17 @@ class GeocodeView(ThrottledView):
             if (zone := timezone_at(place.lat, place.lon))
         ]
         return Response({"results": results})
+
+
+class RulesView(ThrottledView):
+    throttle_scope = "rules"
+
+    def get(self, request: Request) -> Response:
+        params = RulesQuerySerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        response = Response(build_rules(params.validated_data.get("load_weight_lb")))
+        response["Cache-Control"] = "public, max-age=3600"
+        return response
 
 
 class PlanView(ThrottledView):

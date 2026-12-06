@@ -33,7 +33,6 @@ PLAN_BODY: dict[str, Any] = {
     "apply_hos": True,
 }
 CORRIDOR = {
-    "bounds": {"west": -96.8, "south": 32.09, "east": -96.46, "north": 32.78},
     "lines": [[[-96.797, 32.7767], [-96.4689, 32.0954]]],
 }
 HEATMAP_BODY = {"corridor": CORRIDOR, "start_utc": "2026-12-07T12:00:00Z", "load_weight_lb": 42000}
@@ -86,6 +85,10 @@ def test_plan_happy_path_matches_contract(client: APIClient) -> None:
     for route in plan["routes"]:
         assert set(route) == ROUTE_KEYS
         etas = [c["eta_utc"] for c in route["checkpoints"]]
+        elapsed = datetime.fromisoformat(route["arrival_utc"]) - datetime.fromisoformat(
+            route["departure_utc"]
+        )
+        assert elapsed.total_seconds() == route["trip_time_s"]
         assert etas == sorted(etas)
         assert etas[-1] == route["arrival_utc"]
         assert sum(route["risk_summary"]["miles_by_level"].values()) == pytest.approx(
@@ -192,14 +195,23 @@ def test_dst_gap_departure_is_rejected() -> None:
     assert "departure_local" in response.json()["error"]["details"]
 
 
-def test_heatmap_validation_envelope(client: APIClient) -> None:
-    response = client.post("/api/heatmap", {**HEATMAP_BODY, "start_utc": "2026-12-07T12:30:00Z"})
+ZIG_ZAG = [[[-180.0, 0.0] if i % 2 == 0 else [-120.0, 40.0] for i in range(300)]] * 3
+
+
+@pytest.mark.parametrize(
+    ("patch", "field"),
+    [
+        ({"start_utc": "2026-12-07T12:30:00Z"}, "start_utc"),
+        ({"corridor": {"lines": ZIG_ZAG}}, "corridor"),
+        ({"corridor": {"lines": [[[-1, 89.2], [1, 89.2]]]}}, "corridor.lines"),
+        ({"corridor": {"lines": [[[-130, 30], [-60, 40]]]}}, "corridor"),
+        ({"corridor": {"lines": [CORRIDOR["lines"][0]] * 4}}, "corridor.lines"),
+    ],
+)
+def test_heatmap_validation_envelope(client: APIClient, patch: dict[str, Any], field: str) -> None:
+    response = client.post("/api/heatmap", {**HEATMAP_BODY, **patch})
     assert error_code(response, 400) == "validation_error"
-    wide = {"west": -130, "south": 30, "east": -60, "north": 40}
-    response = client.post(
-        "/api/heatmap", {**HEATMAP_BODY, "corridor": {**CORRIDOR, "bounds": wide}}
-    )
-    assert "corridor.bounds" in response.json()["error"]["details"]
+    assert any(key.startswith(field) for key in response.json()["error"]["details"])
 
 
 @pytest.mark.parametrize(

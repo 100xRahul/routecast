@@ -27,7 +27,6 @@ LAYERS = (
 
 @dataclass(frozen=True, slots=True)
 class HeatmapRequest:
-    bounds: heatmap_grid.Bounds
     lines: list[list[LatLon]]
     start_utc: datetime
     load_weight_lb: int
@@ -51,7 +50,7 @@ def _cell_frames(forecast: HourlyForecast, load_lb: int) -> list[list[int]]:
 
 
 def build_heatmap(req: HeatmapRequest) -> dict[str, Any]:
-    grid = heatmap_grid.build_grid(req.bounds, req.lines, settings.HEATMAP_MAX_CELLS)
+    grid = heatmap_grid.build_grid(req.lines, settings.HEATMAP_MAX_CELLS)
     rounded = [open_meteo.round_coord(c) for c in grid.centers]
     forecasts = open_meteo.fetch_forecasts(
         rounded, req.start_utc, req.start_utc + timedelta(hours=FRAMES)

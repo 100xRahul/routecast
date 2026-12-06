@@ -43,6 +43,7 @@ Every non-2xx response:
 ## GET `/api/geocode?q=<text>&limit=<1..10, default 6>`
 
 `q` trimmed, length ≥ 3 (else 400). Biased toward the continental US (Photon `lat=39.5&lon=-98.35`).
+Results are **US places only** (`countrycode == "US"`), de-duplicated by `label`, at most `limit`.
 
 ```json
 {
@@ -59,6 +60,47 @@ Every non-2xx response:
 ```
 
 `label` = de-duplicated join of name, street+housenumber (if any), city, state, country.
+
+---
+
+## GET `/api/rules?load_weight_lb=<1..80000, optional>`
+
+Read-only risk thresholds, generated from the same constants the classifier uses, so clients
+never copy them. Sent with `Cache-Control: public, max-age=3600`; throttled like geocode.
+`load_weight_lb` is validated like `/api/plan` (integer, 1–80,000, else 400).
+
+```json
+{
+  "load_weight_lb": 42000,
+  "levels": ["low", "moderate", "high", "severe", "no_travel"],
+  "conditions": {
+    "wind": {
+      "unit": "mph",
+      "bands": [
+        { "level": "low", "from": 0, "to": 25, "to_inclusive": false, "load_rule": false },
+        { "level": "moderate", "from": 25, "to": 35, "to_inclusive": false, "load_rule": false },
+        { "level": "severe", "from": 35, "to": 45, "to_inclusive": false, "load_rule": true },
+        { "level": "no_travel", "from": 45, "to": null, "to_inclusive": false, "load_rule": true }
+      ]
+    },
+    "rain": { "unit": "in/hr", "bands": [ "…same shape…" ] },
+    "snow": { "unit": "in/hr", "bands": [ "…same shape…" ] }
+  },
+  "load_rules": [
+    { "cargo_above_lb": 30000, "wind_from_mph": 45, "wind_to_mph": 55, "level": "no_travel", "applies": true },
+    { "cargo_above_lb": 40000, "wind_from_mph": 35, "wind_to_mph": 45, "level": "severe", "applies": true }
+  ]
+}
+```
+
+- `bands` are the effective bands for the given cargo, ordered, with adjacent bands of the same
+  level merged. `from` is inclusive; `to` is exclusive unless `to_inclusive` (rain and snow
+  Severe, SPEC §7.1); `to: null` is open-ended. A value on a shared edge belongs to the first
+  band that contains it (rain `1.00` is Severe, not No Travel).
+- `load_rule` is true on a band whose level was raised by a load rule for this cargo.
+- Without `load_weight_lb`, `load_weight_lb` is `null`, the bands are the base bands
+  with `load_rule` false everywhere, and `applies` is false on every load rule.
+- `load_rules[].applies` is true when the cargo is strictly above `cargo_above_lb` (SPEC §7.2).
 
 ---
 
@@ -136,7 +178,7 @@ Every non-2xx response:
               { "condition": "snow", "value": 0.0,  "unit": "in/hr", "level": "low", "load_rule_applied": false }
             ],
             "drivers": [],
-            "summary": "Low — no significant weather"
+            "summary": "No significant weather"
           }
         }
       ],
@@ -197,8 +239,11 @@ Notes:
 - `track.points[i]` = truck position at `departure_utc + i * step_s`; the last point is the
   destination at `arrival_utc`.
 - `rest_stops` is empty when `apply_hos` is false. `type`: `"break"` (30 min) | `"rest"` (10 h).
-- `corridor.lines` = each route simplified to ≤ 200 vertices; pass the whole `corridor` object back
-  to `/api/heatmap` unchanged.
+- `corridor.lines` = each route simplified to ≤ 200 vertices; pass `corridor.lines` back to
+  `/api/heatmap` unchanged. `corridor.bounds` is for fitting the map only; the heatmap derives
+  its own extent from the lines.
+- `risk.summary` states the cause in plain language and does not repeat the level
+  (e.g. `"Snowfall 1.4 in/hr"`, `"No significant weather"`).
 - `advisory`: `null | "severe" | "no_travel"`; `advisory_message` is the user-facing sentence.
 - `recommendation.comparisons[*].decided_by`: `"no_travel_miles" | "severe_miles" | "high_miles" |
   "average_risk" | "trip_time_s" | "provider_rank"`.
@@ -211,14 +256,15 @@ Notes:
 
 ```json
 {
-  "corridor": { "bounds": { "west": -105.02, "south": 32.77, "east": -96.79, "north": 39.78 }, "lines": [[[-96.797, 32.7767], [-104.99, 39.74]]] },
+  "corridor": { "lines": [[[-96.797, 32.7767], [-104.99, 39.74]]] },
   "start_utc": "2026-12-07T12:00:00Z",
   "load_weight_lb": 42000
 }
 ```
 
 `start_utc` must be on the hour (use `heatmap_start_utc` from the plan). Validation: ≤ 3 lines,
-≤ 300 vertices each, bounds span ≤ 60° lon × 40° lat.
+≤ 300 vertices each, every vertex lat within ±85° and lon within ±180°, total line length
+≤ 9,000 miles, derived span ≤ 60° lon × 40° lat. Violations are `400 validation_error`.
 
 ### Response `200`
 

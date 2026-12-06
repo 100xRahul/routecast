@@ -17,7 +17,9 @@ fix the doc in the same change rather than silently diverging.
    documented rule.
 2. **No fallbacks.** Exactly one provider per concern. No secondary providers, no synthesized
    routes, no mock/sample data at runtime, no silent defaults when an upstream fails. Upstream
-   failure → explicit, user-readable error (see API.md §Errors). Test fixtures inside test
+   failure, including a payload that does not match the expected schema (empty maneuvers,
+   non-finite numbers, missing fields, wrong types), → explicit, user-readable error (see
+   API.md §Errors); nothing is repaired or defaulted. Test fixtures inside test
    suites are fine.
 3. **UTC internally.** All instants are timezone-aware UTC in the backend and ISO-8601 `Z`
    strings on the wire. Local wall-clock times are a presentation concern, rendered with the
@@ -30,7 +32,7 @@ fix the doc in the same change rather than silently diverging.
 |------------|--------------------------------------------|-------|
 | Routing    | Valhalla — `VALHALLA_URL` (default `https://valhalla1.openstreetmap.de`) | `costing: "truck"`, `alternates: 2` → up to 3 routes |
 | Weather    | Open-Meteo forecast API — `OPEN_METEO_URL` (default `https://api.open-meteo.com/v1/forecast`), optional `OPEN_METEO_API_KEY` for the commercial endpoint | hourly, multi-location requests |
-| Geocoding  | Photon — `PHOTON_URL` (default `https://photon.komoot.io`) | autocomplete |
+| Geocoding  | Photon — `PHOTON_URL` (default `https://photon.komoot.io`) | autocomplete, US places only (§2) |
 | Timezones  | `timezonefinder` (offline Python library)  | IANA zone for any lat/lon |
 | Basemap    | OpenFreeMap vector style `https://tiles.openfreemap.org/styles/positron` | keyless, MapLibre |
 
@@ -56,6 +58,11 @@ Earth radius as §3.1): a longer trip fails with 400 `validation_error` on `dest
 "Origin and destination are 1,240 mi apart. Trips can be at most 932 mi apart in a straight
 line.", before any upstream call. If Valhalla still returns 154 (limit changed upstream), it maps to
 the same error. `GET /api/health` reports the limit as `limits.max_trip_miles`.
+
+Place search returns **US places only**: the hours-of-service rules, US units and routing data
+are US-specific. The server asks Photon for `limit × 3` results (capped at Photon's maximum),
+keeps features with `countrycode == "US"`, drops later duplicates of the same label, then cuts
+to `limit`.
 
 Gross vehicle weight sent to Valhalla = `TRUCK_TARE_LB` (env, default 35,000 lb) + load,
 converted to metric tons (÷ 2204.62, rounded to 2 dp) as `costing_options.truck.weight`.
@@ -116,6 +123,9 @@ When `apply_hos` is false, `clock(d) = d`.
 
 Trip time = arrival − departure (includes breaks). Arrival = `eta(total)`.
 
+**Rounding of times:** every serialised duration and timestamp is rounded to whole seconds with
+one rule (half up), so `trip_time_s` always equals `arrival_utc − departure_utc` in the payload.
+
 ### 5.2 Truck position track
 
 For the map slider: positions every 600 s of **clock** time from departure through arrival
@@ -172,12 +182,16 @@ shown to the user for context but do not drive classification.
 
 Load thresholds are strict (`>`): exactly 30,000 / 40,000 lb does not trigger.
 
+The effective thresholds for a given load are served by `GET /api/rules` (docs/API.md).
+
 ### 7.3 Checkpoint level
 
 `level = max(wind_level_after_load_rules, rain_level, snow_level)`.
 `factors` lists all three conditions with value, level and whether a load rule fired;
-`drivers` = conditions at the max level (when level > low). A one-line human summary, e.g.
-`"Severe — wind 38 mph with 42,000 lb load (load rule: >40,000 lb at 35–44 mph)"`.
+`drivers` = conditions at the max level (when level > low). A one-line plain-language `summary` of the cause (the level is shown separately and is not
+repeated), e.g. `"Sustained wind 38 mph with 42,000 lb cargo, above the 40,000 lb limit for 35 to
+under 45 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing text uses the level
+names exactly as Low, Moderate, High, Severe, No Travel, with no dashes or middle dots.
 
 ### 7.4 Continuous risk score (heatmap & tie-free visuals)
 
@@ -203,12 +217,13 @@ Over checkpoint windows:
 
 Rank routes by the tuple (ascending), with rounding to avoid float noise deciding outcomes:
 
-1. `no_travel_miles` (rounded 0.1) — the PDF does not list No Travel; any No-Travel mileage is
+1. `no_travel_miles` (rounded 0.1) — the PDF does not list No Travel; any No Travel mileage is
    strictly worse than Severe, so it ranks first.
 2. `severe_miles` (rounded 0.1)
 3. `high_miles` (rounded 0.1)
 4. `average_risk` (rounded 0.001)
-5. `trip_time_s` (includes HOS breaks)
+5. `trip_time_s` (includes HOS breaks; rounded to whole seconds, matching the serialised
+   `trip_time_s`, so the reason for a decision is always visible in the data)
 6. Valhalla order (stable final tie-break)
 
 Output: recommended route id, a one-sentence headline, and for each other route the **first
@@ -217,9 +232,12 @@ criterion that separated it** from the winner with both values, e.g.
 `"Same weather exposure; Route B is 42 min faster"`.
 
 **Advisory** on the plan:
-- `no_travel` — the recommended route still has No-Travel miles ("Every route crosses
-  No-Travel conditions. Delay departure — use the forecast slider to find a safer window.")
-- `severe` — recommended route has Severe miles.
+- `no_travel` — the recommended route still has No Travel miles ("Every route crosses No Travel
+  conditions at this departure time. The forecast timeline shows when conditions ease; plan
+  again with a later departure.")
+- `severe` — recommended route has Severe miles ("Every route crosses Severe weather at this
+  departure time. The forecast timeline shows when conditions ease; consider a later
+  departure.")
 - `null` otherwise.
 
 ## 10. Corridor weather heatmap (0–48 h)
@@ -228,10 +246,14 @@ criterion that separated it** from the winner with both values, e.g.
   (49 frames). Frame at `T` shows instantaneous wind at `T` and precipitation in `[T, T+1h)`
   (sample stamped `T+1h`) — identical semantics to §6.1.
 - **Grid:** square cells in Web Mercator (EPSG:3857) — uniform in projected x/y, so an image
-  overlay with 4 corner coordinates aligns exactly. Extent = bbox of all routes padded by
-  0.5°. Cell size chosen adaptively: start at 20 km and grow ×1.25 until the number of
-  **corridor cells** (cell centre within 50 miles, haversine, of any route) is ≤
+  overlay with 4 corner coordinates aligns exactly. Extent = bbox of the request's lines, derived
+  server-side (client bounds are not accepted), padded by 0.5°. Cell size chosen adaptively: start at 20 km and grow ×1.25 until the number of
+  **corridor cells** (cell centre within 50 miles of any route, measured as the exact distance to
+  the route's line segments, not to sample points) is ≤
   `HEATMAP_MAX_CELLS` (env, default 450). Grid ≤ 120 × 120 overall.
+- **Request limits** (bound the work per request): ≤ 3 lines, ≤ 300 vertices each, every vertex
+  lat within ±85° and lon within ±180°, total line length ≤ 9,000 miles, derived span ≤ 60° lon
+  × 40° lat.
 - Only corridor cells are fetched and returned; others are transparent (mask).
 - Per cell per frame return: risk score (§7.4, with the plan's load weight), wind mph,
   rain in/hr, snow in/hr — quantised ints (see API.md).
