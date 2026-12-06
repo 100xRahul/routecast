@@ -4,9 +4,12 @@ import './index.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { registerSW } from 'virtual:pwa-register'
 
 import { queryClient } from './api/hooks'
 import { App } from './App'
+
+registerSW({ immediate: true })
 
 const root = document.getElementById('root')
 if (!root) {

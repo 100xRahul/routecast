@@ -29,8 +29,19 @@ npm run lint && npm run build && npm run test
 
 - Use MapLibre directly. Create sources and layers once and update them with `setData`;
   never re-create a source on render.
-- Scrubbing the heatmap slider only swaps prebuilt frames: no network requests and no
-  re-render of the map tree.
+- The heatmap is a MapLibre custom layer (`features/heatmap/HeatmapLayer.ts`). `packHeatmap`
+  turns a response into one texture array (every frame, all four layers) plus a corridor mask,
+  uploaded once per response; the fragment shader smooths with a cubic B-spline normalised by the
+  mask and colours from a ramp texture. Scrubbing sets a frame uniform: no network requests, no
+  CPU painting and no re-render of the map tree. A hidden layer is skipped by MapLibre, so keep
+  hour changes from touching GL while it is hidden. Ramps and their opacity caps live in
+  `heatmap/ramps.ts`, separate from the line and marker risk colours.
+- Exact cell values come from the API cells on the CPU (`heatmap/cellValue.ts`), never from pixels.
+- A theme switch is one `setStyle` with `transformStyle: carryOverlay`; `MapController.restyle`
+  re-themes our layers and re-adds the heatmap layer inside the same `style.load`.
+- A new plan removes the previous plan's heatmap query (`useHeatmap`) and frees its textures.
+- The app shell is precached by a service worker (`vite-plugin-pwa`, `generateSW`, no manifest,
+  never `/api/`), so a reload without a connection restores the stored plan.
 - Format times with `Intl` and the IANA zone returned by the API.
 - Risk colours are defined once in `src/lib/risk.ts`: low `#2E9E5B`, moderate `#E8B10E`,
   high `#F07C1D`, severe `#D62F2F`, no travel `#5B1A7A`. Risk is always shown as text and colour.
@@ -39,5 +50,6 @@ npm run lint && npm run build && npm run test
 
 ## Tests
 
-Only non-trivial pure helpers: route segmentation by mile, track interpolation, heatmap frame
-painting, URL state codec. No render, snapshot or formatter tests.
+Only non-trivial pure helpers: route segmentation by mile, track interpolation, heatmap texture
+packing and ramp tables, URL state codec. No render, snapshot or formatter tests; the GL layer
+is checked in a browser.

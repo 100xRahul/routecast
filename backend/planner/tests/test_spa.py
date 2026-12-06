@@ -6,6 +6,8 @@ import pytest
 from django.test import Client
 from pytest_django.fixtures import Settings
 
+from config.spa import add_headers
+
 
 @pytest.fixture
 def dist(tmp_path: Path, settings: Settings) -> Path:
@@ -32,5 +34,15 @@ def test_unknown_api_paths_keep_the_error_envelope() -> None:
 @pytest.mark.usefixtures("dist")
 def test_csp_header_is_sent() -> None:
     csp = Client().get("/")["Content-Security-Policy"]
-    assert "worker-src blob:" in csp
+    assert "worker-src 'self' blob:" in csp
     assert "https://tiles.openfreemap.org" in csp
+
+
+@pytest.mark.parametrize(
+    ("url", "cache_control"),
+    [("/index.html", "no-cache"), ("/sw.js", "no-cache"), ("/assets/index-AbC12345.js", None)],
+)
+def test_only_the_shell_and_service_worker_revalidate(url: str, cache_control: str | None) -> None:
+    headers: dict[str, str] = {}
+    add_headers(headers, "", url)
+    assert headers.get("Cache-Control") == cache_control

@@ -383,7 +383,9 @@ Moderate to No Travel must run in monotonic lightness in each theme, adjacent le
 distinguishable under protanopia, deuteranopia, tritanopia and greyscale, and each must reach 3:1
 against its surface. Adjust values until the check passes and record the results. Chips use
 neutral text on a tint (about 14% of the risk colour mixed into the surface), not white text on
-every hue. The heatmap has its own opacity tokens per theme.
+every hue. The heatmap has its own colour and opacity tokens per theme
+(`frontend/src/features/heatmap/ramps.ts`), separate from these: washes under the lines, not strokes.
+Measured on the storm scenario at 1440×900 with the heatmap on, the dark map's mean relative luminance is 0.034.
 
 **Shape and depth.** Radius 6 px on controls, 8 px on floating surfaces, fully round only for
 dots and the play button. Borders separate in-flow content; shadows only on surfaces floating

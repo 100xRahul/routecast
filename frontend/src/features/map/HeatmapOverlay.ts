@@ -1,124 +1,73 @@
-import type { CanvasSource, Map as MapLibreMap } from 'maplibre-gl'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 
 import type { HeatmapResponse } from '../../api/types'
-import type { Theme } from '../../lib/theme'
 import { cellText } from '../heatmap/cellValue'
-import { FrameCache } from '../heatmap/frameCache'
-import { paddedBounds } from '../heatmap/paint'
-import { HEATMAP_OPACITY, type HeatmapModeConfig } from '../heatmap/ramps'
+import { HeatmapLayer } from '../heatmap/HeatmapLayer'
+import { LAYER_CHANNELS, packHeatmap, paddedBounds } from '../heatmap/pack'
+import { type HeatmapModeConfig, rampTexels } from '../heatmap/ramps'
 
-const SOURCE_ID = 'heatmap'
 const LAYER_ID = 'heatmap'
-const WORLD: [[number, number], [number, number], [number, number], [number, number]] = [
-  [-180, 85],
-  [180, 85],
-  [180, -85],
-  [-180, -85],
-]
 
+/** Owns the heatmap's place in the style and what the CPU needs to answer "what is under this point". */
 export class HeatmapOverlay {
-  private readonly canvas = document.createElement('canvas')
-  private readonly context: CanvasRenderingContext2D
-  private cache: FrameCache | null = null
+  private readonly layer = new HeatmapLayer(LAYER_ID)
   private heatmap: HeatmapResponse | null = null
   private layerName: HeatmapModeConfig['apiLayer'] = 'risk'
   private frame = 0
-  private repaintPending = false
+  private visibleNow = false
 
-  constructor(
-    private readonly map: MapLibreMap,
-    theme: Theme,
-  ) {
-    const context = this.canvas.getContext('2d')
-    if (!context) {
-      throw new Error('2D canvas is not available')
-    }
-    this.context = context
-    this.canvas.width = 1
-    this.canvas.height = 1
-    map.addSource(SOURCE_ID, { type: 'canvas', canvas: this.canvas, coordinates: WORLD, animate: false })
-    const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')
-    map.addLayer(
-      {
-        id: LAYER_ID,
-        type: 'raster',
-        source: SOURCE_ID,
-        layout: { visibility: 'none' },
-        paint: {
-          'raster-opacity': HEATMAP_OPACITY[theme],
-          'raster-fade-duration': 0,
-          'raster-resampling': 'linear',
-        },
-      },
-      firstLabel?.id,
-    )
+  constructor(private readonly map: MapLibreMap) {
+    this.attach()
   }
 
-  private get source(): CanvasSource {
-    const source = this.map.getSource<CanvasSource>(SOURCE_ID)
-    if (!source) {
-      throw new Error('Heatmap source is not registered')
+  /** Puts the layer under the basemap labels; a style swap drops it, so this runs again on `style.load`. */
+  attach(): void {
+    if (this.map.getLayer(LAYER_ID)) {
+      this.map.removeLayer(LAYER_ID)
     }
-    return source
+    const firstLabel = this.map.getStyle().layers.find((layer) => layer.type === 'symbol')
+    this.map.addLayer(this.layer, firstLabel?.id)
+    this.map.setLayoutProperty(LAYER_ID, 'visibility', this.visibleNow ? 'visible' : 'none')
   }
 
   setData(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
-    this.cache?.dispose()
-    this.heatmap = heatmap
-    this.layerName = mode.apiLayer
-    this.cache = heatmap ? new FrameCache(heatmap, mode) : null
-    if (heatmap && this.cache) {
-      const { west, south, east, north } = paddedBounds(heatmap.grid)
-      this.canvas.width = this.cache.width
-      this.canvas.height = this.cache.height
-      this.source.setCoordinates([
-        [west, north],
-        [east, north],
-        [east, south],
-        [west, south],
-      ])
-      this.cache.warm()
+    if (heatmap !== this.heatmap) {
+      this.heatmap = heatmap
+      this.layer.setData(heatmap ? packHeatmap(heatmap) : null, heatmap ? paddedBounds(heatmap.grid) : null)
     }
+    this.layerName = mode.apiLayer
+    this.layer.setRamp(LAYER_CHANNELS.indexOf(mode.apiLayer), rampTexels(mode.ramp))
     this.setVisible(visible)
-    this.showFrame(this.frame)
   }
 
   /** The exact returned value under a point at the frame on screen, or null outside the corridor. */
   textAt(lon: number, lat: number): string | null {
-    return this.heatmap && this.cache ? cellText(this.heatmap, this.layerName, this.frame, lon, lat) : null
+    return this.heatmap ? cellText(this.heatmap, this.layerName, this.frame, lon, lat) : null
   }
 
   get visible(): boolean {
-    return this.cache !== null && this.map.getLayoutProperty(LAYER_ID, 'visibility') === 'visible'
+    return this.visibleNow
   }
 
+  /** A hidden layer is skipped by MapLibre entirely, so it costs no draw calls and no uniform updates. */
   setVisible(visible: boolean): void {
-    this.map.setLayoutProperty(LAYER_ID, 'visibility', visible && this.cache ? 'visible' : 'none')
+    this.visibleNow = visible && this.heatmap !== null
+    this.map.setLayoutProperty(LAYER_ID, 'visibility', this.visibleNow ? 'visible' : 'none')
+    if (this.visibleNow) {
+      this.layer.showFrame(this.frame, false)
+    }
   }
 
-  showFrame(hour: number): void {
+  showFrame(hour: number, animate: boolean): void {
     this.frame = hour
-    if (!this.cache) {
-      return
+    if (this.visibleNow) {
+      this.layer.showFrame(hour, animate)
     }
-    const painted = this.cache.get(hour)
-    this.context.putImageData(new ImageData(painted.rgba, painted.width, painted.height), 0, 0)
-    this.requestTextureUpload()
-  }
-
-  private requestTextureUpload(): void {
-    if (this.repaintPending) {
-      return
-    }
-    this.repaintPending = true
-    this.source.play()
-    void this.map.once('render', () => {
-      this.source.pause()
-      this.repaintPending = false
-    })
   }
 
   dispose(): void {
-    this.cache?.dispose()
+    if (this.map.getLayer(LAYER_ID)) {
+      this.map.removeLayer(LAYER_ID)
+    }
   }
 }

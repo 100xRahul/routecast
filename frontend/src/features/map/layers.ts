@@ -4,7 +4,9 @@ import type {
   ExpressionSpecification,
   FilterSpecification,
   GeoJSONSource,
+  LayerSpecification,
   Map as MapLibreMap,
+  StyleSpecification,
   SymbolLayerSpecification,
 } from 'maplibre-gl'
 
@@ -269,11 +271,46 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
   })
 }
 
-export function addMapLayers(map: MapLibreMap, theme: Theme): void {
-  addSources(map)
+function addThemedLayers(map: MapLibreMap, theme: Theme): void {
   addRouteLines(map, theme)
   addCheckpointLayers(map, theme)
   addSymbols(map, theme)
+}
+
+export function addMapLayers(map: MapLibreMap, theme: Theme): void {
+  addSources(map)
+  addThemedLayers(map, theme)
+}
+
+const OWN_SOURCES: ReadonlySet<string> = new Set(Object.values(SRC))
+
+const isOwnLayer = (layer: LayerSpecification): boolean => 'source' in layer && OWN_SOURCES.has(layer.source)
+
+/**
+ * For `setStyle`'s `transformStyle`: the incoming basemap plus our sources and layers exactly as
+ * they are now, so the style swap never removes them and nothing has to be rebuilt from scratch.
+ */
+export function carryOverlay(
+  previous: StyleSpecification | undefined,
+  next: StyleSpecification,
+): StyleSpecification {
+  if (!previous) {
+    return next
+  }
+  const sources = Object.entries(previous.sources).filter(([id]) => OWN_SOURCES.has(id))
+  return {
+    ...next,
+    sources: { ...next.sources, ...Object.fromEntries(sources) },
+    layers: [...next.layers, ...previous.layers.filter(isOwnLayer)],
+  }
+}
+
+/** Layer colours are baked into the specs, so a theme change replaces the layers; the sources stay. */
+export function retheme(map: MapLibreMap, theme: Theme): void {
+  for (const layer of map.getStyle().layers.filter(isOwnLayer)) {
+    map.removeLayer(layer.id)
+  }
+  addThemedLayers(map, theme)
 }
 
 export function setGeoJson(map: MapLibreMap, sourceId: string, data: FeatureCollection): void {
