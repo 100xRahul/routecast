@@ -10,6 +10,7 @@ import pytest
 import respx
 import time_machine
 from django.core.cache import cache
+from django.core.management import call_command
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 
@@ -313,3 +314,7 @@ def test_geocode_results_and_rate_limit(client: APIClient, monkeypatch: pytest.M
     limited = client.get("/api/geocode", {"q": "Dallas"})
     assert error_code(limited, 429) == "rate_limited"
     assert int(limited["Retry-After"]) > 0
+
+
+def test_system_checks_pass() -> None:
+    call_command("check", fail_level="WARNING")

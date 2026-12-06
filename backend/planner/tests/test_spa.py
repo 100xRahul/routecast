@@ -29,6 +29,7 @@ def test_unknown_api_paths_keep_the_error_envelope() -> None:
     response = Client().get("/api/nope")
     assert response.status_code == 404
     assert response["Content-Type"].startswith("application/json")
+    assert response.json() == {"error": {"code": "not_found", "message": "Not found."}}
 
 
 @pytest.mark.usefixtures("dist")
