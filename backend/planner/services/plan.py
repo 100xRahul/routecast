@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from django.conf import settings
+from rest_framework.exceptions import ValidationError
 
 from planner.domain import eta, geo, naming, recommend, risk, sampling
 from planner.domain.models import HourlyForecast, LatLon, RawRoute
@@ -20,6 +21,7 @@ DISPLAY_MAX_VERTICES = 3000
 CORRIDOR_MAX_VERTICES = 200
 ROUTE_IDS = "ABC"
 ROUTES_REQUESTED = 3
+INTERVALS_MILES = [10, 25, 50]
 
 Forecasts = dict[open_meteo.RoundedCoord, HourlyForecast]
 
@@ -87,6 +89,39 @@ def _calc_route(raw: RawRoute, req: PlanRequest) -> RouteCalc:
             for cp in checkpoints
         ],
     )
+
+
+def _unique_locations(positions: list[list[LatLon]]) -> int:
+    return len({open_meteo.round_coord(p) for route in positions for p in route})
+
+
+def _check_weather_budget(calcs: list[RouteCalc], req: PlanRequest) -> None:
+    limit = settings.PLAN_MAX_WEATHER_LOCATIONS
+    needed = _unique_locations([c.positions for c in calcs])
+    if needed <= limit:
+        return
+    fitting = [
+        n
+        for n in INTERVALS_MILES
+        if n > req.interval_miles
+        and _unique_locations(
+            [
+                [
+                    geo.interpolate_along(c.raw.shape, c.cum_miles, m)
+                    for m in sampling.checkpoint_miles(c.raw.distance_miles, n)
+                ]
+                for c in calcs
+            ]
+        )
+        <= limit
+    ]
+    message = (
+        f"This trip needs {needed} weather points at {req.interval_miles}-mile checkpoints. "
+        f"The free forecast service allows {limit} per plan"
+    )
+    if fitting:
+        message += f", so choose {' or '.join(str(n) for n in fitting)} miles"
+    raise ValidationError({"interval_miles": [message + "."]})
 
 
 def _fetch_weather(calcs: list[RouteCalc]) -> Forecasts:
@@ -246,6 +281,7 @@ def plan_trip(req: PlanRequest) -> dict[str, Any]:
         gross_weight_lb,
     )[: len(ROUTE_IDS)]
     calcs = [_calc_route(raw, req) for raw in raw_routes]
+    _check_weather_budget(calcs, req)
     forecasts = _fetch_weather(calcs)
 
     built = [
