@@ -4,7 +4,7 @@ import { Button as AriaButton, type ButtonProps } from 'react-aria-components'
 
 interface Props extends Omit<ButtonProps, 'className'> {
   variant?: 'primary' | 'secondary' | 'quiet'
-  size?: 'md' | 'lg' | 'icon' | 'text'
+  size?: 'sm' | 'md' | 'lg' | 'icon' | 'text'
   className?: string
   ref?: Ref<HTMLButtonElement>
 }
@@ -17,6 +17,7 @@ const VARIANT = {
 
 // Sizes that drop `md`'s padding or height are variants of their own: overriding it with a class loses to source order.
 const SIZE = {
+  sm: 'h-7 px-2',
   md: 'h-9 px-3',
   lg: 'h-11 px-4 text-title',
   icon: 'size-11 shrink-0 px-0',

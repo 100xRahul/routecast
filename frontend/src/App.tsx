@@ -135,7 +135,6 @@ export function App() {
         <Timeline
           plan={plan}
           route={route}
-          layout={layout}
           condensed={phone && snap === 'full'}
           mode={mode}
           modes={modes}

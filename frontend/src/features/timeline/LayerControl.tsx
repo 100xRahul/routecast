@@ -2,7 +2,6 @@ import { ChevronDown } from 'lucide-react'
 import { Dialog, DialogTrigger, Popover, RadioButton, RadioField, RadioGroup } from 'react-aria-components'
 
 import { Button } from '../../components/ui/Button'
-import { Segmented } from '../../components/ui/Segmented'
 import { Toggle } from '../../components/ui/Toggle'
 import { formatInt } from '../../lib/format'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
@@ -15,11 +14,14 @@ interface Props {
   visible: boolean
   onVisibleChange: (visible: boolean) => void
   disabled: boolean
-  compact: boolean
+  /** Two lines, "Layer" over the choice, for the phone row where width is short. */
+  stacked: boolean
+  /** The heatmap switch lives in the menu when the row has no room for it beside the button. */
+  withToggle: boolean
 }
 
-const layerName = (mode: HeatmapModeConfig, loadWeightLb: number, short: boolean) =>
-  mode.id === 'risk' && !short ? `Risk for ${formatInt(loadWeightLb)} lb` : mode.label
+const layerName = (mode: HeatmapModeConfig, loadWeightLb: number) =>
+  mode.id === 'risk' ? `Risk for ${formatInt(loadWeightLb)} lb` : mode.label
 
 export function LayerControl({
   mode,
@@ -29,33 +31,37 @@ export function LayerControl({
   visible,
   onVisibleChange,
   disabled,
-  compact,
+  stacked,
+  withToggle,
 }: Props) {
-  if (!compact) {
-    return (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Segmented
-          tall
-          label="Heatmap layer"
-          options={modes.map((m) => ({ value: m.id, label: layerName(m, loadWeightLb, false) }))}
-          value={mode.id}
-          onChange={onModeChange}
-          isDisabled={disabled}
-        />
-        <Toggle compact isSelected={visible} onChange={onVisibleChange}>
-          Show heatmap
-        </Toggle>
-      </div>
-    )
-  }
   return (
     <DialogTrigger>
-      <Button className="h-11 shrink-0 gap-1 px-1.5 text-small" isDisabled={disabled}>
-        Layer: {mode.label}
-        <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Button
+        aria-label={`Layer: ${mode.label}`}
+        className={
+          stacked
+            ? 'h-11 shrink-0 flex-col gap-0 px-1.5 text-small leading-4'
+            : 'h-9 shrink-0 gap-1 px-2 text-small'
+        }
+        isDisabled={disabled}
+      >
+        {stacked ? (
+          <>
+            <span className="text-caption font-normal text-ink-2">Layer</span>
+            <span className="flex items-center gap-0.5">
+              {mode.label}
+              <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+            </span>
+          </>
+        ) : (
+          <>
+            Layer: {mode.label}
+            <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+          </>
+        )}
       </Button>
       <Popover
-        placement="top end"
+        placement="top start"
         className="w-64 rounded-float border border-line bg-surface p-2 text-body text-ink shadow-float"
       >
         <Dialog className="space-y-1 outline-none" aria-label="Heatmap layer">
@@ -75,19 +81,21 @@ export function LayerControl({
                   <span className="flex size-4 items-center justify-center rounded-full border border-control group-data-[selected]:border-ink">
                     <span className="size-2 rounded-full bg-ink opacity-0 group-data-[selected]:opacity-100" />
                   </span>
-                  {layerName(m, loadWeightLb, false)}
+                  {layerName(m, loadWeightLb)}
                 </RadioButton>
               </RadioField>
             ))}
           </RadioGroup>
-          <Toggle
-            compact
-            className="min-h-11 px-2 [&>div]:w-full"
-            isSelected={visible}
-            onChange={onVisibleChange}
-          >
-            Show heatmap
-          </Toggle>
+          {withToggle ? (
+            <Toggle
+              compact
+              className="min-h-11 px-2 [&>div]:w-full"
+              isSelected={visible}
+              onChange={onVisibleChange}
+            >
+              Show heatmap
+            </Toggle>
+          ) : null}
         </Dialog>
       </Popover>
     </DialogTrigger>
