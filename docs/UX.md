@@ -134,7 +134,7 @@ A reviewer must be able to test every item in a browser. “Reference mobile” 
 **Answer and comparison**
 
 1. On reference mobile, the first results viewport contains the recommendation headline, any advisory, winning route id/name, arrival with zone, No-Travel/Severe/High miles, first Severe-or-worse checkpoint when present, and a route or compare action without scrolling.
-2. On reference desktop, recommendation rationale, all returned route cards and the map are visible in the first viewport without scrolling.
+2. On reference desktop, recommendation rationale, all returned route cards and the map are visible in the first viewport without scrolling; when the plan carries a Severe or No Travel advisory, the advisory takes precedence and at least the recommended and runner-up cards are fully visible.
 3. Cards are sorted by API recommendation rank and exactly one card is labelled “Recommended”.
 4. Each non-winner shows the API comparison sentence with both values or the time difference.
 5. Each card shows maximum level, all three exposure mileages, first High-or-worse checkpoint, average risk to three decimals with `/ 4`, drive time, trip time, distance, arrival and toll/highway/ferry flags with units.

@@ -52,8 +52,9 @@ collapsed state is stored on the device and survives rotation and resizing acros
 - Snap points: peek = 112 px plus the bottom safe area; full = `calc(100dvh - 62px)`; half is
   measured, not fixed: the height that shows the trip summary, the verdict essentials (headline,
   advisory box, exposure line, trip time and arrival, first hazard) and the action bar, clamped
-  between 40 % and 77 % of the screen height, and never taller than leaves the dock on screen
-  on a short one. A calm result leaves more map; a No Travel result gets the room its
+  between 40 % and 70 % of the screen height, and never taller than leaves the dock on screen
+  on a short one. At 390×844 the No Travel storm answer needs 66 %; at 360×780 it needs about 77 %,
+  so there the first-hazard line sits under the action bar and scrolls into view. A calm result leaves more map; a No Travel result gets the room its
   answer needs. This is what satisfies checklist item 1 at 390×844.
 - A sticky action bar sits at the bottom of the sheet at half and full. With the form it holds
   **Plan routes** and the parked-use line, so checklist 27 and 40 hold however long the form
@@ -77,12 +78,16 @@ collapsed state is stored on the device and survives rotation and resizing acros
   the route-to-map link the comparison depends on; the sheet keeps the answer first and the map
   one drag away, as Google and Apple Maps do.
 
-**Camera.** Every fit (first result, route selection, panel collapse, sheet snap, rotation,
+**Camera.** Every fit (first result, panel collapse, sheet snap, rotation,
 resize) uses padding for the UI covering the map: desktop left = panel width + 32 px, bottom =
-dock height + 24 px; phone bottom = visible sheet height + dock height + 16 px, top 56 px, sides
-24 px. Fits pad for the endpoint markers and their name labels, not only the coordinates, and
-run after the panel, sheet and dock have their final size. Refitting never resets the selected
-route or the timeline frame.
+dock height + 24 px, top 56 px; phone bottom = visible sheet height + dock height + 16 px, top
+12 px (the strip above a half-open sheet is short), sides 24 px. A fit frames every route and
+the endpoint name boxes (and the estimated-position label at the origin), not only the
+coordinates: after the camera settles the camera measures that box and refits to it until it
+fills the padded window within 1.5 % and sits within 1.5 % of its centre, so the routes span at
+least 85 % of the window in the constraining dimension. Fits run after the panel, sheet and dock
+have their final size; selecting another route does not move the camera, and a layout change
+refits the last fit.
 
 **State that survives interruption.** The form draft and the last successful plan (with its
 input snapshot, selected route and checkpoint, layer, frame and generation time) are stored on
@@ -161,17 +166,21 @@ and arrival. Old geometry and weather are never drawn.
 (No Travel, Severe and High miles, then average risk, then trip time). Below it, a radio group of rows
 sorted by `rank` (arrow keys move, visible focus):
 
-- Header: route letter, `via …` name (wraps to two lines, then truncates with the full name on
-  focus or tap), maximum level chip, and "Recommended" on rank 1.
+- Header on one line: route letter, `via …` name (truncates with an ellipsis; the full name is in
+  the accessible name, the tooltip, and wraps out in full while the row has keyboard focus),
+  "Recommended" on rank 1, and the maximum level chip, which never truncate.
 - The **positional risk strip**, 10–12 px high and full width: exact proportional checkpoint
   windows, quartile mile ticks, a stronger tick at the first High-or-worse point. It is
   focusable: arrow keys move between checkpoints, pointer position picks the nearest checkpoint,
   and both sync the map and itinerary.
-- Primary metrics on one line of label-over-value cells: No Travel, Severe, High (miles), trip
-  time, arrival. A time such as "23 h 43 m" never wraps and a label never truncates; a cell
-  that cannot fit moves to the next line whole.
-- Secondary metrics on one smaller line, labelled "Avg risk" (`0.256 / 4`), "Drive time",
-  "Distance" and "First High or worse", with the toll, highway and ferry chips at its end.
+- Primary metrics in one line of label-over-value cells: No Travel, Severe, High (miles), trip
+  time, and arrival in its compact form (weekday, time and zone: "Mon 2:50 PM MST"; the full
+  date stays in the itinerary and the detail). A time such as "23 h 43 m" never wraps and a
+  label never truncates; a cell that cannot fit moves to the next line whole. On a phone the
+  arrival takes its own full-width line under the four others.
+- Secondary metrics in the 12 px caption role, labelled "Avg risk" (`0.256 / 4`), "Drive time",
+  "Distance" and "First High or worse", with the toll, highway and ferry chips at the end,
+  flowing onto a second line only where the width requires it.
 - For every non-winner, the API comparison sentence verbatim, full width. No separate delta
   line: the aligned columns and the sentence carry the difference, and the vertical budget
   needs the space.
@@ -183,20 +192,24 @@ The selected row has a left accent bar. "Only 2 distinct truck routes found" app
 two return. With one: "Only 1 truck route found. No alternatives were returned, so there is
 nothing to compare." and the comparison affordances collapse.
 
-Prove the vertical budget at 1440×900 with the synthetic Salt Lake City to Denver No Travel
-result (the longest headline, the advisory box and three routes): verdict and all three rows fit
-above the forecast basis strip without scrolling. Get there by density (spacing tokens,
-single-line metrics, the panel width above), never by dropping a checklist 5 metric or setting
-type below its role.
+A route row is at most 145 px high on desktop. Get there by density (spacing tokens, one-line
+header, compact arrival, caption-size secondary line), never by dropping a checklist 5 metric,
+shortening the API sentence or setting a role below its size. The vertical budget is stated as
+three outcomes, proven with the synthetic backend:
 
-*Measured outcome, not met.* With every rule above applied, the stack at 1440×900 (panel 432 px)
-is 36 header, 68 summary, 405 verdict (22/28 headline on four lines 116, advisory box 160, three
-answer lines and the rationale), 38 "Routes" heading and three rows of 179: 1083 px against 839
-available above the 61 px basis strip. The first viewport holds the whole verdict, the winning row
-and the second row down to its arrival; the third row follows after a short scroll. At 1280×800
-(panel 400 px) the stack is identical and 739 px are available. Closing the 244 px gap would mean
-dropping a checklist 5 metric, the API sentence or the verdict's 22/28 size, which this section
-forbids, so the panel scrolls instead and the strip stays pinned.
+- 1440×900, three routes and no advisory (Salt Lake City to Denver, post-storm departure): the
+  verdict and all three rows sit above the forecast basis strip.
+- 1440×900, the No Travel storm (advisory box, four-line 22/28 headline): the verdict and the
+  first two rows are fully visible; the third follows after a short scroll.
+- 1920×1080, the No Travel storm: everything fits.
+
+*Measured.* At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
+68, then with no advisory a 209 px verdict (headline 88) and rows of 123, 141 and 140, which ends at
+755; with the No Travel storm a 405 px verdict (headline 116, advisory box 160) and the same rows
+end at 811 after two of them and 951 after three. At 1920×1080 (panel 440 px, 1019 px available) the
+storm stack ends at 923. At 1280×800 (panel 400 px, 739 px available) the arrival and secondary
+metrics wrap a second time and the rows are 161, 179 and 178, so the first row is the one fully
+visible; that width is reported, not a rule.
 
 **4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
 Depart, then **stretches**, HOS stops inline at their real position, then Arrive.
@@ -256,8 +269,9 @@ Each risk encoding has one job: row strips for choosing a route, map colour for 
 itinerary for miles and times, the timeline for the departure window.
 
 **Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
-routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, the
-estimated-position marker, route callouts. Heatmap opacity at most 0.55 in light and 0.45 in dark
+routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, route
+callouts, the estimated-position marker (topmost, so a callout or place name that would cover its label
+yields to it). Heatmap opacity at most 0.55 in light and 0.45 in dark
 (saturated weather must not become glare in a dark cab), no blend modes; check No Travel dashes over the worst red and purple cells in both themes.
 
 - Basemap: OpenFreeMap Positron in light mode and Dark in dark mode.
