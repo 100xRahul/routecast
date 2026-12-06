@@ -1,4 +1,4 @@
-import '@fontsource-variable/inter'
+import '@fontsource-variable/ibm-plex-sans'
 import './index.css'
 
 import { QueryClientProvider } from '@tanstack/react-query'

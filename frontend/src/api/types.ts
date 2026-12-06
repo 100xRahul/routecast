@@ -38,8 +38,14 @@ export interface ApiErrorBody {
   error: {
     code: ApiErrorCode
     message: string
-    details?: Record<string, string[]>
+    /** Field name to messages; `retry_after_s` on an upstream rate limit is whole seconds. */
+    details?: Record<string, string[] | number>
   }
+}
+
+export interface HealthResponse {
+  status: 'ok'
+  limits: { max_trip_miles: number }
 }
 
 // ---- geocode ------------------------------------------------------------------------------
@@ -221,8 +227,36 @@ export interface PlanResponse {
 
 // ---- heatmap ------------------------------------------------------------------------------
 
+export interface RuleBand {
+  level: RiskLevel
+  from: number
+  to: number | null
+  to_inclusive: boolean
+  load_rule: boolean
+}
+
+export interface ConditionRules {
+  unit: string
+  bands: RuleBand[]
+}
+
+export interface LoadRule {
+  cargo_above_lb: number
+  wind_from_mph: number
+  wind_to_mph: number
+  level: RiskLevel
+  applies: boolean
+}
+
+export interface RulesResponse {
+  load_weight_lb: number | null
+  levels: RiskLevel[]
+  conditions: Record<RiskCondition, ConditionRules>
+  load_rules: LoadRule[]
+}
+
 export interface HeatmapRequest {
-  corridor: Corridor
+  corridor: Pick<Corridor, 'lines'>
   start_utc: string
   load_weight_lb: number
 }

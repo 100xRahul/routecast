@@ -1,131 +1,228 @@
-import { useCallback, useState } from 'react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useHeatmap } from './api/hooks'
-import { CopyLinkButton } from './components/CopyLinkButton'
-import { HEATMAP_MODES, type HeatmapMode } from './features/heatmap/ramps'
-import { type FocusRequest, MapView } from './features/map/MapView'
-import { ResultsPanel } from './features/routes/ResultsPanel'
-import { Timeline } from './features/timeline/Timeline'
-import { TripForm } from './features/trip-form/TripForm'
-import { useTrip } from './features/trip-form/useTrip'
+import { playback } from './features/heatmap/playback'
+import { type HeatmapMode, heatmapModes } from './features/heatmap/ramps'
+import type { RevealRequest } from './features/map/MapView'
+import { Panel } from './features/panel/Panel'
+import { useLayoutMode } from './features/shell/layout'
+import { Shell } from './features/shell/Shell'
+import type { SnapName, SnapRequest } from './features/shell/snap'
+import { restoreSession, saveSession } from './features/trip/session'
+import { useInspection } from './features/trip/useInspection'
+import { useTrip } from './features/trip/useTrip'
+import { EXAMPLE_TRIP } from './features/trip-form/exampleTrips'
+import { useTheme } from './lib/theme'
 
-const LINK = 'underline underline-offset-2 hover:text-blue-700'
+const MapView = lazy(() => import('./features/map/MapView').then((module) => ({ default: module.MapView })))
+const DetailLayer = lazy(() =>
+  import('./features/detail/DetailLayer').then((module) => ({ default: module.DetailLayer })),
+)
+const ForecastStrip = lazy(() =>
+  import('./features/panel/ForecastStrip').then((module) => ({ default: module.ForecastStrip })),
+)
+const Timeline = lazy(() =>
+  import('./features/timeline/Timeline').then((module) => ({ default: module.Timeline })),
+)
 
 export function App() {
-  const { values, setValues, plan, selectedRouteId, setSelectedRouteId, fieldErrors, mutation, submit } =
-    useTrip()
-  const [hoveredRouteId, setHoveredRouteId] = useState<string | null>(null)
-  const [hoveredCheckpoint, setHoveredCheckpoint] = useState<number | null>(null)
-  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
-  const [modeId, setModeId] = useState<HeatmapMode>('risk')
-  const [heatmapVisible, setHeatmapVisible] = useState(true)
-  const focusCheckpoint = useCallback((index: number) => {
-    setFocusRequest((current) => ({ index, nonce: (current?.nonce ?? 0) + 1 }))
+  const [snapRequest, setSnapRequest] = useState<SnapRequest | null>(null)
+  const requestSnap = useCallback((name: SnapName) => {
+    setSnapRequest((current) => ({ name, nonce: (current?.nonce ?? 0) + 1 }))
   }, [])
-  const heatmap = useHeatmap(plan)
-  const mode = HEATMAP_MODES.find((candidate) => candidate.id === modeId) ?? HEATMAP_MODES[0]
+  const [restored] = useState(restoreSession)
+  const inspect = useInspection(restored.session.inspection ?? null)
+  const { clearInspection } = inspect
+  const trip = useTrip(
+    useCallback(() => {
+      requestSnap('half')
+      clearInspection()
+    }, [requestSnap, clearInspection]),
+    restored,
+  )
+  const [map, setMap] = useState<MapLibreMap | null>(null)
+  const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null)
+  const [wantsDepartureFocus, setWantsDepartureFocus] = useState(false)
+  const [modeId, setModeId] = useState<HeatmapMode>(restored.session.mode ?? 'risk')
+  const [heatmapVisible, setHeatmapVisible] = useState(true)
+  const comparison = useRef<HTMLElement>(null)
+  const layout = useLayoutMode()
+  const phone = layout === 'phone'
+  const theme = useTheme()
+  const modes = useMemo(() => heatmapModes(theme), [theme])
+  const mode = modes.find((candidate) => candidate.id === modeId) ?? modes[0]
   if (!mode) {
     throw new Error('No heatmap modes configured')
   }
+  const { plan, selectedRouteId } = trip
+
+  useEffect(() => {
+    playback.setHour(restored.session.hour ?? 0)
+    return playback.subscribe(() => {
+      saveSession({ hour: playback.hour })
+    })
+  }, [restored])
+  useEffect(() => {
+    saveSession({ mode: modeId })
+  }, [modeId])
+  useEffect(() => {
+    saveSession({ inspection: inspect.inspection })
+  }, [inspect.inspection])
+  const heatmap = useHeatmap(plan)
+  const route = plan?.routes.find((r) => r.id === selectedRouteId)
+
+  const { setInspection } = inspect
+  const inspectCheckpoint = useCallback(
+    (routeId: string, index: number) => {
+      const checkpoint = plan?.routes.find((r) => r.id === routeId)?.checkpoints[index]
+      setInspection({ kind: 'checkpoint', index })
+      if (checkpoint) {
+        setRevealRequest((current) => ({
+          lon: checkpoint.lon,
+          lat: checkpoint.lat,
+          nonce: (current?.nonce ?? 0) + 1,
+        }))
+      }
+    },
+    [plan, setInspection],
+  )
+  const inspectStop = useCallback(
+    (index: number) => {
+      const stop = route?.rest_stops[index]
+      setInspection({ kind: 'stop', index })
+      if (stop) {
+        setRevealRequest((current) => ({ lon: stop.lon, lat: stop.lat, nonce: (current?.nonce ?? 0) + 1 }))
+      }
+    },
+    [route, setInspection],
+  )
+
+  const changeDeparture = () => {
+    trip.setEditing(true)
+    setWantsDepartureFocus(true)
+    requestSnap('full')
+  }
+  const choose = (routeId: string, index: number) => {
+    trip.setSelectedRouteId(routeId)
+    inspectCheckpoint(routeId, index)
+  }
+  const compare = () => {
+    requestSnap('full')
+    requestAnimationFrame(() => {
+      comparison.current?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
+  }
+  const fillExample = () => {
+    trip.setValues((current) => ({
+      ...current,
+      origin: EXAMPLE_TRIP.origin,
+      destination: EXAMPLE_TRIP.destination,
+    }))
+  }
+
+  const useAsDeparture = (localText: string) => {
+    trip.setValues((current) => ({ ...current, departureLocal: localText }))
+    changeDeparture()
+  }
+
+  const renderDock = (snap: SnapName | null) =>
+    plan && route ? (
+      <Suspense fallback={null}>
+        <Timeline
+          plan={plan}
+          route={route}
+          layout={layout}
+          condensed={phone && snap === 'full'}
+          mode={mode}
+          modes={modes}
+          onModeChange={setModeId}
+          visible={heatmapVisible}
+          onVisibleChange={setHeatmapVisible}
+          heatmap={heatmap.data}
+          status={{
+            loading: heatmap.isFetching,
+            error: heatmap.isError ? heatmap.error.message : null,
+            onRetry: () => void heatmap.refetch(),
+          }}
+          onUseAsDeparture={useAsDeparture}
+        />
+      </Suspense>
+    ) : null
+
+  const strip = plan ? (
+    <Suspense fallback={null}>
+      <ForecastStrip plan={plan} updating={trip.updating} onUpdate={trip.update} />
+    </Suspense>
+  ) : null
+
+  const renderPanel = () => (
+    <Panel
+      trip={trip}
+      inspect={inspect}
+      comparisonRef={comparison}
+      phone={phone}
+      strip={strip}
+      departureFocus={wantsDepartureFocus}
+      onDepartureFocused={() => {
+        setWantsDepartureFocus(false)
+      }}
+      onChangeDeparture={changeDeparture}
+      onCompare={compare}
+      onChoose={choose}
+      onFillExample={layout === 'desktop' ? fillExample : undefined}
+    />
+  )
 
   return (
-    <div className="flex h-dvh flex-col min-[900px]:flex-row">
-      <main className="order-1 flex h-[55vh] min-w-0 flex-col min-[900px]:order-2 min-[900px]:h-auto min-[900px]:flex-1">
-        <div className="relative min-h-0 flex-1">
-          <MapView
+    <>
+      <Shell
+        layout={layout}
+        initialSnap={restored.session.plan ? 'half' : 'full'}
+        snapRequest={snapRequest}
+        renderPanel={renderPanel}
+        renderDock={renderDock}
+        strip={phone ? null : strip}
+        renderMap={(padding) => (
+          <Suspense fallback={null}>
+            <MapView
+              plan={plan}
+              selectedRouteId={selectedRouteId}
+              hoveredRouteId={inspect.hoveredRouteId}
+              hoveredCheckpoint={inspect.hoveredCheckpoint}
+              revealRequest={revealRequest}
+              padding={padding}
+              heatmap={heatmap.data}
+              mode={mode}
+              heatmapVisible={heatmapVisible}
+              onMap={setMap}
+              onSelectRoute={trip.setSelectedRouteId}
+              onHoverRoute={inspect.setHoveredRouteId}
+              onHoverCheckpoint={inspect.setHoveredCheckpoint}
+              onInspectCheckpoint={(index) => {
+                if (selectedRouteId) {
+                  inspectCheckpoint(selectedRouteId, index)
+                }
+              }}
+              onInspectStop={inspectStop}
+            />
+          </Suspense>
+        )}
+      />
+      {plan && route && !phone ? (
+        <Suspense fallback={null}>
+          <DetailLayer
+            map={map}
             plan={plan}
-            selectedRouteId={selectedRouteId}
-            hoveredRouteId={hoveredRouteId}
-            hoveredCheckpoint={hoveredCheckpoint}
-            focusRequest={focusRequest}
-            heatmap={heatmap.data}
-            mode={mode}
-            heatmapVisible={heatmapVisible}
-            onSelectRoute={setSelectedRouteId}
-            onHoverRoute={setHoveredRouteId}
-            onHoverCheckpoint={setHoveredCheckpoint}
+            route={route}
+            inspection={inspect.inspection}
+            onClose={clearInspection}
           />
-        </div>
-        {plan ? (
-          <Timeline
-            plan={plan}
-            mode={mode}
-            onModeChange={setModeId}
-            visible={heatmapVisible}
-            onVisibleChange={setHeatmapVisible}
-            status={{
-              loading: heatmap.isFetching,
-              error: heatmap.isError ? heatmap.error.message : null,
-              onRetry: () => void heatmap.refetch(),
-            }}
-          />
-        ) : null}
-      </main>
-      <aside className="order-2 min-h-0 flex-1 overflow-y-auto border-slate-200 bg-slate-50 min-[900px]:order-1 min-[900px]:w-[420px] min-[900px]:flex-none min-[900px]:border-r">
-        <div className="space-y-4 p-4">
-          <header>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">RouteCast</h1>
-            <p className="text-sm text-slate-600">Weather-aware truck routing</p>
-          </header>
-          <TripForm
-            values={values}
-            onChange={setValues}
-            onSubmit={submit}
-            serverErrors={fieldErrors}
-            pending={mutation.isPending}
-          />
-          <div className="flex justify-end">
-            <CopyLinkButton values={values} />
-          </div>
-          {mutation.isError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-            >
-              {mutation.error.message}
-            </div>
-          ) : null}
-          {plan && selectedRouteId ? (
-            <div
-              className={mutation.isPending ? 'opacity-50 transition-opacity' : 'transition-opacity'}
-              aria-busy={mutation.isPending}
-            >
-              <ResultsPanel
-                plan={plan}
-                selectedRouteId={selectedRouteId}
-                hoveredCheckpoint={hoveredCheckpoint}
-                onSelectRoute={setSelectedRouteId}
-                onHoverRoute={setHoveredRouteId}
-                onHoverCheckpoint={setHoveredCheckpoint}
-                onFocusCheckpoint={focusCheckpoint}
-              />
-            </div>
-          ) : null}
-          <footer className="border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-500">
-            Map data ©{' '}
-            <a
-              className={LINK}
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-            >
-              OpenStreetMap
-            </a>{' '}
-            contributors · Basemap{' '}
-            <a className={LINK} href="https://openfreemap.org" target="_blank" rel="noreferrer">
-              OpenFreeMap
-            </a>{' '}
-            · Routing{' '}
-            <a className={LINK} href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">
-              Valhalla
-            </a>{' '}
-            · Weather{' '}
-            <a className={LINK} href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-              Open-Meteo
-            </a>
-          </footer>
-        </div>
-      </aside>
-    </div>
+        </Suspense>
+      ) : null}
+    </>
   )
 }

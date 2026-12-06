@@ -44,11 +44,14 @@ about 440 px. The collapsed state survives rotation.
 
 **Phone (< 768 px).** Full-screen map with a bottom sheet:
 
-- Snap points: peek = 112 px plus the bottom safe area; half = 52dvh; full = `calc(100dvh - 48px)`.
-- Before the first plan the form opens at full. When a plan arrives the sheet moves to half. At
-  half, the verdict block and a 44 px "Compare routes" action are pinned; lower content scrolls
-  inside the sheet. The half snap alone must satisfy checklist item 1. "Compare routes" scrolls
-  the same sheet to the comparison.
+- Snap points: peek = 112 px plus the bottom safe area; half = the larger of 304 px and 40dvh;
+  full = `calc(100dvh - 62px)`.
+- Before the first plan the form opens at full. When a plan arrives the sheet moves to half. The
+  sheet scrolls as one column in this order: trip summary (two compact lines, the second ending
+  with the generation time), verdict, "Compare routes", comparison, itinerary, forecast basis
+  strip. The half snap shows the headline, exposure line, trip time and arrival without
+  scrolling, which satisfies checklist item 1. "Compare routes" scrolls the same sheet to the
+  comparison.
 - Checkpoint detail replaces the itinerary part of the same sheet (never a second sheet), with
   "Back to itinerary" that restores the scroll position and returns focus to the row.
 - The sheet has a visible handle that is also a button cycling the snap points, with its state
@@ -76,7 +79,7 @@ user selections persist only within that plan.
 ## The panel, top to bottom
 
 **1. Trip form.** Origin and destination stacked with a connecting rail and a swap control
-between them. Place search shows a waiting state within 1 s, lists US places only, and keeps
+between them, on the rail (a 44 px target named "Swap origin and destination"). Place search shows a waiting state within 1 s, lists US places only, and keeps
 recent places for the session.
 
 - **Departure time at origin**: a floating date and time, never interpreted in the device's
@@ -132,8 +135,9 @@ departure. It lists both plans, current marked, with full date and zone: departu
 recommended route's No Travel, Severe and High miles (always "0 mi", never "none"), trip time
 and arrival. Old geometry and weather are never drawn.
 
-**3. Route comparison.** A radio group of rows sorted by `rank` (arrow keys move, visible
-focus), each on a fixed grid so values align across rows:
+**3. Route comparison.** The "Routes" heading carries an info button that explains the ranking
+(No Travel, Severe and High miles, then average risk, then trip time). Below it, a radio group of rows
+sorted by `rank` (arrow keys move, visible focus):
 
 - Header: route letter, `via …` name (wraps to two lines, then truncates with the full name on
   focus or tap), maximum level chip, and "Recommended" on rank 1.
@@ -141,9 +145,11 @@ focus), each on a fixed grid so values align across rows:
   windows, quartile mile ticks, a stronger tick at the first High-or-worse point. It is
   focusable: arrow keys move between checkpoints, pointer position picks the nearest checkpoint,
   and both sync the map and itinerary.
-- Primary metrics in fixed columns: No Travel, Severe, High (miles), trip time, arrival.
-- Secondary metrics in fixed columns: average risk `0.256 / 4`, drive time, distance, first
-  High-or-worse checkpoint.
+- Primary metrics on one line of label-over-value cells: No Travel, Severe, High (miles), trip
+  time, arrival. A time such as "23 h 43 m" never wraps and a label never truncates; a cell
+  that cannot fit moves to the next line whole.
+- Secondary metrics on one smaller line, labelled "Avg risk" (`0.256 / 4`), "Drive time",
+  "Distance" and "First High or worse".
 - Toll, highway and ferry as small labelled text chips.
 - For every non-winner, the API comparison sentence verbatim, full width, plus deltas labelled
   "vs recommended" (for example "+1 h 12 m trip", "+25 mi Severe").
@@ -181,17 +187,18 @@ rule applied: cargo 42,000 lb is above 40,000 lb, so sustained wind from 35 to u
 Severe." Every No Travel detail repeats that it is modelled risk, not a legal prohibition or
 official closure.
 
-**6. Forecast basis strip.** Persistent at the bottom of the desktop panel and in the sheet's
-peek and half header: "Generated Tue 2:05 PM CST" (origin zone), then "Valhalla and Open-Meteo",
-then "Forecast basis" as separate columns. The whole strip is a button opening the submitted
+**6. Forecast basis strip.** Persistent below the scrolling area of the desktop panel, never
+overlapping it, and the last item of the phone sheet: "Generated Tue 2:05 PM CST" (origin zone)
+over "Forecast basis", with **Update forecast** beside them. The text is a button opening the submitted
 inputs snapshot, gross weight from the API, providers, and the limits: "Forecast weather only.
 No observed road surface, closures, traffic or official advisories." It also links **How risk is
 scored** (threshold table and load rules). Offline, the strip starts with "Offline." and keeps
 everything else. Beside the generation time, **Update forecast** resubmits the same inputs,
 keeps the current plan until the new one arrives, and is disabled offline with the reason shown.
 
-**7. Panel header.** The product name and a labelled theme control (System, Light, Dark),
-persisted on the device.
+**7. Panel header.** The product name and a compact menu button labelled "Theme" that shows the
+current choice and opens System, Light and Dark, persisted on the device. On phones the header
+is the last item of the sheet.
 
 ## The map
 
@@ -249,8 +256,8 @@ time for the current plan and is never labelled as a departure control.
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
   On the track, for the selected route: the actual departure marker (frame 0 is the floored
   hour), shaded HOS stops, an arrival flag, and small **checkpoint ticks at each checkpoint's
-  `eta_utc`**, shaped and coloured by its returned level, High or worse enlarged, joined only by
-  a neutral hairline. No continuous risk band: the API has no time series between checkpoints
+  `eta_utc`**, shaped and coloured by its returned level: Low is implied by the plain track and
+  drawn as no tick, Moderate is small, High, Severe and No Travel are larger shapes. No continuous risk band: the API has no time series between checkpoints
   and the UI must not interpolate one. Past +48 h the track ends with a labelled "End of
   forecast" boundary and nothing is extrapolated.
 - Layer control (Risk for 42,000 lb, Wind, Rain, Snow) and a show/hide heatmap control.
@@ -281,8 +288,8 @@ the dock shows the error with Retry.
 
 ## Visual system
 
-**Type.** IBM Plex Sans with tabular figures on all data. Roles: verdict 28/34 desktop and 20/26
-phone; route titles and primary numbers 16/24; primary evidence 14/20; secondary metadata 13/18;
+**Type.** IBM Plex Sans with tabular figures on all data. Roles: verdict 22/28 desktop and 20/26
+phone, weight 600; route titles and primary numbers 16/24; primary evidence 14/20; secondary metadata 13/18;
 12/16 only for non-critical captions. Weights 400, 500, 600. Units may be one step smaller than
 their number but never below 12 px, and never in the lightest text colour when they disambiguate
 a safety value.
@@ -324,7 +331,9 @@ ease-out for panel changes, about 800 ms for map fly-to, nothing that plays on i
 
 ## States and accessibility
 
-- **First visit:** the continental US, the form and one sentence on what RouteCast answers.
+- **First visit:** the continental US (about 24.5 to 49.5° N, 125 to 66.9° W) fitted with the same
+  padding as a plan, so it is centred in the visible map area, the form and one sentence on what
+  RouteCast answers.
   Concrete placeholders and recent places teach the fields; desktop alone has one quiet "Fill an
   example trip" link (the user still presses Plan routes). No sample map or fabricated route.
 - **Planning:** feedback within 100 ms, the form stays visible, skeletons in the final layout, an

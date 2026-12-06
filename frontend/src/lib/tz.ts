@@ -11,7 +11,7 @@ export function getDtf(timeZone: string, options: Intl.DateTimeFormatOptions): I
 }
 
 /** Offset (ms) of `timeZone` from UTC at the instant `utcMs` (local = utc + offset). */
-function zoneOffsetMs(utcMs: number, timeZone: string): number {
+export function zoneOffsetMs(utcMs: number, timeZone: string): number {
   const parts = getDtf(timeZone, {
     hourCycle: 'h23',
     year: 'numeric',

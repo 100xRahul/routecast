@@ -1,17 +1,18 @@
-import 'maplibre-gl/dist/maplibre-gl.css'
-
 import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
 import type { HeatmapResponse, PlanResponse } from '../../api/types'
+import { useTheme } from '../../lib/theme'
 import type { HeatmapModeConfig } from '../heatmap/ramps'
-import { MapController, type MapHandlers } from './MapController'
-
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+import type { CameraPadding } from '../shell/layout'
+import { type MapHandlers } from './interactions'
+import { MapController } from './MapController'
+import { BASEMAP_STYLE } from './mapTheme'
 const US_CENTER: [number, number] = [-98.35, 39.5]
 
-export interface FocusRequest {
-  index: number
+export interface RevealRequest {
+  lon: number
+  lat: number
   nonce: number
 }
 
@@ -20,7 +21,9 @@ interface Props extends MapHandlers {
   selectedRouteId: string | null
   hoveredRouteId: string | null
   hoveredCheckpoint: number | null
-  focusRequest: FocusRequest | null
+  revealRequest: RevealRequest | null
+  padding: CameraPadding
+  onMap: (map: maplibregl.Map | null) => void
   heatmap: HeatmapResponse | undefined
   mode: HeatmapModeConfig
   heatmapVisible: boolean
@@ -29,6 +32,9 @@ interface Props extends MapHandlers {
 export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
+  const theme = useTheme()
+  const themeRef = useRef(theme)
+  const mapRef = useRef<maplibregl.Map | null>(null)
   const [controller, setController] = useState<MapController | null>(null)
 
   useEffect(() => {
@@ -39,17 +45,20 @@ export function MapView(props: Props) {
     if (!container.current) {
       return
     }
+    const compactAttribution = window.matchMedia('(max-width: 767px)').matches
     const map = new maplibregl.Map({
       container: container.current,
-      style: STYLE_URL,
+      style: BASEMAP_STYLE[themeRef.current],
       center: US_CENTER,
       zoom: 3.6,
       attributionControl: {
-        compact: true,
+        compact: compactAttribution,
         customAttribution:
-          '<a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">Valhalla</a> routing · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> weather · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+          '<a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">Valhalla</a> routing, <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> weather',
       },
     })
+    mapRef.current = map
+    latest.current.onMap(map)
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     const resizer = new ResizeObserver(() => {
       map.resize()
@@ -57,22 +66,38 @@ export function MapView(props: Props) {
     resizer.observe(container.current)
     let created: MapController | null = null
     map.on('load', () => {
-      created = new MapController(map, {
-        onSelectRoute: (id) => {
-          latest.current.onSelectRoute(id)
+      if (compactAttribution) {
+        // MapLibre opens a compact credit once at start; collapse it so only the "i" button covers the map.
+        map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')?.click()
+      }
+      created = new MapController(
+        map,
+        {
+          onSelectRoute: (id) => {
+            latest.current.onSelectRoute(id)
+          },
+          onHoverRoute: (id) => {
+            latest.current.onHoverRoute(id)
+          },
+          onHoverCheckpoint: (index) => {
+            latest.current.onHoverCheckpoint(index)
+          },
+          onInspectCheckpoint: (index) => {
+            latest.current.onInspectCheckpoint(index)
+          },
+          onInspectStop: (index) => {
+            latest.current.onInspectStop(index)
+          },
         },
-        onHoverRoute: (id) => {
-          latest.current.onHoverRoute(id)
-        },
-        onHoverCheckpoint: (index) => {
-          latest.current.onHoverCheckpoint(index)
-        },
-      })
+        themeRef.current,
+      )
       setController(created)
     })
     return () => {
       resizer.disconnect()
       created?.dispose()
+      mapRef.current = null
+      latest.current.onMap(null)
       map.remove()
     }
   }, [])
@@ -82,11 +107,29 @@ export function MapView(props: Props) {
     selectedRouteId,
     hoveredRouteId,
     hoveredCheckpoint,
-    focusRequest,
+    revealRequest,
+    padding,
     heatmap,
     mode,
     heatmapVisible,
   } = props
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!controller || !map || themeRef.current === theme) {
+      return
+    }
+    themeRef.current = theme
+    void map.once('style.load', () => {
+      const { heatmap: data, mode: current, heatmapVisible: visible } = latest.current
+      controller.restyle(theme, data ?? null, current, visible)
+    })
+    map.setStyle(BASEMAP_STYLE[theme])
+  }, [controller, theme])
+
+  useEffect(() => {
+    controller?.setPadding(padding)
+  }, [controller, padding])
 
   useEffect(() => {
     controller?.setPlan(plan, latest.current.selectedRouteId)
@@ -105,10 +148,10 @@ export function MapView(props: Props) {
   }, [controller, hoveredCheckpoint])
 
   useEffect(() => {
-    if (focusRequest) {
-      controller?.focusCheckpoint(focusRequest.index)
+    if (revealRequest) {
+      controller?.reveal(revealRequest.lon, revealRequest.lat)
     }
-  }, [controller, focusRequest])
+  }, [controller, revealRequest])
 
   useEffect(() => {
     controller?.setHeatmap(heatmap ?? null, mode, latest.current.heatmapVisible)
