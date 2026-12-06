@@ -42,6 +42,13 @@ def parse_places(payload: dict[str, Any]) -> list[Place]:
     return places
 
 
+def unique_by_label(places: list[Place]) -> list[Place]:
+    first_by_label: dict[str, Place] = {}
+    for place in places:
+        first_by_label.setdefault(place.label, place)
+    return list(first_by_label.values())
+
+
 def search(query: str, limit: int) -> list[Place]:
     """SPEC §1, §11: autocomplete biased to the US, cached 24 h by normalised query."""
     key = f"photon:{limit}:{' '.join(query.lower().split())}"
@@ -54,6 +61,6 @@ def search(query: str, limit: int) -> list[Place]:
         f"{settings.PHOTON_URL}/api/",
         params={"q": query, "limit": limit, "lang": "en", **US_BIAS},
     )
-    places = parse_places(payload)
+    places = unique_by_label(parse_places(payload))[:limit]
     cache.set(key, places, CACHE_TTL_S)
     return places

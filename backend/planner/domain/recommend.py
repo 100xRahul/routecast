@@ -19,7 +19,7 @@ NO_TRAVEL_ADVISORY = (
     "to find a safer window."
 )
 SEVERE_ADVISORY = (
-    "Every route crosses Severe weather. Consider delaying departure — use the forecast "
+    "Every route crosses Severe or worse weather. Consider delaying departure — use the forecast "
     "slider to find a safer window."
 )
 
