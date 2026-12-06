@@ -85,3 +85,30 @@ export function formatTimeRange(startIso: string, endIso: string, timeZone: stri
   const samePeriod = a.slice(-2) === b.slice(-2)
   return `${samePeriod ? a.slice(0, -3) : a}–${b} ${abbr}`
 }
+
+/** `Mon Dec 7, 6:00 AM CST`: the full date for places that compare two plans. */
+export function formatFullWhen(iso: string, timeZone: string): string {
+  const ms = Date.parse(iso)
+  const get = parts(ms, timeZone, { month: 'short', day: 'numeric' })
+  return `${weekday(ms, timeZone)} ${get('month')} ${get('day')}, ${formatClock(iso, timeZone)}`
+}
+
+/** `Tuesday, Dec 8`: the day header when an itinerary crosses local midnight. */
+export function formatDayHeader(iso: string, timeZone: string): string {
+  const get = parts(Date.parse(iso), timeZone, { weekday: 'long', month: 'short', day: 'numeric' })
+  return `${get('weekday')}, ${get('month')} ${get('day')}`
+}
+
+/** Local calendar day key, to see where the date changes. */
+export const localDay = (iso: string, timeZone: string): number => dayNumber(Date.parse(iso), timeZone)
+
+/** The ETAs of a stretch's first and last checkpoint; each end keeps its own zone when they differ. */
+export function formatEtaRange(startIso: string, startZone: string, endIso: string, endZone: string): string {
+  if (startIso === endIso) {
+    return formatClock(startIso, startZone)
+  }
+  if (startZone === endZone) {
+    return formatTimeRange(startIso, endIso, startZone)
+  }
+  return `${formatClock(startIso, startZone)} to ${formatClock(endIso, endZone)}`
+}

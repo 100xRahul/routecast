@@ -1,132 +1,145 @@
 import { OctagonAlert, TriangleAlert } from 'lucide-react'
+import type { CSSProperties } from 'react'
 
-import type { PlanResponse, RiskSummary } from '../../api/types'
+import type { PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
-import { Num } from '../../components/ui/Num'
-import { RiskLabel } from '../../components/ui/RiskLabel'
+import { InfoPopover } from '../../components/ui/InfoPopover'
 import { formatDuration, milesText } from '../../lib/format'
 import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock, formatWhen } from '../../lib/time'
-import type { PreviousDeparture } from '../trip/useTrip'
 
-interface Props {
+const FORECAST_LIMITS =
+  'Forecast weather only. No road surface, visibility, closures, traffic or official advisories.'
+
+interface CoreProps {
   plan: PlanResponse
-  previous: PreviousDeparture | null
+  route: Route
   onChangeDeparture: () => void
   onCompare: () => void
   onInspect: (checkpointIndex: number) => void
 }
 
-function exposureText(summary: RiskSummary): string {
-  const { no_travel, severe } = summary.miles_by_level
-  const parts = [
-    no_travel > 0 ? `${milesText(no_travel)} mi No Travel` : null,
-    severe > 0 ? `${milesText(severe)} mi Severe` : null,
-  ].filter(Boolean)
-  return parts.length ? parts.join(' and ') : 'none'
+function advisoryStyle(advisory: 'severe' | 'no_travel'): CSSProperties {
+  const color = riskVar(advisory)
+  const weight = advisory === 'no_travel' ? '2px dashed' : '1px solid'
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} ${advisory === 'no_travel' ? 14 : 9}%, var(--surface))`,
+    borderTop: `${weight} ${color}`,
+    borderBottom: `${weight} ${color}`,
+  }
 }
 
-function Exposure({ level, miles }: { level: 'no_travel' | 'severe' | 'high'; miles: number }) {
+function Exposure({ route }: { route: Route }) {
+  const { no_travel, severe, high } = route.risk_summary.miles_by_level
   return (
-    <div className={miles > 0 ? '' : 'text-ink-3'}>
-      <Num value={milesText(miles)} unit="mi" className="block text-title font-semibold" />
-      <RiskLabel level={level} className="text-caption font-normal text-ink-2" />
+    <p className="text-body tabular-nums">
+      {milesText(no_travel)} mi No Travel, {milesText(severe)} mi Severe, {milesText(high)} mi High
+    </p>
+  )
+}
+
+function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
+  const zonesDiffer = plan.inputs.origin.timezone !== route.arrival_timezone
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+      <p className="text-body tabular-nums">
+        <span className="font-medium">{formatDuration(route.trip_time_s)}</span>, arrives{' '}
+        {formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
+      </p>
+      {plan.inputs.apply_hos ? (
+        <InfoPopover label="Includes modelled HOS stops" showLabel>
+          Simplified fresh-driver estimate, not compliance proof. The 14-hour window, weekly limits, fuel
+          stops and parking availability are not modelled.
+        </InfoPopover>
+      ) : (
+        <span className="text-small text-ink-2">Driving time only. No breaks modelled.</span>
+      )}
     </div>
   )
 }
 
-export function Verdict({ plan, previous, onChangeDeparture, onCompare, onInspect }: Props) {
-  const { recommendation, inputs } = plan
-  const route = plan.routes.find((r) => r.id === recommendation.route_id)
-  if (!route) {
+function FirstHazard({ route, onInspect }: Pick<CoreProps, 'route' | 'onInspect'>) {
+  const found = firstAtOrAbove(route, 3) ?? firstAtOrAbove(route, 2)
+  if (!found) {
+    return <p className="text-body">No High or worse checkpoints on this route.</p>
+  }
+  return (
+    <Button
+      variant="quiet"
+      className="h-auto min-h-11 w-full justify-start px-0 py-1 text-left text-body font-normal text-ink hovered:bg-transparent"
+      onPress={() => {
+        onInspect(found.index)
+      }}
+    >
+      First {LEVEL_LABEL[found.risk.level]} at mile {Math.round(found.mile).toString()},{' '}
+      {formatWeekdayClock(found.eta_utc, found.timezone)}
+    </Button>
+  )
+}
+
+function Advisory({ plan, onChangeDeparture }: Pick<CoreProps, 'plan' | 'onChangeDeparture'>) {
+  const { advisory, advisory_message } = plan.recommendation
+  if (!advisory) {
     return null
   }
-  const advisory = recommendation.advisory
-  const miles = route.risk_summary.miles_by_level
-  const firstSevere = firstAtOrAbove(route, 3)
-  const zonesDiffer = inputs.origin.timezone !== route.arrival_timezone
   const Icon = advisory === 'no_travel' ? OctagonAlert : TriangleAlert
+  return (
+    <div className="space-y-2">
+      <p className="flex items-start gap-2 text-body">
+        <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
+        {advisory_message}
+      </p>
+      {advisory === 'no_travel' ? (
+        <p className="text-small text-ink-2">
+          No Travel is modelled weather risk, not a legal prohibition or official closure.
+        </p>
+      ) : null}
+      <p className="text-small text-ink-2">
+        Scrubbing the timeline inspects this plan. To plan a later departure, change the departure time.
+      </p>
+      <Button onPress={onChangeDeparture}>Change departure</Button>
+    </div>
+  )
+}
 
+/** The answer: headline, advisory, exposure, trip time, first hazard and the compare action. */
+export function VerdictCore({ plan, route, onChangeDeparture, onCompare, onInspect }: CoreProps) {
+  const { advisory, headline } = plan.recommendation
   return (
     <section
       aria-labelledby="verdict-title"
-      className="space-y-3 px-4 py-4"
-      style={
-        advisory
-          ? {
-              backgroundColor: `color-mix(in srgb, ${riskVar(advisory)} 9%, var(--surface))`,
-              borderTop: `1px solid ${riskVar(advisory)}`,
-              borderBottom: `1px solid ${riskVar(advisory)}`,
-            }
-          : { borderTop: '1px solid var(--line)' }
-      }
+      className="space-y-2 border-t border-line px-4 py-3"
+      style={advisory ? advisoryStyle(advisory) : undefined}
     >
-      <h2 id="verdict-title" className="text-heading font-semibold">
-        {recommendation.headline}
+      <h2
+        id="verdict-title"
+        tabIndex={-1}
+        className="text-heading font-semibold text-pretty outline-none lg:text-display"
+      >
+        {headline}
       </h2>
-      {advisory ? (
-        <div className="space-y-2">
-          <p className="flex items-start gap-2 text-body text-ink">
-            <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
-            {recommendation.advisory_message}
-          </p>
-          {advisory === 'no_travel' ? (
-            <p className="text-small text-ink-2">
-              No Travel is modelled weather risk, not a legal prohibition or official closure.
-            </p>
-          ) : null}
-          <p className="text-small text-ink-2">
-            Scrubbing the timeline inspects this plan. To plan a later departure, change the departure time.
-          </p>
-          <Button onPress={onChangeDeparture}>Change departure time</Button>
-        </div>
-      ) : null}
-      {previous ? (
-        <p className="text-small text-ink-2">
-          Leaving {formatWeekdayClock(previous.departureUtc, previous.timezone)}:{' '}
-          {exposureText(previous.summary)}. Leaving{' '}
-          {formatWeekdayClock(inputs.departure_utc, inputs.origin.timezone)}:{' '}
-          {exposureText(route.risk_summary)}.
-        </p>
-      ) : null}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
-        <dt className="text-ink-3">Route</dt>
-        <dd className="font-medium">
-          {route.id} <span className="font-normal text-ink-2">{route.name}</span>
-        </dd>
-        <dt className="text-ink-3">Arrives</dt>
-        <dd>
-          <span className="font-medium">
-            {formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
-          </span>{' '}
-          <span className="text-ink-2">after {formatDuration(route.trip_time_s)}</span>
-        </dd>
-      </dl>
-      <div className="grid grid-cols-3 gap-3">
-        <Exposure level="no_travel" miles={miles.no_travel} />
-        <Exposure level="severe" miles={miles.severe} />
-        <Exposure level="high" miles={miles.high} />
-      </div>
-      {firstSevere ? (
-        <Button
-          variant="quiet"
-          className="h-auto min-h-9 w-full justify-start px-0 py-1 text-left text-body font-normal text-ink hovered:bg-transparent"
-          onPress={() => {
-            onInspect(firstSevere.index)
-          }}
-        >
-          <span>
-            First {LEVEL_LABEL[firstSevere.risk.level]} at mile {Math.round(firstSevere.mile).toString()},{' '}
-            {formatWeekdayClock(firstSevere.eta_utc, firstSevere.timezone)}
-          </span>
-        </Button>
-      ) : null}
+      <Advisory plan={plan} onChangeDeparture={onChangeDeparture} />
+      <Exposure route={route} />
+      <TripTime plan={plan} route={route} />
+      <FirstHazard route={route} onInspect={onInspect} />
       {plan.routes.length > 1 ? (
-        <Button variant="secondary" className="w-full" size="lg" onPress={onCompare}>
-          Compare {plan.routes.length} routes
+        <Button variant="secondary" size="lg" className="w-full" onPress={onCompare}>
+          Compare routes
         </Button>
       ) : null}
     </section>
+  )
+}
+
+/** Why the winner won, and the standing limits of a forecast-only tool. */
+export function VerdictMore({ plan }: { plan: PlanResponse }) {
+  const second = plan.routes.find((route) => route.rank === 2)
+  const why = second && plan.recommendation.comparisons.find((item) => item.route_id === second.id)
+  return (
+    <div className="space-y-1 px-4 pt-1 pb-3">
+      {why ? <p className="text-body">{why.detail}</p> : null}
+      <p className="text-small text-ink-2">{FORECAST_LIMITS}</p>
+    </div>
   )
 }

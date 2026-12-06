@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { ListBox } from 'react-aria-components'
+import { RadioGroup } from 'react-aria-components'
 
 import type { PlanResponse } from '../../api/types'
 import { RouteRow } from './RouteRow'
@@ -7,15 +7,31 @@ import { RouteRow } from './RouteRow'
 interface Props {
   plan: PlanResponse
   selectedRouteId: string
+  hoveredCheckpoint: number | null
   onSelect: (routeId: string) => void
   onHover: (routeId: string | null) => void
+  onPoint: (routeId: string, index: number | null) => void
+  onChoose: (routeId: string, index: number) => void
   sectionRef: Ref<HTMLElement>
 }
 
-export function Comparison({ plan, selectedRouteId, onSelect, onHover, sectionRef }: Props) {
+export function Comparison({
+  plan,
+  selectedRouteId,
+  hoveredCheckpoint,
+  onSelect,
+  onHover,
+  onPoint,
+  onChoose,
+  sectionRef,
+}: Props) {
   const routes = [...plan.routes].sort((a, b) => a.rank - b.rank)
+  const winner = routes[0]
   const details = new Map(plan.recommendation.comparisons.map((c) => [c.route_id, c.detail]))
-  const { routes_requested, routes_returned } = plan.meta
+  const { routes_returned } = plan.meta
+  if (!winner) {
+    return null
+  }
 
   return (
     <section ref={sectionRef} aria-labelledby="routes-title" className="scroll-mt-2 border-t border-line">
@@ -23,33 +39,40 @@ export function Comparison({ plan, selectedRouteId, onSelect, onHover, sectionRe
         <h2 id="routes-title" className="text-title font-semibold">
           Routes
         </h2>
-        <p className="text-small text-ink-2">
-          Ranked by No Travel, Severe and High miles, then average risk, then trip time.
-        </p>
-        {routes_returned < routes_requested ? (
-          <p className="mt-1 text-small text-ink">
-            Only {routes_returned.toString()} distinct truck {routes_returned === 1 ? 'route' : 'routes'}{' '}
-            found.
+        {routes.length > 1 ? (
+          <p className="text-small text-ink-2">
+            Ranked by No Travel, Severe and High miles, then average risk, then trip time.
           </p>
         ) : null}
+        {routes_returned === 1 ? (
+          <p className="mt-1 text-small">
+            Only 1 truck route found. No alternatives were returned, so there is nothing to compare.
+          </p>
+        ) : null}
+        {routes_returned === 2 ? (
+          <p className="mt-1 text-small">Only 2 distinct truck routes found.</p>
+        ) : null}
       </div>
-      <ListBox
+      <RadioGroup
         aria-label="Routes, best first"
-        selectionMode="single"
-        disallowEmptySelection
-        selectedKeys={[selectedRouteId]}
-        onSelectionChange={(keys) => {
-          const [key] = keys
-          if (typeof key === 'string') {
-            onSelect(key)
-          }
-        }}
+        value={selectedRouteId}
+        onChange={onSelect}
         className="divide-y divide-line border-t border-line"
       >
         {routes.map((route) => (
-          <RouteRow key={route.id} route={route} detail={details.get(route.id)} onHover={onHover} />
+          <RouteRow
+            key={route.id}
+            route={route}
+            winner={winner}
+            detail={details.get(route.id)}
+            selected={route.id === selectedRouteId}
+            hoveredCheckpoint={hoveredCheckpoint}
+            onHover={onHover}
+            onPoint={onPoint}
+            onChoose={onChoose}
+          />
         ))}
-      </ListBox>
+      </RadioGroup>
     </section>
   )
 }

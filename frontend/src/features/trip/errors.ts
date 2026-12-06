@@ -16,11 +16,16 @@ const TITLES: Record<string, { title: string; retryable: boolean }> = {
   rate_limited: { title: 'Too many requests', retryable: true },
   no_route: { title: 'No truck route found', retryable: false },
   validation_error: { title: 'Check the trip details', retryable: false },
-  network_error: { title: 'Could not reach RouteCast', retryable: true },
   invalid_response: { title: 'Unexpected response', retryable: true },
 }
 
+const NO_CONNECTION =
+  'No connection. Your inputs are kept on this device. Try again when you are back online.'
+
 export function describeProblem(error: Error): PlanProblem {
+  if (error instanceof ApiError && error.code === 'network_error') {
+    return { title: 'No connection', message: NO_CONNECTION, retryable: true, waitSeconds: null }
+  }
   if (error instanceof ApiError) {
     const known = TITLES[error.code]
     return {

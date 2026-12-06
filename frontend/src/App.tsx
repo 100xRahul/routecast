@@ -1,38 +1,46 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useHeatmap } from './api/hooks'
 import { DetailLayer } from './features/detail/DetailLayer'
+import { playback } from './features/heatmap/playback'
 import { type HeatmapMode, heatmapModes } from './features/heatmap/ramps'
 import { MapView, type RevealRequest } from './features/map/MapView'
+import { ForecastStrip } from './features/panel/ForecastStrip'
 import { Panel } from './features/panel/Panel'
-import { PhoneSheet } from './features/shell/PhoneSheet'
+import { useLayoutMode } from './features/shell/layout'
+import { Shell } from './features/shell/Shell'
 import type { SnapName, SnapRequest } from './features/shell/snap'
 import { Timeline } from './features/timeline/Timeline'
+import { restoreSession, saveSession } from './features/trip/session'
 import { useInspection } from './features/trip/useInspection'
 import { useTrip } from './features/trip/useTrip'
-import type { ExampleTrip } from './features/trip-form/exampleTrips'
+import { EXAMPLE_TRIP } from './features/trip-form/exampleTrips'
 import { useTheme } from './lib/theme'
-import { useMediaQuery } from './lib/useMediaQuery'
 
 export function App() {
   const [snapRequest, setSnapRequest] = useState<SnapRequest | null>(null)
   const requestSnap = useCallback((name: SnapName) => {
     setSnapRequest((current) => ({ name, nonce: (current?.nonce ?? 0) + 1 }))
   }, [])
+  const [restored] = useState(restoreSession)
+  const inspect = useInspection(restored.session.inspection ?? null)
+  const { clearInspection } = inspect
   const trip = useTrip(
     useCallback(() => {
       requestSnap('half')
-    }, [requestSnap]),
+      clearInspection()
+    }, [requestSnap, clearInspection]),
+    restored,
   )
-  const inspect = useInspection()
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null)
   const [wantsDepartureFocus, setWantsDepartureFocus] = useState(false)
-  const [modeId, setModeId] = useState<HeatmapMode>('risk')
+  const [modeId, setModeId] = useState<HeatmapMode>(restored.session.mode ?? 'risk')
   const [heatmapVisible, setHeatmapVisible] = useState(true)
   const comparison = useRef<HTMLElement>(null)
-  const wide = useMediaQuery('(min-width: 640px)')
+  const layout = useLayoutMode()
+  const phone = layout === 'phone'
   const theme = useTheme()
   const modes = useMemo(() => heatmapModes(theme), [theme])
   const mode = modes.find((candidate) => candidate.id === modeId) ?? modes[0]
@@ -40,13 +48,26 @@ export function App() {
     throw new Error('No heatmap modes configured')
   }
   const { plan, selectedRouteId } = trip
+
+  useEffect(() => {
+    playback.setHour(restored.session.hour ?? 0)
+    return playback.subscribe(() => {
+      saveSession({ hour: playback.hour })
+    })
+  }, [restored])
+  useEffect(() => {
+    saveSession({ mode: modeId })
+  }, [modeId])
+  useEffect(() => {
+    saveSession({ inspection: inspect.inspection })
+  }, [inspect.inspection])
   const heatmap = useHeatmap(plan)
   const route = plan?.routes.find((r) => r.id === selectedRouteId)
 
-  const { setInspection, clearInspection } = inspect
+  const { setInspection } = inspect
   const inspectCheckpoint = useCallback(
-    (index: number) => {
-      const checkpoint = route?.checkpoints[index]
+    (routeId: string, index: number) => {
+      const checkpoint = plan?.routes.find((r) => r.id === routeId)?.checkpoints[index]
       setInspection({ kind: 'checkpoint', index })
       if (checkpoint) {
         setRevealRequest((current) => ({
@@ -56,7 +77,7 @@ export function App() {
         }))
       }
     },
-    [route, setInspection],
+    [plan, setInspection],
   )
   const inspectStop = useCallback(
     (index: number) => {
@@ -74,6 +95,10 @@ export function App() {
     setWantsDepartureFocus(true)
     requestSnap('full')
   }
+  const choose = (routeId: string, index: number) => {
+    trip.setSelectedRouteId(routeId)
+    inspectCheckpoint(routeId, index)
+  }
   const compare = () => {
     requestSnap('full')
     requestAnimationFrame(() => {
@@ -83,56 +108,65 @@ export function App() {
       })
     })
   }
-  const useExample = (example: ExampleTrip) => {
-    trip.setValues((current) => ({ ...current, origin: example.origin, destination: example.destination }))
+  const fillExample = () => {
+    trip.setValues((current) => ({
+      ...current,
+      origin: EXAMPLE_TRIP.origin,
+      destination: EXAMPLE_TRIP.destination,
+    }))
   }
 
-  const dock = plan ? (
-    <Timeline
-      plan={plan}
-      mode={mode}
-      modes={modes}
-      onModeChange={setModeId}
-      visible={heatmapVisible}
-      onVisibleChange={setHeatmapVisible}
-      status={{
-        loading: heatmap.isFetching,
-        error: heatmap.isError ? heatmap.error.message : null,
-        onRetry: () => void heatmap.refetch(),
-      }}
-    />
-  ) : null
+  const renderDock = () =>
+    plan ? (
+      <Timeline
+        plan={plan}
+        mode={mode}
+        modes={modes}
+        onModeChange={setModeId}
+        visible={heatmapVisible}
+        onVisibleChange={setHeatmapVisible}
+        status={{
+          loading: heatmap.isFetching,
+          error: heatmap.isError ? heatmap.error.message : null,
+          onRetry: () => void heatmap.refetch(),
+        }}
+      />
+    ) : null
 
-  const panel = (
+  const renderPanel = (snap: SnapName | null) => (
     <Panel
       trip={trip}
       inspect={inspect}
       comparisonRef={comparison}
+      phone={phone}
+      pinned={snap === 'half'}
       departureFocus={wantsDepartureFocus}
       onDepartureFocused={() => {
         setWantsDepartureFocus(false)
       }}
       onChangeDeparture={changeDeparture}
       onCompare={compare}
-      onExample={useExample}
+      onChoose={choose}
+      onFillExample={layout === 'desktop' ? fillExample : undefined}
     />
   )
 
   return (
-    <div className="flex h-dvh bg-canvas">
-      {wide ? (
-        <aside className="w-[360px] shrink-0 overflow-y-auto border-r border-line bg-surface lg:w-[400px]">
-          {panel}
-        </aside>
-      ) : null}
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="relative min-h-0 flex-1">
+    <>
+      <Shell
+        layout={layout}
+        snapRequest={snapRequest}
+        renderPanel={renderPanel}
+        renderDock={renderDock}
+        strip={plan ? <ForecastStrip plan={plan} updating={trip.updating} onUpdate={trip.update} /> : null}
+        renderMap={(padding) => (
           <MapView
             plan={plan}
             selectedRouteId={selectedRouteId}
             hoveredRouteId={inspect.hoveredRouteId}
             hoveredCheckpoint={inspect.hoveredCheckpoint}
             revealRequest={revealRequest}
+            padding={padding}
             heatmap={heatmap.data}
             mode={mode}
             heatmapVisible={heatmapVisible}
@@ -140,27 +174,24 @@ export function App() {
             onSelectRoute={trip.setSelectedRouteId}
             onHoverRoute={inspect.setHoveredRouteId}
             onHoverCheckpoint={inspect.setHoveredCheckpoint}
-            onInspectCheckpoint={inspectCheckpoint}
+            onInspectCheckpoint={(index) => {
+              if (selectedRouteId) {
+                inspectCheckpoint(selectedRouteId, index)
+              }
+            }}
             onInspectStop={inspectStop}
           />
-        </div>
-        {wide ? dock : null}
-      </main>
-      {wide ? null : (
-        <PhoneSheet dock={dock} snapRequest={snapRequest} onSnap={() => undefined}>
-          {panel}
-        </PhoneSheet>
-      )}
-      {plan && route ? (
+        )}
+      />
+      {plan && route && !phone ? (
         <DetailLayer
           map={map}
           plan={plan}
           route={route}
           inspection={inspect.inspection}
-          phone={!wide}
           onClose={clearInspection}
         />
       ) : null}
-    </div>
+    </>
   )
 }

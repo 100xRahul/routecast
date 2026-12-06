@@ -4,16 +4,13 @@ import { useEffect, useRef } from 'react'
 import type { PlanResponse, Route } from '../../api/types'
 import { MapPopup } from '../map/MapPopup'
 import type { Inspection } from '../trip/inspection'
-import { CheckpointDetail } from './CheckpointDetail'
-import { DetailSheet } from './DetailSheet'
-import { StopDetail } from './StopDetail'
+import { detailFor } from './detailFor'
 
 interface Props {
   map: MapLibreMap | null
   plan: PlanResponse
   route: Route
   inspection: Inspection | null
-  phone: boolean
   onClose: () => void
 }
 
@@ -33,39 +30,16 @@ function useRestoreFocus(open: boolean) {
   }, [open])
 }
 
-export function DetailLayer({ map, plan, route, inspection, phone, onClose }: Props) {
+/** The detail as a popup on the map; phones show it inside the sheet instead. */
+export function DetailLayer({ map, plan, route, inspection, onClose }: Props) {
   useRestoreFocus(inspection !== null)
-  if (!inspection) {
+  const target = inspection && detailFor(plan, route, inspection)
+  if (!target || !map) {
     return null
   }
-  const checkpoint = inspection.kind === 'checkpoint' ? route.checkpoints[inspection.index] : undefined
-  const stop = inspection.kind === 'stop' ? route.rest_stops[inspection.index] : undefined
-  const point = checkpoint ?? stop
-  if (!point) {
-    return null
-  }
-  const title = checkpoint ? `Checkpoint at mile ${checkpoint.mile.toFixed(1)}` : 'Modelled stop'
-  const content = checkpoint ? (
-    <CheckpointDetail
-      checkpoint={checkpoint}
-      routeId={route.id}
-      loadWeightLb={plan.inputs.load_weight_lb}
-      zonesDiffer={checkpoint.timezone !== plan.inputs.origin.timezone}
-    />
-  ) : (
-    stop && <StopDetail stop={stop} routeId={route.id} />
-  )
-
-  if (phone) {
-    return (
-      <DetailSheet title={title} onClose={onClose}>
-        {content}
-      </DetailSheet>
-    )
-  }
-  return map ? (
-    <MapPopup map={map} lngLat={[point.lon, point.lat]} label={title} onClose={onClose}>
-      {content}
+  return (
+    <MapPopup map={map} lngLat={target.lngLat} label={target.title} onClose={onClose}>
+      {target.content}
     </MapPopup>
-  ) : null
+  )
 }

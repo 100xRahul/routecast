@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { HeatmapResponse, PlanResponse } from '../../api/types'
 import { useTheme } from '../../lib/theme'
 import type { HeatmapModeConfig } from '../heatmap/ramps'
+import type { CameraPadding } from '../shell/layout'
 import { MapController, type MapHandlers } from './MapController'
 import { BASEMAP_STYLE } from './mapTheme'
 const US_CENTER: [number, number] = [-98.35, 39.5]
@@ -22,6 +23,7 @@ interface Props extends MapHandlers {
   hoveredRouteId: string | null
   hoveredCheckpoint: number | null
   revealRequest: RevealRequest | null
+  padding: CameraPadding
   onMap: (map: maplibregl.Map | null) => void
   heatmap: HeatmapResponse | undefined
   mode: HeatmapModeConfig
@@ -102,6 +104,7 @@ export function MapView(props: Props) {
     hoveredRouteId,
     hoveredCheckpoint,
     revealRequest,
+    padding,
     heatmap,
     mode,
     heatmapVisible,
@@ -119,6 +122,10 @@ export function MapView(props: Props) {
     })
     map.setStyle(BASEMAP_STYLE[theme])
   }, [controller, theme])
+
+  useEffect(() => {
+    controller?.setPadding(padding)
+  }, [controller, padding])
 
   useEffect(() => {
     controller?.setPlan(plan, latest.current.selectedRouteId)

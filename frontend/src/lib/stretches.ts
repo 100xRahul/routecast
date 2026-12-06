@@ -1,5 +1,11 @@
-import type { Checkpoint, RestStop, RiskLevel, Route } from '../api/types'
+import type { Checkpoint, RestStop, RiskCondition, RiskLevel, Route } from '../api/types'
 import { at } from './array'
+
+export interface DriverMax {
+  condition: RiskCondition
+  value: number
+  unit: string
+}
 
 export interface Stretch {
   kind: 'stretch'
@@ -8,6 +14,8 @@ export interface Stretch {
   startMile: number
   endMile: number
   checkpoints: Checkpoint[]
+  /** The highest forecast value, per driving condition, across the stretch. */
+  driverMax: DriverMax[]
   /** The checkpoint with the highest score; its API summary names the cause for the whole stretch. */
   worst: Checkpoint
 }
@@ -20,6 +28,23 @@ export interface StopItem {
 
 export type ItineraryItem = Stretch | StopItem
 
+/** A stretch needs the same level and the same driving conditions, so a cause change starts a new one. */
+const stretchKey = (checkpoint: Checkpoint) =>
+  `${checkpoint.risk.level}:${[...checkpoint.risk.drivers].sort().join(',')}`
+
+function maxPerDriver(checkpoints: Checkpoint[], drivers: RiskCondition[]): DriverMax[] {
+  return drivers.flatMap((condition) => {
+    const values = checkpoints.flatMap((checkpoint) =>
+      checkpoint.risk.factors.filter((factor) => factor.condition === condition),
+    )
+    const top = values.reduce<DriverMax | null>(
+      (best, factor) => (best && best.value >= factor.value ? best : factor),
+      null,
+    )
+    return top ? [{ condition, value: top.value, unit: top.unit }] : []
+  })
+}
+
 function toStretch(checkpoints: Checkpoint[]): Stretch {
   const first = at(checkpoints, 0)
   const last = at(checkpoints, checkpoints.length - 1)
@@ -31,12 +56,13 @@ function toStretch(checkpoints: Checkpoint[]): Stretch {
     startMile: first.window_start_mile,
     endMile: last.window_end_mile,
     checkpoints,
+    driverMax: maxPerDriver(checkpoints, [...first.risk.drivers].sort()),
     worst,
   }
 }
 
 /**
- * Consecutive checkpoints of equal level become one stretch. A modelled HOS stop sits between
+ * Consecutive checkpoints with the same level and driving conditions become one stretch. A modelled HOS stop sits between
  * the checkpoints either side of its mile and splits a stretch that would otherwise span it.
  */
 export function buildItinerary(route: Route): ItineraryItem[] {
@@ -57,7 +83,7 @@ export function buildItinerary(route: Route): ItineraryItem[] {
       closeRun()
       items.push({ kind: 'stop', ...stop })
     }
-    if (run.length && at(run, 0).risk.level !== checkpoint.risk.level) {
+    if (run.length && stretchKey(at(run, 0)) !== stretchKey(checkpoint)) {
       closeRun()
     }
     run.push(checkpoint)

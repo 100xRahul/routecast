@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson'
-import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
+import type { LngLatBoundsLike, Map as MapLibreMap, MapMouseEvent, PaddingOptions } from 'maplibre-gl'
 
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { frameTimeMs } from '../../lib/frames'
@@ -29,12 +29,33 @@ export interface MapHandlers {
 }
 
 const FOCUS_MIN_ZOOM = 9
+const FIT_MAX_ZOOM = 12
+const FIRST_FIT_MS = 900
+const REFIT_MS = 400
+
+function routeBounds(route: Route): LngLatBoundsLike {
+  let west = Infinity
+  let south = Infinity
+  let east = -Infinity
+  let north = -Infinity
+  for (const [lon, lat] of route.geometry.coordinates) {
+    west = Math.min(west, lon)
+    east = Math.max(east, lon)
+    south = Math.min(south, lat)
+    north = Math.max(north, lat)
+  }
+  return [
+    [west, south],
+    [east, north],
+  ]
+}
 
 export class MapController {
   private plan: PlanResponse | null = null
   private selectedId: string | null = null
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: number | null = null
+  private padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
   private overlay: HeatmapOverlay
   private readonly unsubscribe: () => void
 
@@ -140,15 +161,31 @@ export class MapController {
     if (plan) {
       this.map.resize()
       const { west, south, east, north } = plan.corridor.bounds
-      this.map.fitBounds(
+      this.fit(
         [
           [west, south],
           [east, north],
         ],
-        { padding: 56, duration: 900, maxZoom: 12 },
+        FIRST_FIT_MS,
       )
     }
     this.onHour(playback.hour)
+  }
+
+  private fit(bounds: LngLatBoundsLike, duration: number): void {
+    this.map.fitBounds(bounds, { padding: this.padding, duration, maxZoom: FIT_MAX_ZOOM })
+  }
+
+  /** Called when the UI covering the map changes; refits the selected route without touching selection. */
+  setPadding(padding: PaddingOptions): void {
+    const same = (Object.keys(padding) as (keyof PaddingOptions)[]).every(
+      (side) => padding[side] === this.padding[side],
+    )
+    this.padding = padding
+    const route = this.route
+    if (!same && route) {
+      this.fit(routeBounds(route), REFIT_MS)
+    }
   }
 
   setSelected(routeId: string | null): void {
@@ -157,6 +194,10 @@ export class MapController {
     }
     this.selectedId = routeId
     this.applySelection()
+    const route = this.route
+    if (route) {
+      this.fit(routeBounds(route), REFIT_MS)
+    }
     this.onHour(playback.hour)
   }
 

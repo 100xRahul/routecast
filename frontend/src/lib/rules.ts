@@ -1,43 +1,38 @@
-import type { RiskLevel } from '../api/types'
-import { formatInt } from './format'
+import type { LoadRule, RiskCondition, RuleBand, RulesResponse } from '../api/types'
+import { formatInt, formatNumber } from './format'
+import { LEVEL_LABEL } from './risk'
 
 /*
- * Plain-language mirror of docs/SPEC.md section 7 for help text. Classification itself only
- * happens in the backend; nothing here decides a level.
+ * Wording for thresholds the API returns from GET /api/rules. Nothing here decides a level;
+ * the backend classifies and these helpers only describe its bands.
  */
 
-export interface ThresholdRow {
-  level: RiskLevel
-  wind: string
-  rain: string
-  snow: string
+const DECIMALS: Record<RiskCondition, number> = { wind: 0, rain: 2, snow: 1 }
+
+const edge = (value: number, condition: RiskCondition) => formatNumber(value, DECIMALS[condition])
+
+export function bandText(band: RuleBand, condition: RiskCondition): string {
+  if (band.to === null) {
+    return `${edge(band.from, condition)} or more`
+  }
+  if (band.from === 0) {
+    return band.to_inclusive ? `Up to ${edge(band.to, condition)}` : `Under ${edge(band.to, condition)}`
+  }
+  return `${edge(band.from, condition)} ${band.to_inclusive ? 'to' : 'to under'} ${edge(band.to, condition)}`
 }
 
-export const THRESHOLD_ROWS: readonly ThresholdRow[] = [
-  { level: 'low', wind: 'Under 25', rain: 'Under 0.10', snow: 'Under 0.5' },
-  { level: 'moderate', wind: '25 to under 35', rain: '0.10 to under 0.25', snow: '0.5 to under 1.0' },
-  { level: 'high', wind: '35 to under 45', rain: '0.25 to under 0.50', snow: '1.0 to under 2.0' },
-  { level: 'severe', wind: '45 to under 55', rain: '0.50 to 1.00', snow: '2.0 to 3.0' },
-  { level: 'no_travel', wind: '55 or more', rain: 'Over 1.00', snow: 'Over 3.0' },
-]
+export const appliedLoadRules = (rules: RulesResponse): LoadRule[] =>
+  rules.load_rules.filter((rule) => rule.applies)
 
-export interface LoadRule {
-  aboveLb: number
-  fromMph: number
-  toMph: number
-  result: 'Severe' | 'No Travel'
-}
-
-export const LOAD_RULES: readonly LoadRule[] = [
-  { aboveLb: 40_000, fromMph: 35, toMph: 44, result: 'Severe' },
-  { aboveLb: 30_000, fromMph: 45, toMph: 54, result: 'No Travel' },
-]
-
-export const loadRulesFor = (loadLb: number): LoadRule[] => LOAD_RULES.filter((rule) => loadLb > rule.aboveLb)
+const windRange = (rule: LoadRule) =>
+  `sustained wind from ${formatNumber(rule.wind_from_mph, 0)} to under ${formatNumber(rule.wind_to_mph, 0)} mph is ${LEVEL_LABEL[rule.level]}`
 
 export const loadRuleSentence = (rule: LoadRule): string =>
-  `Above ${formatInt(rule.aboveLb)} lb, wind of ${rule.fromMph.toString()} to ${rule.toMph.toString()} mph counts as ${rule.result}.`
+  `Because cargo is above ${formatInt(rule.cargo_above_lb)} lb, ${windRange(rule)}.`
 
-/** The load rule that can raise a wind of this speed, if any. */
-export const loadRuleForWind = (windMph: number): LoadRule | undefined =>
-  LOAD_RULES.find((rule) => windMph >= rule.fromMph && windMph < rule.toMph + 1)
+export const firedRuleSentence = (rule: LoadRule, cargoLb: number): string =>
+  `Load rule applied: cargo ${formatInt(cargoLb)} lb is above ${formatInt(rule.cargo_above_lb)} lb, so ${windRange(rule)}.`
+
+/** The applicable load rule whose wind range holds this speed. */
+export const loadRuleForWind = (rules: RulesResponse, windMph: number): LoadRule | undefined =>
+  appliedLoadRules(rules).find((rule) => windMph >= rule.wind_from_mph && windMph < rule.wind_to_mph)

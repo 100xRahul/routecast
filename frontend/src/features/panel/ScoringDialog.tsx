@@ -1,11 +1,68 @@
 import { X } from 'lucide-react'
 import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from 'react-aria-components'
 
+import { useRules } from '../../api/hooks'
+import type { RiskCondition, RiskLevel, RulesResponse } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { RiskLabel } from '../../components/ui/RiskLabel'
-import { LOAD_RULES, loadRuleSentence, THRESHOLD_ROWS } from '../../lib/rules'
+import { appliedLoadRules, bandText, loadRuleSentence } from '../../lib/rules'
 
-export function ScoringDialog() {
+const CONDITIONS: { id: RiskCondition; name: string }[] = [
+  { id: 'wind', name: 'Sustained wind' },
+  { id: 'rain', name: 'Rain' },
+  { id: 'snow', name: 'Snowfall rate' },
+]
+
+function cell(rules: RulesResponse, condition: RiskCondition, level: RiskLevel) {
+  const band = rules.conditions[condition].bands.find((candidate) => candidate.level === level)
+  if (!band) {
+    return <span className="text-ink-3">None</span>
+  }
+  return (
+    <>
+      {bandText(band, condition)}
+      {band.load_rule ? <span className="block text-ink-2">Load rule</span> : null}
+    </>
+  )
+}
+
+function Table({ rules }: { rules: RulesResponse }) {
+  return (
+    <table className="w-full text-small">
+      <caption className="sr-only">Thresholds for each risk level</caption>
+      <thead>
+        <tr className="text-left text-ink-2">
+          <th scope="col" className="py-1 font-medium">
+            Level
+          </th>
+          {CONDITIONS.map(({ id, name }) => (
+            <th key={id} scope="col" className="py-1 pr-2 font-medium">
+              {name} ({rules.conditions[id].unit})
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rules.levels.map((level) => (
+          <tr key={level} className="border-t border-line align-top">
+            <th scope="row" className="py-1.5 pr-2 text-left font-normal">
+              <RiskLabel level={level} />
+            </th>
+            {CONDITIONS.map(({ id }) => (
+              <td key={id} className="py-1.5 pr-2 tabular-nums">
+                {cell(rules, id, level)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+export function ScoringDialog({ loadWeightLb }: { loadWeightLb: number | null }) {
+  const { data: rules, isError } = useRules(loadWeightLb)
+  const applied = rules ? appliedLoadRules(rules) : []
   return (
     <DialogTrigger>
       <Button variant="secondary">How risk is scored</Button>
@@ -21,7 +78,12 @@ export function ScoringDialog() {
                   <Heading slot="title" className="text-heading font-semibold">
                     How risk is scored
                   </Heading>
-                  <Button variant="quiet" aria-label="Close" className="size-9 shrink-0 px-0" onPress={close}>
+                  <Button
+                    variant="quiet"
+                    aria-label="Close"
+                    className="size-11 shrink-0 px-0"
+                    onPress={close}
+                  >
                     <X size={16} strokeWidth={1.5} aria-hidden="true" />
                   </Button>
                 </div>
@@ -29,49 +91,21 @@ export function ScoringDialog() {
                   Each checkpoint takes the highest level of wind, rain and snow forecast for the hour you
                   reach it. Wind is the sustained speed; gusts are shown for context only.
                 </p>
-                <table className="w-full text-small">
-                  <caption className="sr-only">Thresholds for each risk level</caption>
-                  <thead>
-                    <tr className="text-left text-ink-2">
-                      <th scope="col" className="py-1 font-medium">
-                        Level
-                      </th>
-                      <th scope="col" className="py-1 font-medium">
-                        Wind (mph)
-                      </th>
-                      <th scope="col" className="py-1 font-medium">
-                        Rain (in/hr)
-                      </th>
-                      <th scope="col" className="py-1 font-medium">
-                        Snow (in/hr)
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {THRESHOLD_ROWS.map((row) => (
-                      <tr key={row.level} className="border-t border-line">
-                        <th scope="row" className="py-1.5 pr-2 text-left font-normal">
-                          <RiskLabel level={row.level} />
-                        </th>
-                        <td className="py-1.5 pr-2 tabular-nums">{row.wind}</td>
-                        <td className="py-1.5 pr-2 tabular-nums">{row.rain}</td>
-                        <td className="py-1.5 tabular-nums">{row.snow}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div className="space-y-1">
-                  <p className="font-medium">Load rules for wind</p>
-                  <ul className="space-y-0.5 text-small">
-                    {LOAD_RULES.map((rule) => (
-                      <li key={rule.aboveLb}>{loadRuleSentence(rule)}</li>
-                    ))}
-                    <li>Wind of 55 mph or more is No Travel for any load.</li>
-                  </ul>
-                  <p className="text-small text-ink-2">
-                    Weight limits apply to cargo weight, not gross vehicle weight.
-                  </p>
-                </div>
+                {rules ? <Table rules={rules} /> : null}
+                {isError ? <p role="alert">The scoring table could not be loaded. Try again later.</p> : null}
+                {applied.length ? (
+                  <div className="space-y-1">
+                    <p className="font-medium">Load rules for this cargo</p>
+                    <ul className="space-y-0.5 text-small">
+                      {applied.map((rule) => (
+                        <li key={rule.cargo_above_lb}>{loadRuleSentence(rule)}</li>
+                      ))}
+                    </ul>
+                    <p className="text-small text-ink-2">
+                      Weight limits apply to cargo weight, not gross vehicle weight.
+                    </p>
+                  </div>
+                ) : null}
                 <p className="text-small text-ink-2">
                   Routes are ranked by No Travel miles, then Severe miles, then High miles, then average risk,
                   then trip time. No Travel is modelled weather risk, not a legal prohibition or official

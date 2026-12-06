@@ -40,7 +40,7 @@ function RailMark({ kind }: { kind: Props['kind'] }) {
       {kind === 'origin' ? (
         <>
           <i className="absolute top-[37px] left-1 size-3 rounded-full border-[3px] border-ink bg-surface" />
-          <i className="absolute top-[52px] -bottom-[48px] left-[9px] border-l-2 border-dotted border-control" />
+          <i className="absolute top-[52px] -bottom-[72px] left-[9px] border-l-2 border-dotted border-control" />
         </>
       ) : (
         <i className="absolute top-[34px] left-[3px] block size-3.5 rounded-t-full rounded-br-full bg-ink [transform:rotate(45deg)_scale(0.85)]" />

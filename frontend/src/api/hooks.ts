@@ -19,6 +19,17 @@ export function useGeocode(query: string) {
   })
 }
 
+const RULES_STALE_MS = 60 * 60_000
+
+export function useRules(loadWeightLb: number | null) {
+  return useQuery({
+    queryKey: ['rules', loadWeightLb],
+    queryFn: ({ signal }) => api.rules(loadWeightLb, signal),
+    staleTime: RULES_STALE_MS,
+    placeholderData: (previous) => previous,
+  })
+}
+
 export function usePlan(onSuccess: (plan: PlanResponse) => void) {
   const controller = useRef<AbortController | null>(null)
   const mutation = useMutation({

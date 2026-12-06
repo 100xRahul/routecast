@@ -5,3 +5,28 @@ export interface SnapRequest {
   name: SnapName
   nonce: number
 }
+
+const PEEK_PX = 112
+const HALF_SHARE = 0.52
+export const FULL_GAP_PX = 48
+
+export interface Viewport {
+  width: number
+  height: number
+  safeBottom: number
+}
+
+/** Visible sheet height in px at each snap, so camera padding matches what the sheet covers. */
+export function snapHeights({ height, safeBottom }: Viewport): Record<SnapName, number> {
+  return {
+    peek: PEEK_PX + safeBottom,
+    half: Math.round(height * HALF_SHARE),
+    full: height - FULL_GAP_PX,
+  }
+}
+
+/** react-modal-sheet reads values in (0, 1] as shares of the sheet and larger ones as px. */
+export function snapPoints(viewport: Viewport): number[] {
+  const heights = snapHeights(viewport)
+  return [0, heights.peek, heights.half / heights.full, 1]
+}

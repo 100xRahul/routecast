@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatTimeRange, formatUtcOffset, formatWhen, formatZoneName } from './time'
+import {
+  formatDayHeader,
+  formatEtaRange,
+  formatFullWhen,
+  formatTimeRange,
+  formatUtcOffset,
+  formatWhen,
+  formatZoneName,
+} from './time'
 
 const DENVER = 'America/Denver'
 const CHICAGO = 'America/Chicago'
@@ -54,6 +62,27 @@ describe('formatTimeRange', () => {
   it('names both days when the range crosses midnight', () => {
     expect(formatTimeRange('2026-12-08T06:40:00Z', '2026-12-08T07:25:00Z', DENVER)).toBe(
       'Mon 11:40 PM to Tue 12:25 AM MST',
+    )
+  })
+})
+
+describe('full dates', () => {
+  it('writes weekday, date, clock and zone in the origin zone', () => {
+    expect(formatFullWhen('2026-12-07T12:00:00Z', CHICAGO)).toBe('Mon Dec 7, 6:00 AM CST')
+    expect(formatDayHeader('2026-12-08T05:00:00Z', CHICAGO)).toBe('Monday, Dec 7')
+  })
+})
+
+describe('formatEtaRange', () => {
+  it('keeps both zone abbreviations when the stretch crosses a zone line', () => {
+    expect(formatEtaRange('2026-12-08T15:20:00Z', CHICAGO, '2026-12-08T18:05:00Z', DENVER)).toBe(
+      '9:20 AM CST to 11:05 AM MST',
+    )
+  })
+
+  it('collapses to one range inside a zone', () => {
+    expect(formatEtaRange('2026-12-08T15:20:00Z', CHICAGO, '2026-12-08T16:05:00Z', CHICAGO)).toBe(
+      '9:20–10:05 AM CST',
     )
   })
 })

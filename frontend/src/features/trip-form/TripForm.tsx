@@ -5,6 +5,7 @@ import type { PlanRequest } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Tip } from '../../components/ui/Tip'
 import { useMediaQuery } from '../../lib/useMediaQuery'
+import { currentLocalText } from './departure'
 import { DepartureField } from './DepartureField'
 import { OptionsSection } from './OptionsSection'
 import { PlaceField } from './PlaceField'
@@ -14,9 +15,8 @@ import { WeightField } from './WeightField'
 interface Props {
   values: TripFormValues
   onChange: (values: TripFormValues) => void
-  onSubmit: (request: PlanRequest) => void
+  onSubmit: (request: PlanRequest, keyboard: boolean) => void
   serverErrors: FieldErrors
-  pending: boolean
   departureFocus: boolean
   onDepartureFocused: () => void
 }
@@ -26,18 +26,20 @@ export function TripForm({
   onChange,
   onSubmit,
   serverErrors,
-  pending,
   departureFocus,
   onDepartureFocused,
 }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const id = useId()
   const [clientErrors, setClientErrors] = useState<FieldErrors | null>(null)
-  const roomy = useMediaQuery('(min-width: 640px)')
+  const roomy = useMediaQuery('(min-width: 768px)')
   const errors = { ...serverErrors, ...clientErrors }
 
   const set = (patch: Partial<TripFormValues>) => {
-    const next = { ...values, ...patch }
+    const zone = patch.origin?.timezone
+    const fillDeparture =
+      zone && values.departureLocal === '' ? { departureLocal: currentLocalText(zone) } : {}
+    const next = { ...values, ...patch, ...fillDeparture }
     onChange(next)
     if (clientErrors) {
       setClientErrors(validateTrip(next, Date.now()))
@@ -50,7 +52,11 @@ export function TripForm({
     setClientErrors(found)
     const request = toPlanRequest(values)
     if (request && Object.keys(found).length === 0) {
-      onSubmit(request)
+      onSubmit(
+        request,
+        form.current?.contains(document.activeElement) === true &&
+          Boolean(document.activeElement?.matches(':focus-visible')),
+      )
       return
     }
     requestAnimationFrame(() => {
@@ -63,39 +69,39 @@ export function TripForm({
       <h2 id={`${id}-title`} className="sr-only">
         Trip details
       </h2>
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1 space-y-3">
-          <PlaceField
-            kind="origin"
-            label="Origin"
-            value={values.origin}
-            onChange={(origin) => {
-              set({ origin })
-            }}
-            error={errors.origin}
-          />
-          <PlaceField
-            kind="destination"
-            label="Destination"
-            value={values.destination}
-            onChange={(destination) => {
-              set({ destination })
-            }}
-            error={errors.destination}
-          />
+      <div>
+        <PlaceField
+          kind="origin"
+          label="Origin"
+          value={values.origin}
+          onChange={(origin) => {
+            set({ origin })
+          }}
+          error={errors.origin}
+        />
+        <div className="relative z-10 -my-1.5 flex justify-end">
+          <Tip label="Swap origin and destination">
+            <Button
+              variant="secondary"
+              aria-label="Swap origin and destination"
+              className="size-9 bg-surface px-0"
+              onPress={() => {
+                set({ origin: values.destination, destination: values.origin })
+              }}
+            >
+              <ArrowUpDown size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Button>
+          </Tip>
         </div>
-        <Tip label="Swap origin and destination">
-          <Button
-            variant="quiet"
-            aria-label="Swap origin and destination"
-            className="size-11 shrink-0 self-center px-0"
-            onPress={() => {
-              set({ origin: values.destination, destination: values.origin })
-            }}
-          >
-            <ArrowUpDown size={16} strokeWidth={1.5} aria-hidden="true" />
-          </Button>
-        </Tip>
+        <PlaceField
+          kind="destination"
+          label="Destination"
+          value={values.destination}
+          onChange={(destination) => {
+            set({ destination })
+          }}
+          error={errors.destination}
+        />
       </div>
       <DepartureField
         value={values.departureLocal}
@@ -126,11 +132,11 @@ export function TripForm({
         }}
       />
       <div>
-        <Button type="submit" variant="primary" size="lg" className="w-full" isDisabled={pending}>
+        <Button type="submit" variant="primary" size="lg" className="w-full">
           Plan routes
         </Button>
         <p className="mt-2 text-small text-ink-3">
-          Plan while parked. RouteCast is not turn-by-turn navigation. Place search covers the United States.
+          Plan while parked. RouteCast is not turn-by-turn navigation.
         </p>
       </div>
     </form>

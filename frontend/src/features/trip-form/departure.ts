@@ -29,3 +29,10 @@ export function departureWindow(timeZone: string): { min: ZonedDateTime; max: Zo
   const current = now(timeZone)
   return { min: current.subtract({ hours: 1 }), max: current.add({ days: 7 }) }
 }
+
+/** The current time at the origin as wall-clock text, rounded up to a whole minute. */
+export function currentLocalText(timeZone: string, addHours = 0): string {
+  const current = now(timeZone)
+  const rounded = current.second > 0 || current.millisecond > 0 ? current.add({ minutes: 1 }) : current
+  return toLocalText(rounded.add({ hours: addHours }))
+}

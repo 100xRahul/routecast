@@ -1,0 +1,135 @@
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { type CSSProperties, type ReactNode, useState } from 'react'
+
+import { Button } from '../../components/ui/Button'
+import { useElementHeight } from '../../lib/useElementHeight'
+import { type CameraPadding, type LayoutMode } from './layout'
+import { PhoneSheet } from './PhoneSheet'
+import { snapHeights, type SnapName, type SnapRequest } from './snap'
+import { usePanelCollapsed } from './usePanelCollapsed'
+import { useViewport } from './useViewport'
+
+const DESKTOP_PANEL_PX = 400
+const TABLET_PANEL_PX = 340
+const TABLET_PANEL_SHARE = 0.42
+const EDGE_PX = 24
+
+interface Props {
+  layout: LayoutMode
+  snapRequest: SnapRequest | null
+  renderMap: (padding: CameraPadding) => ReactNode
+  renderPanel: (snap: SnapName | null) => ReactNode
+  renderDock: (snap: SnapName | null) => ReactNode
+  strip: ReactNode
+}
+
+function WidePanel({
+  tablet,
+  collapsed,
+  onToggle,
+  strip,
+  children,
+}: {
+  tablet: boolean
+  collapsed: boolean
+  onToggle: () => void
+  strip: ReactNode
+  children: ReactNode
+}) {
+  const width = tablet ? 'w-[min(340px,42vw)]' : 'w-[400px]'
+  return (
+    <>
+      <aside
+        aria-label="Trip panel"
+        hidden={collapsed}
+        className={`absolute inset-y-0 left-0 z-10 flex ${width} flex-col border-r border-line bg-surface`}
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {strip}
+      </aside>
+      {tablet ? (
+        <Button
+          variant="secondary"
+          aria-label={collapsed ? 'Show trip panel' : 'Hide trip panel'}
+          aria-expanded={!collapsed}
+          className={`absolute top-3 z-20 size-11 bg-surface px-0 shadow-float ${collapsed ? 'left-3' : 'left-[min(352px,calc(42vw+12px))]'}`}
+          onPress={onToggle}
+        >
+          {collapsed ? (
+            <PanelLeftOpen size={16} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <PanelLeftClose size={16} strokeWidth={1.5} aria-hidden="true" />
+          )}
+        </Button>
+      ) : null}
+    </>
+  )
+}
+
+export function Shell({ layout, snapRequest, renderMap, renderPanel, renderDock, strip }: Props) {
+  const viewport = useViewport()
+  const [snap, setSnap] = useState<SnapName>('full')
+  const [collapsed, setCollapsed] = usePanelCollapsed()
+  const [dockHeight, dockRef] = useElementHeight()
+  const phone = layout === 'phone'
+  const panelPx =
+    layout === 'desktop' ? DESKTOP_PANEL_PX : Math.min(TABLET_PANEL_PX, viewport.width * TABLET_PANEL_SHARE)
+  const hiddenPanel = layout === 'tablet' && collapsed
+  const leftInset = phone || hiddenPanel ? 0 : panelPx
+
+  const padding: CameraPadding = phone
+    ? {
+        top: 56,
+        right: EDGE_PX,
+        left: EDGE_PX,
+        bottom: snapHeights(viewport)[snap] + dockHeight + 16,
+      }
+    : { top: 56, right: EDGE_PX, left: leftInset + (hiddenPanel ? 56 : 32), bottom: dockHeight + EDGE_PX }
+
+  return (
+    <div className="relative h-dvh overflow-hidden bg-canvas">
+      <div
+        className="absolute inset-0"
+        style={
+          {
+            '--dock-h': `${dockHeight.toString()}px`,
+            '--panel-w': `${leftInset.toString()}px`,
+          } as CSSProperties
+        }
+      >
+        {renderMap(padding)}
+      </div>
+      {phone ? (
+        <PhoneSheet
+          dock={renderDock}
+          dockRef={dockRef}
+          strip={strip}
+          snapRequest={snapRequest}
+          onSnap={setSnap}
+        >
+          {renderPanel(snap)}
+        </PhoneSheet>
+      ) : (
+        <>
+          <WidePanel
+            tablet={layout === 'tablet'}
+            collapsed={hiddenPanel}
+            strip={strip}
+            onToggle={() => {
+              setCollapsed(!collapsed)
+            }}
+          >
+            {renderPanel(null)}
+          </WidePanel>
+          <div
+            ref={dockRef}
+            className="absolute right-0 bottom-0 z-10 border-t border-line bg-surface"
+            style={{ left: leftInset }}
+          >
+            {renderDock(null)}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

@@ -1,17 +1,30 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Checkpoint, RestStop, RiskLevel, Route } from '../api/types'
+import type { Checkpoint, RestStop, RiskCondition, RiskLevel, Route } from '../api/types'
 import { buildItinerary, firstAtOrAbove } from './stretches'
 
 const LEVELS: RiskLevel[] = ['low', 'moderate', 'high', 'severe', 'no_travel']
 
-function checkpoint(index: number, level: RiskLevel, score = LEVELS.indexOf(level)): Checkpoint {
+function checkpoint(
+  index: number,
+  level: RiskLevel,
+  score = LEVELS.indexOf(level),
+  drivers: RiskCondition[] = [],
+  wind = 0,
+): Checkpoint {
   return {
     index,
     mile: index * 25,
     window_start_mile: index * 25 - 12.5,
     window_end_mile: index * 25 + 12.5,
-    risk: { level, level_index: LEVELS.indexOf(level), score, summary: `${level} ${index.toString()}` },
+    risk: {
+      level,
+      level_index: LEVELS.indexOf(level),
+      score,
+      drivers,
+      factors: [{ condition: 'wind', value: wind, unit: 'mph' }],
+      summary: `${level} ${index.toString()}`,
+    },
   } as Checkpoint
 }
 
@@ -51,6 +64,22 @@ describe('buildItinerary', () => {
     r.checkpoints[1] = checkpoint(1, 'high', 2.8)
     const [stretch] = buildItinerary(r)
     expect(stretch?.kind === 'stretch' && stretch.worst.index).toBe(1)
+  })
+})
+
+describe('drivers', () => {
+  it('starts a new stretch when the cause changes at the same level', () => {
+    const r = route(['high', 'high', 'high'])
+    r.checkpoints = [
+      checkpoint(0, 'high', 2, ['wind'], 36),
+      checkpoint(1, 'high', 2, ['wind'], 40),
+      checkpoint(2, 'high', 2, ['snow']),
+    ]
+    const items = buildItinerary(r)
+    expect(items).toHaveLength(2)
+    expect(items[0]?.kind === 'stretch' && items[0].driverMax).toEqual([
+      { condition: 'wind', value: 40, unit: 'mph' },
+    ])
   })
 })
 

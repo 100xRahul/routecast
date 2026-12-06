@@ -23,12 +23,3 @@ export function formatDuration(seconds: number): string {
   }
   return `${h.toString()} h ${m.toString().padStart(2, '0')} m`
 }
-
-/** Next full hour from `now`, as `YYYY-MM-DDTHH:00` in the browser's zone. */
-export function nextFullHourLocal(now: Date = new Date()): string {
-  const d = new Date(now)
-  d.setMinutes(0, 0, 0)
-  d.setHours(d.getHours() + 1)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear().toString()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`
-}

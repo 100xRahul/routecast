@@ -6,6 +6,7 @@ import type {
   HeatmapResponse,
   PlanRequest,
   PlanResponse,
+  RulesResponse,
 } from './types'
 
 export class ApiError extends Error {
@@ -68,6 +69,11 @@ function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Prom
 export const api = {
   geocode: (query: string, signal: AbortSignal) =>
     request<GeocodeResponse>(`/api/geocode?q=${encodeURIComponent(query)}`, { signal }),
+  rules: (loadWeightLb: number | null, signal: AbortSignal) =>
+    request<RulesResponse>(
+      loadWeightLb === null ? '/api/rules' : `/api/rules?load_weight_lb=${loadWeightLb.toString()}`,
+      { signal },
+    ),
   plan: (payload: PlanRequest, signal?: AbortSignal) => postJson<PlanResponse>('/api/plan', payload, signal),
   heatmap: (payload: HeatmapRequest, signal?: AbortSignal) =>
     postJson<HeatmapResponse>('/api/heatmap', payload, signal),

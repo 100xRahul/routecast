@@ -20,9 +20,16 @@ import {
   Text,
 } from 'react-aria-components'
 
+import { Button } from '../../components/ui/Button'
 import { ERROR, HELP, LABEL } from '../../components/ui/field'
 import { formatZoneName } from '../../lib/time'
-import { type DepartureValue, departureWindow, toDepartureValue, toLocalText } from './departure'
+import {
+  currentLocalText,
+  type DepartureValue,
+  departureWindow,
+  toDepartureValue,
+  toLocalText,
+} from './departure'
 
 interface Props {
   value: string
@@ -34,11 +41,20 @@ interface Props {
 }
 
 const WINDOW_TEXT = 'Allowed from 1 hour ago to 7 days ahead.'
+const SHORTCUTS = [
+  { label: 'Now', hours: 0 },
+  { label: '+1 h', hours: 1 },
+]
 
 export function DepartureField({ value, timeZone, onChange, error, wantsFocus, onFocused }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const picked = toDepartureValue(value, timeZone)
   const window = timeZone ? departureWindow(timeZone) : null
+  const zoneName =
+    timeZone && picked && 'offset' in picked ? formatZoneName(timeZone, picked.toDate().getTime()) : null
+  const helper = zoneName
+    ? `Wall-clock time at the origin: ${zoneName}. ${WINDOW_TEXT}`
+    : "Choose an origin first. Departure uses the origin's local time."
 
   useEffect(() => {
     if (wantsFocus) {
@@ -62,6 +78,7 @@ export function DepartureField({ value, timeZone, onChange, error, wantsFocus, o
       maxValue={window?.max}
       isInvalid={Boolean(error)}
       shouldCloseOnSelect={false}
+      isDisabled={!timeZone}
     >
       <Label className={LABEL}>Departure time at origin</Label>
       <Group className="flex h-11 items-center rounded-control border border-control bg-surface pr-1 pl-3 focus-within:border-focus focus-within:outline-2 focus-within:outline-focus invalid:border-danger">
@@ -84,11 +101,28 @@ export function DepartureField({ value, timeZone, onChange, error, wantsFocus, o
         <FieldError className={ERROR}>{error}</FieldError>
       ) : (
         <Text slot="description" className={HELP}>
-          {timeZone && picked && 'offset' in picked
-            ? `Wall-clock time at the origin: ${formatZoneName(timeZone, picked.toDate().getTime())}. ${WINDOW_TEXT}`
-            : `Wall-clock time at the origin. Choose an origin to see its time zone. ${WINDOW_TEXT}`}
+          {helper}
         </Text>
       )}
+      {timeZone ? (
+        <div className="mt-2 flex gap-2">
+          {SHORTCUTS.map((shortcut) => (
+            <Button
+              key={shortcut.label}
+              variant="secondary"
+              className="h-9"
+              onPress={() => {
+                onChange(currentLocalText(timeZone, shortcut.hours))
+              }}
+            >
+              {shortcut.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      <span role="status" className="sr-only">
+        {zoneName ? `Departure time is in ${zoneName}.` : ''}
+      </span>
       <Popover className="rounded-float border border-line bg-surface p-3 shadow-float">
         <Dialog className="outline-none">
           <Calendar className="w-64">
