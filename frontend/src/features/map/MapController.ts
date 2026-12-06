@@ -31,6 +31,10 @@ const FIRST_FIT_MS = 900
 const REFIT_MS = 400
 const HOT_INDEX = 3
 const MIN_WINDOW_PX = 120
+const CONTINENTAL_US: LngLatBoundsLike = [
+  [-125, 24.5],
+  [-66.9, 49.5],
+]
 
 function routeBounds(route: Route): LngLatBoundsLike {
   let west = Infinity
@@ -56,6 +60,7 @@ export class MapController {
   private hoverCheckpoint: { source: string; id: number } | null = null
   private padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
   private lastBearing = 0
+  private placed = false
   private overlay: HeatmapOverlay
   private readonly interactions: Interactions
   private readonly unsubscribe: () => void
@@ -122,7 +127,12 @@ export class MapController {
     this.hoverCheckpoint = null
     this.interactions.clearPopup()
     this.pushPlanSources()
-    if (plan) {
+    if (!plan) {
+      if (this.placed) {
+        this.fit(CONTINENTAL_US, REFIT_MS)
+      }
+    } else {
+      this.placed = true
       this.map.resize()
       const { west, south, east, north } = plan.corridor.bounds
       this.fit(
@@ -138,6 +148,7 @@ export class MapController {
 
   /** Padding that leaves no visible area makes MapLibre compute a NaN camera, so keep a minimum window. */
   private fit(bounds: LngLatBoundsLike, duration: number): void {
+    this.map.resize()
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
     const { top = 0, right = 0, bottom = 0, left = 0 } = this.padding
     const padding = {
@@ -157,8 +168,11 @@ export class MapController {
     )
     this.padding = padding
     const route = this.route
-    if (!same && route) {
-      this.fit(routeBounds(route), REFIT_MS)
+    if (!this.placed && !route) {
+      this.placed = true
+      this.fit(CONTINENTAL_US, 0)
+    } else if (!same) {
+      this.fit(route ? routeBounds(route) : CONTINENTAL_US, REFIT_MS)
     }
   }
 
