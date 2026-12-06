@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-/** Tracks an element's content width in px; attach the returned callback ref to it. */
+/** Tracks an element's border-box width in px, so its own padding cannot flip a decision made from it. */
 export function useElementWidth(): [number, (element: HTMLElement | null) => void] {
   const [width, setWidth] = useState(0)
   const ref = useCallback((element: HTMLElement | null) => {
@@ -8,10 +8,10 @@ export function useElementWidth(): [number, (element: HTMLElement | null) => voi
       return
     }
     const observer = new ResizeObserver(([entry]) => {
-      setWidth(entry?.contentRect.width ?? element.clientWidth)
+      setWidth(entry?.borderBoxSize[0]?.inlineSize ?? element.getBoundingClientRect().width)
     })
     observer.observe(element)
-    setWidth(element.clientWidth)
+    setWidth(element.getBoundingClientRect().width)
     return () => {
       observer.disconnect()
     }

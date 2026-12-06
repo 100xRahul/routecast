@@ -5,6 +5,7 @@ import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Toggle } from '../../components/ui/Toggle'
 import { useElementWidth } from '../../lib/useElementWidth'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
 import { FrameDetails, UseAsDeparture } from './FrameDetails'
 import { LayerControl } from './LayerControl'
@@ -64,12 +65,15 @@ function LoadError({ status }: { status: Status }) {
 }
 
 export function Timeline(props: Props) {
-  const { plan, route, condensed, mode, modes, status, heatmap } = props
+  const { plan, route, mode, modes, status, heatmap } = props
   const rules = useRules(plan.inputs.load_weight_lb)
   const play = usePlayLoop()
   const [width, sectionRef] = useElementWidth()
   const inline = width >= INLINE_MIN_PX
   const roomy = width >= ROOMY_MIN_PX
+  // Three stacked rows plus a sheet cannot fit a viewport this short (200% zoom, a phone on its side).
+  const short = useMediaQuery('(max-height: 479px)')
+  const condensed = props.condensed || (short && !inline)
   const frameDisplay = roomy ? 'label' : (inline && 'icon') || 'tall-icon'
   const load = plan.inputs.load_weight_lb
 

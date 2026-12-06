@@ -33,7 +33,7 @@ export function routeBounds(route: Route): LngLatBoundsLike {
   ]
 }
 
-/** Place names sit to the right of their pins, so the camera keeps room for the longest. */
+/** Place names and the estimated-position label sit to the right of their markers, so the camera keeps room for the longest. */
 export function endpointLabelRoom(plan: PlanResponse | null): number {
   if (!plan) {
     return 0
@@ -42,15 +42,9 @@ export function endpointLabelRoom(plan: PlanResponse | null): number {
     ...[plan.inputs.origin.label, plan.inputs.destination.label].map((label) =>
       textWidth(shortPlace(label), 600, ENDPOINT_TEXT_PX),
     ),
+    textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX),
   )
   return Math.ceil(widest) + ENDPOINT_LABEL_GAP_PX
-}
-
-/** The "Estimated position" label is centred under the chevron, which starts on the origin at the left edge. */
-export function estimatedLabelRoom(plan: PlanResponse | null): number {
-  return plan
-    ? Math.ceil(textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX) / 2) + ENDPOINT_LABEL_GAP_PX / 2
-    : 0
 }
 
 export function endpointPositions(plan: PlanResponse | null): Position[] {

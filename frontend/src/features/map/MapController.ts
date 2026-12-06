@@ -10,14 +10,7 @@ import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import { calloutSize, ensureCalloutImage } from './calloutImage'
 import { calloutAnchors, type ScreenView } from './callouts'
-import {
-  CONTINENTAL_US,
-  endpointLabelRoom,
-  endpointPositions,
-  estimatedLabelRoom,
-  hazardPositions,
-  routeBounds,
-} from './camera'
+import { CONTINENTAL_US, endpointLabelRoom, endpointPositions, hazardPositions, routeBounds } from './camera'
 import {
   calloutsCollection,
   checkpointsCollections,
@@ -174,10 +167,7 @@ export class MapController {
       right,
       bottom: Math.max(0, Math.min(bottom, height - top - MIN_WINDOW_PX)),
     }
-    padding.left = Math.max(
-      0,
-      Math.min(Math.max(left, estimatedLabelRoom(this.plan)), width - right - MIN_WINDOW_PX),
-    )
+    padding.left = Math.max(0, Math.min(left, width - right - MIN_WINDOW_PX))
     this.calloutsStale = true
     this.map.fitBounds(bounds, { padding, duration, maxZoom: FIT_MAX_ZOOM })
   }
