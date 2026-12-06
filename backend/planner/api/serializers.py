@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from typing import Any
 
 from rest_framework import serializers
@@ -19,6 +20,9 @@ MAX_LINES = 3
 MAX_LINE_VERTICES = 300
 MAX_SPAN_LON = 60.0
 MAX_SPAN_LAT = 40.0
+MAX_LAT = 85.0
+MAX_LON = 180.0
+MAX_TOTAL_LINE_MILES = 9000.0
 MAX_LABEL_CHARS = 200
 MIN_QUERY_CHARS = 3
 MAX_GEOCODE_LIMIT = 10
@@ -30,11 +34,11 @@ BAD_DEPARTURE_FORMAT = "Use the format YYYY-MM-DDTHH:MM (local time at the origi
 DEPARTURE_IN_GAP = "This local time does not exist at the origin (DST gap)."
 DEPARTURE_TOO_EARLY = "Departure cannot be more than 1 hour in the past."
 DEPARTURE_TOO_LATE = "Departure must be within the next 7 days."
-BOUNDS_ORDER = "east and north must exceed west and south."
-BOUNDS_TOO_LARGE = (
-    f"Bounds may span at most {MAX_SPAN_LON:g} degrees of longitude "
-    f"and {MAX_SPAN_LAT:g} degrees of latitude."
+VERTEX_OUT_OF_RANGE = (
+    "Each vertex must be [lon, lat] with lat within 85 degrees and lon within 180."
 )
+LINES_TOO_LONG = "The lines may total at most 9,000 miles."
+SPAN_TOO_LARGE = "The lines may span at most 60 degrees of longitude and 40 of latitude."
 NOT_ON_THE_HOUR = "start_utc must be on the hour."
 
 
@@ -114,31 +118,20 @@ class PlanRequestSerializer(serializers.Serializer[dict[str, Any]]):
         )
 
 
-class BoundsSerializer(serializers.Serializer[dict[str, float]]):
-    west = serializers.FloatField(min_value=-180, max_value=180)
-    south = serializers.FloatField(min_value=-90, max_value=90)
-    east = serializers.FloatField(min_value=-180, max_value=180)
-    north = serializers.FloatField(min_value=-90, max_value=90)
-
-    def validate(self, attrs: dict[str, float]) -> dict[str, float]:
-        if attrs["east"] <= attrs["west"] or attrs["north"] <= attrs["south"]:
-            raise serializers.ValidationError(BOUNDS_ORDER)
-        too_wide = attrs["east"] - attrs["west"] > MAX_SPAN_LON
-        too_tall = attrs["north"] - attrs["south"] > MAX_SPAN_LAT
-        if too_wide or too_tall:
-            raise serializers.ValidationError(BOUNDS_TOO_LARGE)
-        return attrs
-
-
 class LonLatField(serializers.ListField):
     child = serializers.FloatField()
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(min_length=2, max_length=2, **kwargs)
 
+    def to_internal_value(self, data: Any) -> list[float]:
+        lon, lat = super().to_internal_value(data)
+        if abs(lon) > MAX_LON or abs(lat) > MAX_LAT:
+            raise serializers.ValidationError(VERTEX_OUT_OF_RANGE)
+        return [lon, lat]
+
 
 class CorridorSerializer(serializers.Serializer[dict[str, Any]]):
-    bounds = BoundsSerializer()
     lines = serializers.ListField(
         child=serializers.ListField(
             child=LonLatField(), min_length=2, max_length=MAX_LINE_VERTICES
@@ -146,6 +139,16 @@ class CorridorSerializer(serializers.Serializer[dict[str, Any]]):
         min_length=1,
         max_length=MAX_LINES,
     )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        lines = [[(lat, lon) for lon, lat in line] for line in attrs["lines"]]
+        total_miles = sum(geo.haversine_miles(a, b) for line in lines for a, b in pairwise(line))
+        if total_miles > MAX_TOTAL_LINE_MILES:
+            raise serializers.ValidationError(LINES_TOO_LONG)
+        box = heatmap_grid.lines_bounds(lines)
+        if box.east - box.west > MAX_SPAN_LON or box.north - box.south > MAX_SPAN_LAT:
+            raise serializers.ValidationError(SPAN_TOO_LARGE)
+        return attrs
 
 
 class HeatmapRequestSerializer(serializers.Serializer[dict[str, Any]]):
@@ -160,9 +163,7 @@ class HeatmapRequestSerializer(serializers.Serializer[dict[str, Any]]):
 
     def to_request(self) -> HeatmapRequest:
         v = self.validated_data
-        b = v["corridor"]["bounds"]
         return HeatmapRequest(
-            bounds=heatmap_grid.Bounds(b["west"], b["south"], b["east"], b["north"]),
             lines=[[(lat, lon) for lon, lat in line] for line in v["corridor"]["lines"]],
             start_utc=v["start_utc"],
             load_weight_lb=v["load_weight_lb"],

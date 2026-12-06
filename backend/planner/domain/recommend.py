@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .timeutil import round_seconds
+
 CRITERIA: tuple[str, ...] = (
     "no_travel_miles",
     "severe_miles",
@@ -15,12 +17,12 @@ SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
 
 NO_TRAVEL_ADVISORY = (
-    "Every route crosses No-Travel conditions. Delay departure — use the forecast slider "
-    "to find a safer window."
+    "Every route crosses No Travel conditions at this departure time. The forecast timeline "
+    "shows when conditions ease; plan again with a later departure."
 )
 SEVERE_ADVISORY = (
-    "Every route crosses Severe or worse weather. Consider delaying departure — use the forecast "
-    "slider to find a safer window."
+    "Every route crosses Severe weather at this departure time. The forecast timeline "
+    "shows when conditions ease; consider a later departure."
 )
 
 
@@ -60,7 +62,7 @@ def ranking_key(m: RouteMetrics) -> tuple[float, ...]:
         round(m.severe_miles, 1),
         round(m.high_miles, 1),
         round(m.average_risk, 3),
-        round(m.trip_time_s),
+        round_seconds(m.trip_time_s),
         m.provider_rank,
     )
 
@@ -75,7 +77,7 @@ def _duration_text(seconds: float) -> str:
 
 def _detail(criterion: str, loser: RouteMetrics, winner: RouteMetrics) -> str:
     miles = {
-        "no_travel_miles": ("No-Travel", loser.no_travel_miles, winner.no_travel_miles),
+        "no_travel_miles": ("No Travel", loser.no_travel_miles, winner.no_travel_miles),
         "severe_miles": ("Severe", loser.severe_miles, winner.severe_miles),
         "high_miles": ("High", loser.high_miles, winner.high_miles),
     }
@@ -107,8 +109,8 @@ def _headline(winner: RouteMetrics, others: Sequence[RouteMetrics]) -> str:
         return f"{label} is the only truck route found."
     if winner.no_travel_miles > 0:
         return (
-            f"{label} has the least No-Travel exposure ({winner.no_travel_miles:.1f} mi) "
-            "but still crosses No-Travel conditions."
+            f"{label} has the least No Travel exposure ({winner.no_travel_miles:.1f} mi) "
+            "but still crosses No Travel conditions."
         )
     if winner.severe_miles > 0:
         return (
@@ -119,7 +121,7 @@ def _headline(winner: RouteMetrics, others: Sequence[RouteMetrics]) -> str:
     if same_weather:
         outcome = "is the fastest option; weather exposure is the same on all routes."
     elif any(m.no_travel_miles > 0 for m in others):
-        outcome = "avoids all No-Travel and Severe weather and is the safest option."
+        outcome = "avoids all No Travel and Severe weather and is the safest option."
     elif any(m.severe_miles > 0 for m in others):
         outcome = "avoids all Severe weather and is the safest option."
     return f"{label} {outcome}"
