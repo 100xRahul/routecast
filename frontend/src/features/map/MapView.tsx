@@ -6,6 +6,7 @@ import { useTheme } from '../../lib/theme'
 import type { HeatmapModeConfig } from '../heatmap/ramps'
 import type { CameraPadding } from '../shell/layout'
 import { type MapHandlers } from './interactions'
+import { carryOverlay } from './layers'
 import { MapController } from './MapController'
 import { BASEMAP_STYLE } from './mapTheme'
 const US_CENTER: [number, number] = [-98.35, 39.5]
@@ -124,7 +125,7 @@ export function MapView(props: Props) {
       const { heatmap: data, mode: current, heatmapVisible: visible } = latest.current
       controller.restyle(theme, data ?? null, current, visible)
     })
-    map.setStyle(BASEMAP_STYLE[theme])
+    map.setStyle(BASEMAP_STYLE[theme], { transformStyle: carryOverlay })
   }, [controller, theme])
 
   useEffect(() => {
