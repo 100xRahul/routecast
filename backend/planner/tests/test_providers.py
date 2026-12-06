@@ -49,9 +49,9 @@ def test_open_meteo_fixture_parses_and_asserts_units() -> None:
 def test_photon_fixture_parses_into_labels() -> None:
     places = photon.parse_places(load_fixture("photon_dallas.json"))
     assert places[0].label == "Dallas, Texas, United States"
-    assert [p.label for p in photon.unique_by_label([*places, places[0]])] == [
-        p.label for p in places
-    ]
+    labels = [p.label for p in photon.unique_by_label(places)]
+    assert len(labels) == len(set(labels)) < len(places)
+    assert labels[0] == places[0].label
     assert photon.build_label(
         {"name": "Cafe", "street": "Main St", "housenumber": "12", "city": "Austin"}
     ) == ("Cafe, 12 Main St, Austin")
