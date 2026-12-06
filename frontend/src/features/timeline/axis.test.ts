@@ -1,25 +1,40 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Route } from '../../api/types'
-import { axisLabels, trackMarks } from './axis'
+import { axisLabels, type Run, shapedRuns, SPAN_HOURS, trackMarks } from './axis'
 
 describe('axisLabels', () => {
-  it('puts a weekday at each local midnight and drops the major beside it', () => {
+  it('puts a weekday at each local midnight', () => {
     // 2026-12-07 18:00 UTC is 12:00 CST, so local midnight is 12 h in and the next at 36 h.
-    const labels = axisLabels('2026-12-07T18:00:00Z', 'America/Chicago')
+    const labels = axisLabels('2026-12-07T18:00:00Z', 'America/Chicago', 650)
     expect(labels.filter((l) => !l.text.startsWith('+')).map((l) => [l.hour, l.text])).toEqual([
       [12, 'Tue'],
       [36, 'Wed'],
     ])
-    expect(labels.filter((l) => l.text.startsWith('+')).map((l) => l.text)).toEqual([
-      '+0 h',
-      '+6 h',
-      '+18 h',
-      '+24 h',
-      '+30 h',
-      '+42 h',
-      '+48 h',
-    ])
+  })
+
+  it('never lets labels touch or leave the track, at any width or departure hour', () => {
+    for (const trackPx of [200, 262, 290, 340, 650, 900]) {
+      for (let hour = 0; hour < 24; hour++) {
+        const start = `2026-12-07T${hour.toString().padStart(2, '0')}:00:00Z`
+        const labels = axisLabels(start, 'America/Denver', trackPx)
+        for (const [i, label] of labels.entries()) {
+          expect(label.left).toBeGreaterThanOrEqual(0)
+          expect(label.left + label.width).toBeLessThanOrEqual(trackPx)
+          const next = labels[i + 1]
+          if (next) {
+            expect(next.left).toBeGreaterThan(label.left + label.width)
+          }
+        }
+      }
+    }
+  })
+
+  it('keeps the weekdays and both ends of the track when room is short', () => {
+    const labels = axisLabels('2026-12-07T18:00:00Z', 'America/Chicago', 262)
+    expect(labels.map((l) => l.text)).toEqual(
+      expect.arrayContaining(['Tue', 'Wed', '+0 h', `+${SPAN_HOURS.toString()} h`]),
+    )
   })
 })
 
@@ -31,8 +46,11 @@ const route = {
     { start_utc: '2026-12-09T20:00:00Z', end_utc: '2026-12-09T23:00:00Z' },
   ],
   checkpoints: [
-    { index: 0, eta_utc: '2026-12-07T12:20:00Z', risk: { level: 'low' } },
-    { index: 1, eta_utc: '2026-12-10T12:20:00Z', risk: { level: 'severe' } },
+    { index: 0, eta_utc: '2026-12-07T12:20:00Z', risk: { level: 'low', level_index: 0 } },
+    { index: 1, eta_utc: '2026-12-07T13:00:00Z', risk: { level: 'low', level_index: 0 } },
+    { index: 2, eta_utc: '2026-12-07T14:00:00Z', risk: { level: 'severe', level_index: 3 } },
+    { index: 3, eta_utc: '2026-12-07T15:00:00Z', risk: { level: 'low', level_index: 0 } },
+    { index: 4, eta_utc: '2026-12-10T12:20:00Z', risk: { level: 'severe', level_index: 3 } },
   ],
 } as unknown as Route
 
@@ -45,7 +63,39 @@ describe('trackMarks', () => {
 
   it('leaves out everything past the end of the forecast', () => {
     expect(marks.arrival).toBeNull()
-    expect(marks.checkpoints.map((c) => c.index)).toEqual([0])
     expect(marks.rests).toHaveLength(1)
+    expect(marks.runs.reduce((sum, run) => sum + run.count, 0)).toBe(4)
+  })
+
+  it('makes one run per stretch of one level and never joins runs of different levels', () => {
+    expect(marks.runs.map((run) => [run.level, run.count])).toEqual([
+      ['low', 2],
+      ['severe', 1],
+      ['low', 1],
+    ])
+    expect(marks.runs[0]?.startHour).toBeCloseTo(1 / 3)
+    expect(marks.runs[0]?.endHour).toBeCloseTo(1)
+  })
+})
+
+function run(levelIndex: number, startHour: number): Run {
+  const levels = ['low', 'moderate', 'high', 'severe', 'no_travel'] as const
+  return { level: levels[levelIndex] ?? 'low', levelIndex, startHour, endHour: startHour, count: 1 }
+}
+
+describe('shapedRuns', () => {
+  it('shapes only High and worse runs', () => {
+    expect(shapedRuns([run(0, 1), run(1, 2), run(2, 10)], 650).map((r) => r.levelIndex)).toEqual([2])
+  })
+
+  it('thins crowded shapes but keeps the first Severe or worse over a High beside it', () => {
+    // 16 px of 290 is about 2.6 h, so the High at 5 h and the Severe at 6 h compete.
+    const kept = shapedRuns([run(2, 5), run(3, 6), run(2, 7), run(4, 20)], 290)
+    expect(kept.map((r) => r.startHour)).toEqual([6, 20])
+  })
+
+  it('keeps the first Severe even when a No Travel run sits beside it', () => {
+    const kept = shapedRuns([run(3, 6), run(4, 7)], 290)
+    expect(kept.map((r) => r.levelIndex)).toEqual([3])
   })
 })
