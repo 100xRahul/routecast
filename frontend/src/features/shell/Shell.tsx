@@ -86,14 +86,10 @@ export function Shell({
   const hiddenPanel = layout === 'tablet' && collapsed
   const leftInset = phone || hiddenPanel ? 0 : panelPx
 
+  const coveredBottom = phone ? snapHeights(viewport)[snap] + dockHeight : dockHeight
   const padding: CameraPadding = phone
-    ? {
-        top: 56,
-        right: EDGE_PX,
-        left: EDGE_PX,
-        bottom: snapHeights(viewport)[snap] + dockHeight + 16,
-      }
-    : { top: 56, right: EDGE_PX, left: leftInset + (hiddenPanel ? 56 : 32), bottom: dockHeight + EDGE_PX }
+    ? { top: 56, right: EDGE_PX, left: EDGE_PX, bottom: coveredBottom + 16 }
+    : { top: 56, right: EDGE_PX, left: leftInset + (hiddenPanel ? 56 : 32), bottom: coveredBottom + EDGE_PX }
 
   return (
     <div className="relative h-dvh overflow-hidden bg-canvas">
@@ -101,8 +97,8 @@ export function Shell({
         className="absolute inset-0"
         style={
           {
-            '--dock-h': `${dockHeight.toString()}px`,
-            '--panel-w': `${leftInset.toString()}px`,
+            '--map-covered-bottom': `${coveredBottom.toString()}px`,
+            '--map-covered-left': `${leftInset.toString()}px`,
           } as CSSProperties
         }
       >

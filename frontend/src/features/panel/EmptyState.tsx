@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button'
 export function EmptyState({ onFillExample }: { onFillExample?: () => void }) {
   return (
     <section aria-labelledby="empty-title" className="space-y-2 px-4 pb-4">
-      <h2 id="empty-title" className="text-title font-semibold">
+      <h2 id="empty-title" className="text-heading font-semibold text-balance">
         Which route has the least weather exposure?
       </h2>
       <p className="text-body text-ink-2">

@@ -92,7 +92,10 @@ function RampScale({ mode, rules, loadWeightLb, compact }: Props) {
         {name} ({ramp.unit})
       </span>
       <div
-        className="relative mb-4 h-2 w-48 shrink-0 rounded-full border border-line lg:w-80"
+        className={clsx(
+          'relative mb-4 h-2 shrink-0 rounded-full border border-line',
+          compact ? 'order-first w-28' : 'w-80',
+        )}
         style={{ backgroundImage: rampGradientCss(ramp) }}
       >
         {[ramp.min, ...edges, ramp.max].map((value) => (

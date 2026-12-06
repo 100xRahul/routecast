@@ -29,7 +29,7 @@ function SnapHandle() {
     <button
       type="button"
       aria-expanded={name !== 'peek'}
-      className="flex h-11 w-full items-center justify-center rounded-t-float"
+      className="flex h-11 w-full items-center justify-center"
       onClick={() => {
         snapTo(SNAP[NEXT[name]])
       }}
@@ -78,7 +78,7 @@ export function PhoneSheet({ children, dock, dockRef, strip, initialSnap, snapRe
     >
       <Sheet.Container
         unstyled
-        className="rounded-t-float border border-b-0 border-line bg-surface shadow-float"
+        className="border-t border-line bg-surface"
         style={{ height: `calc(100dvh - ${FULL_GAP_PX.toString()}px)`, maxHeight: 'none' }}
         aria-label="Trip panel"
       >

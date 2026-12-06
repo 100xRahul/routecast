@@ -152,6 +152,10 @@ button {
   animation: rc-skeleton 900ms ease-in-out infinite alternate;
 }
 
+.maplibregl-ctrl-bottom-right {
+  margin-bottom: var(--map-covered-bottom, 0px);
+  max-width: calc(100% - var(--map-covered-left, 0px));
+}
 .maplibregl-ctrl-group {
   background: var(--surface);
   border: 1px solid var(--line);
