@@ -66,7 +66,8 @@ export function PhoneSheet({ children, dock, dockRef, initialSnap, snapRequest, 
       disableDismiss
       disableScrollLocking
       snapPoints={snapPoints(viewport)}
-      initialSnap={SNAP[initialSnap]}
+      // The sheet loads lazily, so a plan can already have asked for a snap by the time it mounts.
+      initialSnap={SNAP[snapRequest?.name ?? initialSnap]}
       onSnap={(index) => {
         const name = NAME_BY_INDEX[index]
         if (name) {

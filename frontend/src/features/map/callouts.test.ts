@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Position, Route } from '../../api/types'
-import { calloutAnchors } from './callouts'
+import { calloutAnchors, type ScreenView } from './callouts'
 
 function route(id: string, rank: number, coordinates: Position[]): Route {
   return {
@@ -49,5 +49,21 @@ describe('calloutAnchors', () => {
   it('keeps labels of near-parallel routes apart', () => {
     const [a, b] = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.2))], 'A')
     expect(Math.abs((a?.position[0] ?? 0) - (b?.position[0] ?? 0))).toBeGreaterThan(0.5)
+  })
+
+  it('keeps labels that would overlap on screen apart and inside the visible area', () => {
+    const view: ScreenView = {
+      project: ([lon, lat]) => ({ x: (lon + 100) * 100, y: 500 - (lat - 40) * 20 }),
+      size: () => ({ width: 160, height: 40 }),
+      area: { left: 0, top: 0, right: 400, bottom: 600 },
+    }
+    const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.5))], 'A', view)
+    const boxes = anchors.map((anchor) => {
+      const { x, y } = view.project(anchor.position)
+      return { left: x - 80, right: x + 80, top: y - 42, bottom: y - 2 }
+    })
+    expect(boxes.every((box) => box.left >= 0 && box.right <= 400)).toBe(true)
+    const [first, second] = boxes
+    expect(first && second && (first.right <= second.left || second.right <= first.left)).toBe(true)
   })
 })

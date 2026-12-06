@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Before the overrides below, so the lazy map chunk cannot reorder them. */
+@import 'maplibre-gl/dist/maplibre-gl.css';
 
 @theme {
   --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;

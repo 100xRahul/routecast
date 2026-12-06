@@ -15,10 +15,10 @@ const DESKTOP_PANEL_PX = 400
 const TABLET_PANEL_PX = 340
 const TABLET_PANEL_SHARE = 0.42
 const EDGE_PX = 24
-// Place names sit to the right of their pins, so the camera keeps room for them.
-const LABEL_ROOM_PX = 96
 // Below this much visible map the credit control would land on the zoom buttons; the panel footer repeats the credit.
 const MIN_CREDIT_ROOM_PX = 140
+// The compact credit button sits in the bottom corner of the visible map, so pins keep clear of it.
+const CREDIT_CLEAR_PX = 44
 
 interface Props {
   layout: LayoutMode
@@ -95,10 +95,10 @@ export function Shell({
 
   const coveredBottom = phone ? snapHeights(viewport)[snap] + dockHeight : dockHeight
   const padding: CameraPadding = phone
-    ? { top: 56, right: LABEL_ROOM_PX, left: EDGE_PX, bottom: coveredBottom + 16 }
+    ? { top: 56, right: EDGE_PX, left: EDGE_PX, bottom: coveredBottom + CREDIT_CLEAR_PX }
     : {
         top: 56,
-        right: LABEL_ROOM_PX,
+        right: EDGE_PX,
         left: leftInset + (hiddenPanel ? 56 : 32),
         bottom: coveredBottom + EDGE_PX + 16,
       }

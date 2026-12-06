@@ -8,8 +8,9 @@ import type { Theme } from '../../lib/theme'
 import { bearingAt, interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
-import { ensureCalloutImage } from './calloutImage'
-import { calloutAnchors } from './callouts'
+import { calloutSize, ensureCalloutImage } from './calloutImage'
+import { calloutAnchors, type ScreenView } from './callouts'
+import { CONTINENTAL_US, endpointLabelRoom, routeBounds } from './camera'
 import {
   calloutsCollection,
   checkpointsCollections,
@@ -31,27 +32,8 @@ const FIRST_FIT_MS = 900
 const REFIT_MS = 400
 const HOT_INDEX = 3
 const MIN_WINDOW_PX = 120
-const CONTINENTAL_US: LngLatBoundsLike = [
-  [-125, 24.5],
-  [-66.9, 49.5],
-]
-
-function routeBounds(route: Route): LngLatBoundsLike {
-  let west = Infinity
-  let south = Infinity
-  let east = -Infinity
-  let north = -Infinity
-  for (const [lon, lat] of route.geometry.coordinates) {
-    west = Math.min(west, lon)
-    east = Math.max(east, lon)
-    south = Math.min(south, lat)
-    north = Math.max(north, lat)
-  }
-  return [
-    [west, south],
-    [east, north],
-  ]
-}
+// Labels may reach this far past the padded window, which is meant for pins and their names.
+const CALLOUT_EDGE_PX = 12
 
 export class MapController {
   private plan: PlanResponse | null = null
@@ -61,6 +43,7 @@ export class MapController {
   private padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
   private lastBearing = 0
   private placed = false
+  private calloutsStale = false
   private overlay: HeatmapOverlay
   private readonly interactions: Interactions
   private readonly unsubscribe: () => void
@@ -77,6 +60,25 @@ export class MapController {
     this.unsubscribe = playback.subscribe(() => {
       this.onHour(playback.hour)
     })
+    map.on('moveend', this.onMoveEnd)
+  }
+
+  /** Labels are placed against the camera, so a refit that just ended can move the best spot. */
+  private readonly onMoveEnd = (): void => {
+    if (this.calloutsStale) {
+      this.calloutsStale = false
+      this.setSource(SRC.callouts, this.calloutsFor(this.plan))
+    }
+  }
+
+  private screenView(): ScreenView {
+    const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
+    const { left = 0, top = 0, bottom = 0 } = this.padding
+    return {
+      project: ([lon, lat]) => this.map.project([lon, lat]),
+      size: calloutSize,
+      area: { left: left - CALLOUT_EDGE_PX, top, right: width - CALLOUT_EDGE_PX, bottom: height - bottom },
+    }
   }
 
   private get route(): Route | null {
@@ -150,7 +152,8 @@ export class MapController {
   private fit(bounds: LngLatBoundsLike, duration: number): void {
     this.map.resize()
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
-    const { top = 0, right = 0, bottom = 0, left = 0 } = this.padding
+    const { top = 0, bottom = 0, left = 0 } = this.padding
+    const right = Math.max(this.padding.right ?? 0, endpointLabelRoom(this.plan))
     const padding = {
       top,
       left,
@@ -158,6 +161,7 @@ export class MapController {
       bottom: Math.max(0, Math.min(bottom, height - top - MIN_WINDOW_PX)),
     }
     padding.left = Math.max(0, Math.min(left, width - right - MIN_WINDOW_PX))
+    this.calloutsStale = true
     this.map.fitBounds(bounds, { padding, duration, maxZoom: FIT_MAX_ZOOM })
   }
 
@@ -209,7 +213,7 @@ export class MapController {
     if (!plan) {
       return emptyCollection()
     }
-    const anchors = calloutAnchors(plan.routes, this.selectedId)
+    const anchors = calloutAnchors(plan.routes, this.selectedId, this.screenView())
     anchors.forEach((anchor) => {
       ensureCalloutImage(this.map, anchor, this.theme)
     })
@@ -286,6 +290,7 @@ export class MapController {
   }
 
   dispose(): void {
+    this.map.off('moveend', this.onMoveEnd)
     this.unsubscribe()
     this.overlay.dispose()
     this.interactions.clearPopup()

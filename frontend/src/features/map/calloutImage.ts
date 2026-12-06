@@ -19,24 +19,39 @@ const LINE_GAP = 2
 export const calloutImageName = (callout: Callout, theme: Theme): string =>
   `callout|${theme}|${callout.selected ? 'on' : 'off'}|${callout.routeId}|${callout.headline}|${callout.detail}`
 
+let measureContext: CanvasRenderingContext2D | null = null
+
+function measurer(): CanvasRenderingContext2D {
+  measureContext ??= document.createElement('canvas').getContext('2d')
+  if (!measureContext) {
+    throw new Error('2D canvas is not available')
+  }
+  return measureContext
+}
+
+export function textWidth(text: string, weight: number, px: number): number {
+  const measure = measurer()
+  measure.font = `${weight.toString()} ${px.toString()}px ${FONT}`
+  return measure.measureText(text).width
+}
+
+/** Size of the whole image in CSS px, shadow margin included. */
+export function calloutSize({ headline, detail }: Pick<Callout, 'headline' | 'detail'>) {
+  const textWidthPx = Math.ceil(
+    Math.max(textWidth(headline, 600, HEAD_PX), textWidth(detail, 400, DETAIL_PX)),
+  )
+  const boxW = PAD_X * 2 + BADGE + GAP + textWidthPx
+  const boxH = PAD_Y * 2 + HEAD_PX + LINE_GAP + DETAIL_PX + 2
+  return { boxW, boxH, width: boxW + MARGIN * 2, height: boxH + MARGIN * 2 }
+}
+
 export function ensureCalloutImage(map: MapLibreMap, callout: Callout, theme: Theme): void {
   const name = calloutImageName(callout, theme)
   if (map.hasImage(name)) {
     return
   }
   const colors = MAP_COLORS[theme]
-  const measure = document.createElement('canvas').getContext('2d')
-  if (!measure) {
-    throw new Error('2D canvas is not available')
-  }
-  measure.font = `600 ${HEAD_PX.toString()}px ${FONT}`
-  const headWidth = measure.measureText(callout.headline).width
-  measure.font = `400 ${DETAIL_PX.toString()}px ${FONT}`
-  const textWidth = Math.ceil(Math.max(headWidth, measure.measureText(callout.detail).width))
-  const boxW = PAD_X * 2 + BADGE + GAP + textWidth
-  const boxH = PAD_Y * 2 + HEAD_PX + LINE_GAP + DETAIL_PX + 2
-  const width = boxW + MARGIN * 2
-  const height = boxH + MARGIN * 2
+  const { boxW, boxH, width, height } = calloutSize(callout)
 
   const canvas = document.createElement('canvas')
   canvas.width = width * RATIO
