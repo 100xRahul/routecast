@@ -4,7 +4,8 @@ import type { Position, Route } from '../../api/types'
 import { riskColor } from '../../lib/risk'
 import { splitRouteByWindows } from '../../lib/segments'
 import type { Theme } from '../../lib/theme'
-import { type Callout } from './callouts'
+import { calloutImageName } from './calloutImage'
+import type { Callout } from './callouts'
 import { ICON } from './icons'
 
 const collection = (features: Feature[]): Collection => ({ type: 'FeatureCollection', features })
@@ -101,14 +102,13 @@ export function endpointsCollection(
   ])
 }
 
-export function calloutsCollection(callouts: readonly Callout[]): Collection {
+export function calloutsCollection(callouts: readonly Callout[], theme: Theme): Collection {
   return collection(
     callouts.map((callout, id) =>
       point(id, callout.position, {
         route_id: callout.routeId,
-        text: callout.text,
         sort_key: callout.sortKey,
-        icon: callout.selected ? ICON.calloutSelected : ICON.callout,
+        icon: calloutImageName(callout, theme),
       }),
     ),
   )

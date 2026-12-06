@@ -22,8 +22,6 @@ export const ICON = {
   origin: 'origin',
   destination: 'destination',
   chevron: 'chevron',
-  callout: 'callout',
-  calloutSelected: 'callout-selected',
 } as const
 
 function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -79,33 +77,6 @@ function shape(ctx: CanvasRenderingContext2D, path: string, fill: string, stroke
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.roundRect(x, y, w, h, r)
-}
-
-function addCalloutBackgrounds(map: MapLibreMap, theme: Theme) {
-  const colors = MAP_COLORS[theme]
-  // MapLibre reads these in image pixels, not CSS pixels, so scale with the canvas.
-  const edge = 8 * RATIO
-  const far = 16 * RATIO
-  const stretch = { stretchX: [[edge, far]], stretchY: [[edge, far]], content: [edge, edge, far, far] }
-  for (const [name, border, width] of [
-    [ICON.callout, colors.calloutBorder, 1],
-    [ICON.calloutSelected, colors.marker, 2],
-  ] as const) {
-    draw(
-      map,
-      name,
-      (ctx) => {
-        roundedRect(ctx, width / 2, width / 2, 24 - width, 24 - width, 6)
-        ctx.fillStyle = colors.calloutFill
-        ctx.fill()
-        ctx.lineWidth = width
-        ctx.strokeStyle = border
-        ctx.stroke()
-      },
-      [24, 24],
-      stretch,
-    )
-  }
 }
 
 export function addMapIcons(map: MapLibreMap, theme: Theme): void {
@@ -166,5 +137,4 @@ export function addMapIcons(map: MapLibreMap, theme: Theme): void {
     ctx.fillStyle = colors.marker
     ctx.fill()
   })
-  addCalloutBackgrounds(map, theme)
 }

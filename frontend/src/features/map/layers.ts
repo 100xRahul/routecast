@@ -165,13 +165,13 @@ function addCheckpointLayers(map: MapLibreMap, theme: Theme) {
   }
   // Thin Low first and Moderate next at low zoom; High and worse are never hidden.
   map.addLayer(
-    markerLayer('checkpoints-low', SRC.checkpoints, [0.45, 0.7], ['==', ['get', 'level_index'], 0], 8),
+    markerLayer('checkpoints-low', SRC.checkpoints, [0.3, 0.5], ['==', ['get', 'level_index'], 0], 8),
   )
   map.addLayer(
-    markerLayer('checkpoints-moderate', SRC.checkpoints, [0.5, 0.75], ['==', ['get', 'level_index'], 1], 6),
+    markerLayer('checkpoints-moderate', SRC.checkpoints, [0.32, 0.52], ['==', ['get', 'level_index'], 1], 6),
   )
   map.addLayer(
-    markerLayer('checkpoints-high', SRC.checkpoints, [0.7, 0.95], ['==', ['get', 'level_index'], 2]),
+    markerLayer('checkpoints-high', SRC.checkpoints, [0.42, 0.62], ['==', ['get', 'level_index'], 2]),
   )
   map.addLayer({
     id: LAYER.clusters,
@@ -193,7 +193,7 @@ function addCheckpointLayers(map: MapLibreMap, theme: Theme) {
     layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FONT_BOLD, 'text-size': 12 },
     paint: { 'text-color': colors.markerStroke },
   })
-  map.addLayer(markerLayer('hot-points', SRC.hot, [0.85, 1.1], ['!', ['has', 'point_count']]))
+  map.addLayer(markerLayer('hot-points', SRC.hot, [0.5, 0.72], ['!', ['has', 'point_count']]))
 }
 
 function addSymbols(map: MapLibreMap, theme: Theme) {
@@ -261,18 +261,11 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
     source: SRC.callouts,
     layout: {
       'icon-image': ['get', 'icon'],
-      'icon-text-fit': 'both',
-      'icon-text-fit-padding': [3, 6, 3, 6],
-      'text-field': ['get', 'text'],
-      'text-font': FONT_BOLD,
-      'text-size': 12,
-      'text-justify': 'left',
-      'text-variable-anchor': ['bottom', 'top', 'right', 'left'],
-      'text-radial-offset': 0.9,
-      'text-padding': 4,
+      'icon-anchor': 'bottom',
+      'icon-offset': [0, -2],
+      'icon-padding': 4,
       'symbol-sort-key': ['get', 'sort_key'],
     },
-    paint: { 'text-color': colors.label },
   })
 }
 

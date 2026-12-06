@@ -8,6 +8,7 @@ import type { Theme } from '../../lib/theme'
 import { bearingAt, interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
+import { ensureCalloutImage } from './calloutImage'
 import { calloutAnchors } from './callouts'
 import {
   calloutsCollection,
@@ -187,10 +188,18 @@ export class MapController {
     this.setSource(SRC.checkpoints, checkpoints.calm)
     this.setSource(SRC.hot, checkpoints.hot)
     this.setSource(SRC.restStops, route ? restStopsCollection(route) : emptyCollection())
-    this.setSource(
-      SRC.callouts,
-      plan ? calloutsCollection(calloutAnchors(plan.routes, this.selectedId)) : emptyCollection(),
-    )
+    this.setSource(SRC.callouts, this.calloutsFor(plan))
+  }
+
+  private calloutsFor(plan: PlanResponse | null): FeatureCollection {
+    if (!plan) {
+      return emptyCollection()
+    }
+    const anchors = calloutAnchors(plan.routes, this.selectedId)
+    anchors.forEach((anchor) => {
+      ensureCalloutImage(this.map, anchor, this.theme)
+    })
+    return calloutsCollection(anchors, this.theme)
   }
 
   setHoverRoute(routeId: string | null): void {

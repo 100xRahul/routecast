@@ -18,9 +18,11 @@ function route(id: string, rank: number, coordinates: Position[]): Route {
 const straight = (lat: number): Position[] => Array.from({ length: 41 }, (_, i) => [-100 + i * 0.1, lat])
 
 describe('calloutAnchors', () => {
-  it('writes the route letter, worst exposure, trip time and the recommendation', () => {
-    const [first] = calloutAnchors([route('A', 1, straight(40))], 'A')
-    expect(first?.text).toBe('A  Severe 12 mi\n1 h 00 m, Recommended')
+  it('writes the worst exposure, trip time and the recommendation, once per route', () => {
+    const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(41))], 'A')
+    expect(anchors.map((c) => c.routeId)).toEqual(['A', 'B'])
+    expect(anchors[0]).toMatchObject({ headline: 'Severe 12 mi', detail: '1 h 00 m, Recommended' })
+    expect(anchors[1]?.detail).toBe('1 h 00 m')
   })
 
   it('ranks the selected route and better ranks ahead of the rest', () => {
@@ -42,5 +44,10 @@ describe('calloutAnchors', () => {
       (c) => c.routeId === 'B',
     )
     expect(anchors[0]?.position[1]).toBeGreaterThan(41)
+  })
+
+  it('keeps labels of near-parallel routes apart', () => {
+    const [a, b] = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.2))], 'A')
+    expect(Math.abs((a?.position[0] ?? 0) - (b?.position[0] ?? 0))).toBeGreaterThan(0.5)
   })
 })
