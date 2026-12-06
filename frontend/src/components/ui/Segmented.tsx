@@ -46,7 +46,7 @@ export function Segmented<T extends string | number>({
           className={clsx(
             'rounded-[4px] font-medium',
             compact ? 'h-7 min-w-12 px-2 text-small' : 'h-9 min-w-14 px-3',
-            'text-ink-2 transition-colors duration-150 hovered:text-ink selected:bg-inverse selected:text-on-inverse unavailable:opacity-50',
+            'text-ink-2 transition-colors duration-150 not-selected:hovered:text-ink selected:bg-inverse selected:text-on-inverse unavailable:opacity-50',
           )}
         >
           {option.label}

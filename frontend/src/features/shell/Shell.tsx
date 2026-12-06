@@ -16,6 +16,7 @@ const EDGE_PX = 24
 
 interface Props {
   layout: LayoutMode
+  initialSnap: SnapName
   snapRequest: SnapRequest | null
   renderMap: (padding: CameraPadding) => ReactNode
   renderPanel: (snap: SnapName | null) => ReactNode
@@ -66,9 +67,17 @@ function WidePanel({
   )
 }
 
-export function Shell({ layout, snapRequest, renderMap, renderPanel, renderDock, strip }: Props) {
+export function Shell({
+  layout,
+  initialSnap,
+  snapRequest,
+  renderMap,
+  renderPanel,
+  renderDock,
+  strip,
+}: Props) {
   const viewport = useViewport()
-  const [snap, setSnap] = useState<SnapName>('full')
+  const [snap, setSnap] = useState<SnapName>(initialSnap)
   const [collapsed, setCollapsed] = usePanelCollapsed()
   const [dockHeight, dockRef] = useElementHeight()
   const phone = layout === 'phone'
@@ -104,6 +113,7 @@ export function Shell({ layout, snapRequest, renderMap, renderPanel, renderDock,
           dock={renderDock}
           dockRef={dockRef}
           strip={strip}
+          initialSnap={initialSnap}
           snapRequest={snapRequest}
           onSnap={setSnap}
         >

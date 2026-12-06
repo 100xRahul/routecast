@@ -124,7 +124,7 @@ export function VerdictCore({ plan, route, onChangeDeparture, onCompare, onInspe
       <TripTime plan={plan} route={route} />
       <FirstHazard route={route} onInspect={onInspect} />
       {plan.routes.length > 1 ? (
-        <Button variant="secondary" size="lg" className="w-full" onPress={onCompare}>
+        <Button variant="secondary" size="lg" className="w-full lg:hidden" onPress={onCompare}>
           Compare routes
         </Button>
       ) : null}
@@ -138,7 +138,7 @@ export function VerdictMore({ plan }: { plan: PlanResponse }) {
   const why = second && plan.recommendation.comparisons.find((item) => item.route_id === second.id)
   return (
     <div className="space-y-1 px-4 pt-1 pb-3">
-      {why ? <p className="text-body">{why.detail}</p> : null}
+      {why ? <p className="text-body lg:hidden">{why.detail}</p> : null}
       <p className="text-small text-ink-2">{FORECAST_LIMITS}</p>
     </div>
   )

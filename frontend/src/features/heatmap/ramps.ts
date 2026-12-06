@@ -25,7 +25,10 @@ export interface HeatmapModeConfig {
   ramp: Ramp
 }
 
-const RISK_ALPHA = [0.14, 0.34, 0.52, 0.66, 0.78]
+/** Ramp alphas are shares of the layer cap, so saturated weather never exceeds it in a dark cab. */
+export const HEATMAP_OPACITY: Record<Theme, number> = { light: 0.55, dark: 0.45 }
+
+const RISK_ALPHA = [0.2, 0.45, 0.68, 0.85, 1]
 
 const stop = (value: number, hex: string, alpha: number): RampStop => ({ value, rgb: hexToRgb(hex), alpha })
 
@@ -36,17 +39,17 @@ const windStops = (theme: Theme): RampStop[] =>
   theme === 'light'
     ? [
         stop(0, '#CBD5E1', 0),
-        stop(25, '#94A3B8', 0.35),
-        stop(35, '#64748B', 0.5),
-        stop(45, '#334155', 0.65),
-        stop(55, '#0F172A', 0.8),
+        stop(25, '#94A3B8', 0.45),
+        stop(35, '#64748B', 0.65),
+        stop(45, '#334155', 0.82),
+        stop(55, '#0F172A', 1),
       ]
     : [
         stop(0, '#475569', 0),
-        stop(25, '#94A3B8', 0.35),
-        stop(35, '#CBD5E1', 0.5),
-        stop(45, '#E2E8F0', 0.65),
-        stop(55, '#FFFFFF', 0.8),
+        stop(25, '#94A3B8', 0.45),
+        stop(35, '#CBD5E1', 0.65),
+        stop(45, '#E2E8F0', 0.82),
+        stop(55, '#FFFFFF', 1),
       ]
 
 export function heatmapModes(theme: Theme): readonly HeatmapModeConfig[] {
@@ -70,9 +73,9 @@ export function heatmapModes(theme: Theme): readonly HeatmapModeConfig[] {
       ramp: {
         stops: [
           stop(0, '#BFDBFE', 0),
-          stop(0.1, '#93C5FD', 0.35),
-          stop(0.4, '#3B82F6', 0.6),
-          stop(1, '#1E3A8A', 0.8),
+          stop(0.1, '#93C5FD', 0.45),
+          stop(0.4, '#3B82F6', 0.75),
+          stop(1, '#1E3A8A', 1),
         ],
         min: 0,
         max: 1,
@@ -86,9 +89,9 @@ export function heatmapModes(theme: Theme): readonly HeatmapModeConfig[] {
       ramp: {
         stops: [
           stop(0, '#CFFAFE', 0),
-          stop(0.5, '#67E8F9', 0.4),
-          stop(1.5, '#0891B2', 0.65),
-          stop(3, '#164E63', 0.8),
+          stop(0.5, '#67E8F9', 0.5),
+          stop(1.5, '#0891B2', 0.8),
+          stop(3, '#164E63', 1),
         ],
         min: 0,
         max: 3,

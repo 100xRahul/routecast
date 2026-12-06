@@ -35,7 +35,7 @@ export function Comparison({
 
   return (
     <section ref={sectionRef} aria-labelledby="routes-title" className="scroll-mt-2 border-t border-line">
-      <div className="px-4 pt-4 pb-2">
+      <div className="px-4 pt-3 pb-2">
         <h2 id="routes-title" className="text-title font-semibold">
           Routes
         </h2>

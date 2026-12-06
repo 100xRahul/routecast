@@ -1,29 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
 import type { RouteTrack } from '../api/types'
-import { interpolateTrack } from './track'
+import { bearingAt } from './track'
 
+const MIN = 60_000
 const track: RouteTrack = {
   step_s: 600,
   points: [
-    [0, 0],
-    [10, 0],
-    [20, 0],
+    [-100, 40],
+    [-100, 40.1],
+    [-99.9, 40.1],
   ],
 }
-const DEPARTURE = 1_000_000
-const ARRIVAL = DEPARTURE + 900_000
+const dep = 0
+const arr = 20 * MIN
 
-describe('interpolateTrack', () => {
-  it.each([
-    ['before departure', DEPARTURE - 5000, 0],
-    ['at departure', DEPARTURE, 0],
-    ['mid first step', DEPARTURE + 300_000, 5],
-    ['on a sample', DEPARTURE + 600_000, 10],
-    ['mid short final step', DEPARTURE + 750_000, 15],
-    ['at arrival', ARRIVAL, 20],
-    ['after arrival', ARRIVAL + 3_600_000, 20],
-  ])('%s', (_name, t, expectedLon) => {
-    expect(interpolateTrack(track, DEPARTURE, ARRIVAL, t)[0]).toBeCloseTo(expectedLon)
+describe('bearingAt', () => {
+  it('points north on a northbound leg and east on an eastbound one', () => {
+    expect(bearingAt(track, dep, arr, 2 * MIN)).toBeCloseTo(0, 0)
+    expect(bearingAt(track, dep, arr, 12 * MIN)).toBeCloseTo(90, 0)
+  })
+
+  it('is null while parked at the destination', () => {
+    expect(bearingAt(track, dep, arr, 40 * MIN)).toBeNull()
   })
 })

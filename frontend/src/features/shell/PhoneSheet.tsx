@@ -9,6 +9,7 @@ interface Props {
   dock: (snap: SnapName) => ReactNode
   dockRef: (element: HTMLElement | null) => void
   strip: ReactNode
+  initialSnap: SnapName
   snapRequest: SnapRequest | null
   onSnap: (name: SnapName) => void
 }
@@ -49,7 +50,7 @@ function DockSlot({ dock, dockRef }: Pick<Props, 'dock' | 'dockRef'>) {
   )
 }
 
-export function PhoneSheet({ children, dock, dockRef, strip, snapRequest, onSnap }: Props) {
+export function PhoneSheet({ children, dock, dockRef, strip, initialSnap, snapRequest, onSnap }: Props) {
   const sheet = useRef<SheetRef>(null)
   const viewport = useViewport()
 
@@ -66,7 +67,7 @@ export function PhoneSheet({ children, dock, dockRef, strip, snapRequest, onSnap
       disableDismiss
       disableScrollLocking
       snapPoints={snapPoints(viewport)}
-      initialSnap={SNAP.full}
+      initialSnap={SNAP[initialSnap]}
       onSnap={(index) => {
         const name = NAME_BY_INDEX[index]
         if (name) {

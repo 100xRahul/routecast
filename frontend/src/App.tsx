@@ -155,6 +155,7 @@ export function App() {
     <>
       <Shell
         layout={layout}
+        initialSnap={restored.session.plan ? 'half' : 'full'}
         snapRequest={snapRequest}
         renderPanel={renderPanel}
         renderDock={renderDock}

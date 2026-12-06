@@ -7,6 +7,10 @@ export interface MapColors {
   routeCasing: string
   marker: string
   markerStroke: string
+  calloutFill: string
+  calloutBorder: string
+  label: string
+  labelHalo: string
 }
 
 export const MAP_COLORS: Record<Theme, MapColors> = {
@@ -17,6 +21,10 @@ export const MAP_COLORS: Record<Theme, MapColors> = {
     routeCasing: '#0F172A',
     marker: '#0F172A',
     markerStroke: '#FFFFFF',
+    calloutFill: '#FCFCFD',
+    calloutBorder: '#7B8799',
+    label: '#0F172A',
+    labelHalo: '#FCFCFD',
   },
   dark: {
     alternate: '#7B8799',
@@ -25,6 +33,10 @@ export const MAP_COLORS: Record<Theme, MapColors> = {
     routeCasing: '#05080C',
     marker: '#E6EAF0',
     markerStroke: '#0B0F14',
+    calloutFill: '#11161D',
+    calloutBorder: '#5B6678',
+    label: '#E6EAF0',
+    labelHalo: '#11161D',
   },
 }
 

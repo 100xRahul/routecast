@@ -2,7 +2,6 @@ import { RadioButton, RadioField } from 'react-aria-components'
 
 import type { Route } from '../../api/types'
 import { LevelChip } from '../../components/ui/LevelChip'
-import { RiskLabel } from '../../components/ui/RiskLabel'
 import { routeDeltas } from '../../lib/deltas'
 import { formatDuration, formatNumber, milesText } from '../../lib/format'
 import { firstAtOrAbove } from '../../lib/stretches'
@@ -26,10 +25,10 @@ const FLAGS: [keyof Route['flags'], string][] = [
   ['has_ferry', 'Ferry'],
 ]
 
-function Metric({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+function Cell({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-small text-ink-2">{label}</div>
+      <div className="truncate text-caption text-ink-2">{label}</div>
       <div className="text-body font-semibold tabular-nums">{children}</div>
     </div>
   )
@@ -38,7 +37,7 @@ function Metric({ label, children }: { label: React.ReactNode; children: React.R
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-small text-ink-2">{label}</dt>
+      <dt className="truncate text-caption text-ink-2">{label}</dt>
       <dd className="text-small tabular-nums">{children}</dd>
     </div>
   )
@@ -69,22 +68,19 @@ export function RouteRow({
         onHoverEnd={() => {
           onHover(null)
         }}
-        className="block cursor-pointer space-y-2 px-4 py-3 outline-none hovered:bg-hover selected:bg-hover selected:shadow-[inset_3px_0_0_var(--ink)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        className="block cursor-pointer space-y-1.5 px-4 py-2.5 outline-none hovered:bg-hover selected:bg-hover selected:shadow-[inset_3px_0_0_var(--ink)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <div className="flex items-start gap-2">
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-inverse text-small font-semibold text-on-inverse">
             {route.id}
           </span>
-          <span
-            className="line-clamp-2 min-w-0 flex-1 text-title font-semibold break-words"
-            title={route.name}
-          >
-            {route.name}
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 text-title font-semibold break-words" title={route.name}>
+              {route.name}
+            </span>
+            {route.is_recommended ? <span className="block text-small font-medium">Recommended</span> : null}
           </span>
-          <span className="flex shrink-0 flex-col items-end gap-1">
-            <LevelChip level={summary.max_level} />
-            {route.is_recommended ? <span className="text-small font-medium">Recommended</span> : null}
-          </span>
+          <LevelChip level={summary.max_level} />
         </div>
         <RiskStrip
           route={route}
@@ -96,25 +92,14 @@ export function RouteRow({
             onChoose(route.id, index)
           }}
         />
-        <div className="grid grid-cols-3 gap-x-2 gap-y-2">
-          <Metric label={<RiskLabel level="no_travel" className="font-normal" />}>
-            {milesText(miles.no_travel)} mi
-          </Metric>
-          <Metric label={<RiskLabel level="severe" className="font-normal" />}>
-            {milesText(miles.severe)} mi
-          </Metric>
-          <Metric label={<RiskLabel level="high" className="font-normal" />}>
-            {milesText(miles.high)} mi
-          </Metric>
-          <Metric label="Trip time">{formatDuration(route.trip_time_s)}</Metric>
-          <div className="col-span-2 min-w-0">
-            <div className="text-small text-ink-2">Arrival</div>
-            <div className="text-body font-semibold tabular-nums">
-              {formatWhen(route.arrival_utc, route.arrival_timezone)}
-            </div>
-          </div>
+        <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.1fr)_minmax(0,1.7fr)] gap-x-2">
+          <Cell label="No Travel">{milesText(miles.no_travel)} mi</Cell>
+          <Cell label="Severe">{milesText(miles.severe)} mi</Cell>
+          <Cell label="High">{milesText(miles.high)} mi</Cell>
+          <Cell label="Trip time">{formatDuration(route.trip_time_s)}</Cell>
+          <Cell label="Arrival">{formatWhen(route.arrival_utc, route.arrival_timezone)}</Cell>
         </div>
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+        <dl className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2.8fr)] gap-x-2">
           <Detail label="Average risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
           <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
           <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
@@ -124,20 +109,18 @@ export function RouteRow({
               : 'None'}
           </Detail>
         </dl>
-        {flags.length ? (
-          <ul className="flex flex-wrap gap-1.5">
+        {flags.length || detail || deltas.length ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
             {flags.map((flag) => (
-              <li key={flag} className="rounded-control border border-line px-2 py-0.5 text-small">
+              <span key={flag} className="rounded-control border border-line px-1.5 text-caption">
                 {flag}
-              </li>
+              </span>
             ))}
-          </ul>
-        ) : null}
-        {detail ? <p className="text-small">{detail}</p> : null}
-        {deltas.length ? (
-          <p className="text-small text-ink-2">
-            Compared with the recommended route: <span className="tabular-nums">{deltas.join(', ')}</span>
-          </p>
+            {detail ? <span>{detail}</span> : null}
+            {deltas.length ? (
+              <span className="text-ink-2 tabular-nums">vs recommended: {deltas.join(', ')}</span>
+            ) : null}
+          </div>
         ) : null}
       </RadioButton>
     </RadioField>

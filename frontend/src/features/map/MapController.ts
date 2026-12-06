@@ -1,37 +1,35 @@
 import type { FeatureCollection } from 'geojson'
-import type { LngLatBoundsLike, Map as MapLibreMap, MapMouseEvent, PaddingOptions } from 'maplibre-gl'
+import { type LngLatBoundsLike, type Map as MapLibreMap, type PaddingOptions } from 'maplibre-gl'
 
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { frameTimeMs } from '../../lib/frames'
+import { shortPlace } from '../../lib/place'
 import type { Theme } from '../../lib/theme'
-import { interpolateTrack } from '../../lib/track'
+import { bearingAt, interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
+import { calloutAnchors } from './callouts'
 import {
-  checkpointsCollection,
+  calloutsCollection,
+  checkpointsCollections,
   emptyCollection,
   endpointsCollection,
   restStopsCollection,
   riskSegmentsCollection,
   routesCollection,
-  trucksCollection,
+  truckCollection,
 } from './geojson'
 import { HeatmapOverlay } from './HeatmapOverlay'
 import { addMapIcons } from './icons'
-import { addMapLayers, LAYER, setGeoJson, SRC } from './layers'
-
-export interface MapHandlers {
-  onSelectRoute: (routeId: string) => void
-  onHoverRoute: (routeId: string | null) => void
-  onHoverCheckpoint: (index: number | null) => void
-  onInspectCheckpoint: (index: number) => void
-  onInspectStop: (index: number) => void
-}
+import { bindInteractions, type Interactions, type MapHandlers } from './interactions'
+import { addMapLayers, setGeoJson, SRC } from './layers'
 
 const FOCUS_MIN_ZOOM = 9
 const FIT_MAX_ZOOM = 12
 const FIRST_FIT_MS = 900
 const REFIT_MS = 400
+const HOT_INDEX = 3
+const MIN_WINDOW_PX = 120
 
 function routeBounds(route: Route): LngLatBoundsLike {
   let west = Infinity
@@ -54,20 +52,22 @@ export class MapController {
   private plan: PlanResponse | null = null
   private selectedId: string | null = null
   private hoverRouteIndex: number | null = null
-  private hoverCheckpoint: number | null = null
+  private hoverCheckpoint: { source: string; id: number } | null = null
   private padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
+  private lastBearing = 0
   private overlay: HeatmapOverlay
+  private readonly interactions: Interactions
   private readonly unsubscribe: () => void
 
   constructor(
     private readonly map: MapLibreMap,
-    private readonly handlers: MapHandlers,
+    handlers: MapHandlers,
     private theme: Theme,
   ) {
     addMapIcons(map, theme)
     addMapLayers(map, theme)
-    this.overlay = new HeatmapOverlay(map)
-    this.bindEvents()
+    this.overlay = new HeatmapOverlay(map, theme)
+    this.interactions = bindInteractions(map, handlers, () => this.overlay)
     this.unsubscribe = playback.subscribe(() => {
       this.onHour(playback.hour)
     })
@@ -81,58 +81,14 @@ export class MapController {
     setGeoJson(this.map, id, data)
   }
 
-  private bindEvents(): void {
-    const { map } = this
-    map.on('mousemove', LAYER.checkpoints, (event) => {
-      const index = event.features?.[0]?.properties.index as number | undefined
-      if (index !== undefined) {
-        this.handlers.onHoverCheckpoint(index)
-      }
-    })
-    map.on('mouseleave', LAYER.checkpoints, () => {
-      this.handlers.onHoverCheckpoint(null)
-    })
-    map.on('click', LAYER.checkpoints, (event) => {
-      const index = event.features?.[0]?.properties.index as number | undefined
-      if (index !== undefined) {
-        this.handlers.onInspectCheckpoint(index)
-      }
-    })
-    map.on('click', 'rest-stops', (event) => {
-      const index = event.features?.[0]?.properties.index as number | undefined
-      if (index !== undefined) {
-        this.handlers.onInspectStop(index)
-      }
-    })
-    map.on('mouseenter', LAYER.routesHit, () => {
-      map.getCanvas().style.cursor = 'pointer'
-    })
-    map.on('mousemove', LAYER.routesHit, (event) => {
-      this.handlers.onHoverRoute((event.features?.[0]?.properties.route_id as string | undefined) ?? null)
-    })
-    map.on('mouseleave', LAYER.routesHit, () => {
-      map.getCanvas().style.cursor = ''
-      this.handlers.onHoverRoute(null)
-    })
-    map.on('click', LAYER.routesHit, (event: MapMouseEvent) => {
-      if (map.queryRenderedFeatures(event.point, { layers: [LAYER.checkpoints] }).length) {
-        return
-      }
-      const routeId = map.queryRenderedFeatures(event.point, { layers: [LAYER.routesHit] })[0]?.properties
-        .route_id as string | undefined
-      if (routeId) {
-        this.handlers.onSelectRoute(routeId)
-      }
-    })
-  }
-
   /** A basemap swap drops every custom source and layer, so rebuild them from current state. */
   restyle(theme: Theme, heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
     this.theme = theme
     this.overlay.dispose()
     addMapIcons(this.map, theme)
     addMapLayers(this.map, theme)
-    this.overlay = new HeatmapOverlay(this.map)
+    this.overlay = new HeatmapOverlay(this.map, theme)
+    this.hoverCheckpoint = null
     this.pushPlanSources()
     this.overlay.setData(heatmap, mode, visible)
     this.onHour(playback.hour)
@@ -141,22 +97,29 @@ export class MapController {
   private pushPlanSources(): void {
     const { plan } = this
     this.setSource(SRC.routes, plan ? routesCollection(plan.routes) : emptyCollection())
-    this.applySelection()
     this.setSource(
       SRC.endpoints,
       plan
         ? endpointsCollection(
-            [plan.inputs.origin.lon, plan.inputs.origin.lat],
-            [plan.inputs.destination.lon, plan.inputs.destination.lat],
+            {
+              position: [plan.inputs.origin.lon, plan.inputs.origin.lat],
+              name: shortPlace(plan.inputs.origin.label),
+            },
+            {
+              position: [plan.inputs.destination.lon, plan.inputs.destination.lat],
+              name: shortPlace(plan.inputs.destination.label),
+            },
           )
         : emptyCollection(),
     )
+    this.applySelection()
   }
 
   setPlan(plan: PlanResponse | null, selectedId: string | null): void {
     this.plan = plan
     this.selectedId = selectedId
     this.hoverCheckpoint = null
+    this.interactions.clearPopup()
     this.pushPlanSources()
     if (plan) {
       this.map.resize()
@@ -172,8 +135,18 @@ export class MapController {
     this.onHour(playback.hour)
   }
 
+  /** Padding that leaves no visible area makes MapLibre compute a NaN camera, so keep a minimum window. */
   private fit(bounds: LngLatBoundsLike, duration: number): void {
-    this.map.fitBounds(bounds, { padding: this.padding, duration, maxZoom: FIT_MAX_ZOOM })
+    const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
+    const { top = 0, right = 0, bottom = 0, left = 0 } = this.padding
+    const padding = {
+      top,
+      left,
+      right,
+      bottom: Math.max(0, Math.min(bottom, height - top - MIN_WINDOW_PX)),
+    }
+    padding.left = Math.max(0, Math.min(left, width - right - MIN_WINDOW_PX))
+    this.map.fitBounds(bounds, { padding, duration, maxZoom: FIT_MAX_ZOOM })
   }
 
   /** Called when the UI covering the map changes; refits the selected route without touching selection. */
@@ -202,13 +175,22 @@ export class MapController {
   }
 
   private applySelection(): void {
-    const route = this.route
-    this.plan?.routes.forEach((r, id) => {
-      this.map.setFeatureState({ source: SRC.routes, id }, { selected: r.id === this.selectedId })
-    })
-    this.setSource(SRC.riskSegments, route ? riskSegmentsCollection(route, this.theme) : emptyCollection())
-    this.setSource(SRC.checkpoints, route ? checkpointsCollection(route, this.theme) : emptyCollection())
+    const { plan, route } = this
+    this.hoverCheckpoint = null
+    this.setSource(
+      SRC.riskSegments,
+      plan ? riskSegmentsCollection(plan.routes, this.selectedId, this.theme) : emptyCollection(),
+    )
+    const checkpoints = route
+      ? checkpointsCollections(route)
+      : { calm: emptyCollection(), hot: emptyCollection() }
+    this.setSource(SRC.checkpoints, checkpoints.calm)
+    this.setSource(SRC.hot, checkpoints.hot)
     this.setSource(SRC.restStops, route ? restStopsCollection(route) : emptyCollection())
+    this.setSource(
+      SRC.callouts,
+      plan ? calloutsCollection(calloutAnchors(plan.routes, this.selectedId)) : emptyCollection(),
+    )
   }
 
   setHoverRoute(routeId: string | null): void {
@@ -223,32 +205,39 @@ export class MapController {
   }
 
   setHoverCheckpoint(index: number | null): void {
-    if (index === this.hoverCheckpoint) {
+    const previous = this.hoverCheckpoint
+    if (previous) {
+      this.map.setFeatureState({ source: previous.source, id: previous.id }, { hover: false })
+    }
+    const checkpoint = index === null ? undefined : this.route?.checkpoints[index]
+    if (index === null || !checkpoint) {
+      this.hoverCheckpoint = null
       return
     }
-    if (this.hoverCheckpoint !== null) {
-      this.map.setFeatureState({ source: SRC.checkpoints, id: this.hoverCheckpoint }, { hover: false })
-    }
-    this.hoverCheckpoint = index
-    if (index !== null) {
-      this.map.setFeatureState({ source: SRC.checkpoints, id: index }, { hover: true })
-    }
+    const source = checkpoint.risk.level_index >= HOT_INDEX ? SRC.hot : SRC.checkpoints
+    this.hoverCheckpoint = { source, id: index }
+    this.map.setFeatureState({ source, id: index }, { hover: true })
   }
 
-  /** Pans to a point only when it is off screen, so clicking a marker never moves the map. */
+  /** Pans to a point only when the padded view does not already show it, so a click never moves the map. */
   reveal(lon: number, lat: number): void {
-    if (this.map.getBounds().contains([lon, lat])) {
-      return
+    const { x, y } = this.map.project([lon, lat])
+    const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
+    const { left, right, top, bottom } = this.padding
+    const visible =
+      x >= (left ?? 0) && x <= width - (right ?? 0) && y >= (top ?? 0) && y <= height - (bottom ?? 0)
+    if (!visible) {
+      this.map.easeTo({
+        center: [lon, lat],
+        zoom: Math.max(this.map.getZoom(), FOCUS_MIN_ZOOM),
+        padding: this.padding,
+        duration: 600,
+      })
     }
-    this.map.flyTo({
-      center: [lon, lat],
-      zoom: Math.max(this.map.getZoom(), FOCUS_MIN_ZOOM),
-      duration: 800,
-      essential: true,
-    })
   }
 
   setHeatmap(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
+    this.interactions.clearPopup()
     this.overlay.setData(heatmap, mode, visible)
   }
 
@@ -258,26 +247,24 @@ export class MapController {
 
   private onHour(hour: number): void {
     this.overlay.showFrame(hour)
-    const plan = this.plan
-    if (!plan) {
+    const { plan, route } = this
+    if (!plan || !route) {
+      this.setSource(SRC.truck, emptyCollection())
       return
     }
     const tMs = frameTimeMs(plan.heatmap_start_utc, hour)
-    const positions = plan.routes.map((route) => ({
-      routeId: route.id,
-      position: interpolateTrack(
-        route.track,
-        Date.parse(route.departure_utc),
-        Date.parse(route.arrival_utc),
-        tMs,
-      ),
-      selected: route.id === this.selectedId,
-    }))
-    this.setSource(SRC.trucks, trucksCollection(positions))
+    const departure = Date.parse(route.departure_utc)
+    const arrival = Date.parse(route.arrival_utc)
+    this.lastBearing = bearingAt(route.track, departure, arrival, tMs) ?? this.lastBearing
+    this.setSource(
+      SRC.truck,
+      truckCollection(interpolateTrack(route.track, departure, arrival, tMs), this.lastBearing),
+    )
   }
 
   dispose(): void {
     this.unsubscribe()
     this.overlay.dispose()
+    this.interactions.clearPopup()
   }
 }

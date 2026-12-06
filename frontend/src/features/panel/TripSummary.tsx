@@ -34,25 +34,30 @@ export function TripSummary({ inputs, editing, onToggleEdit, shareRequest }: Pro
   }
 
   return (
-    <div className="flex items-start justify-between gap-2 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-title font-semibold break-words">
+    <div className="px-4 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 text-title font-semibold break-words">
           {shortPlace(inputs.origin.label)} to {shortPlace(inputs.destination.label)}
         </p>
-        <p className="text-body text-ink-2">
-          Leaves {when} with {formatInt(inputs.load_weight_lb)} lb cargo
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <Tip label={copied ? 'Link copied' : 'Copy link to this trip'}>
-          <Button variant="quiet" aria-label="Copy link to this trip" className="size-9 px-0" onPress={copy}>
-            <Link size={16} strokeWidth={1.5} aria-hidden="true" />
+        <div className="flex shrink-0 items-center gap-1">
+          <Tip label={copied ? 'Link copied' : 'Copy link to this trip'}>
+            <Button
+              variant="quiet"
+              aria-label="Copy link to this trip"
+              className="size-9 px-0"
+              onPress={copy}
+            >
+              <Link size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Button>
+          </Tip>
+          <Button aria-expanded={editing} onPress={onToggleEdit}>
+            {editing ? 'Done' : 'Edit'}
           </Button>
-        </Tip>
-        <Button aria-expanded={editing} onPress={onToggleEdit}>
-          {editing ? 'Done' : 'Edit'}
-        </Button>
+        </div>
       </div>
+      <p className="text-body text-ink-2">
+        Leaves {when} with {formatInt(inputs.load_weight_lb)} lb cargo
+      </p>
     </div>
   )
 }

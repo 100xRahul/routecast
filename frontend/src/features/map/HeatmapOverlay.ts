@@ -1,8 +1,10 @@
 import type { CanvasSource, Map as MapLibreMap } from 'maplibre-gl'
 
 import type { HeatmapResponse } from '../../api/types'
+import type { Theme } from '../../lib/theme'
+import { cellText } from '../heatmap/cellValue'
 import { FrameCache } from '../heatmap/frameCache'
-import type { HeatmapModeConfig } from '../heatmap/ramps'
+import { HEATMAP_OPACITY, type HeatmapModeConfig } from '../heatmap/ramps'
 
 const SOURCE_ID = 'heatmap'
 const LAYER_ID = 'heatmap'
@@ -17,10 +19,15 @@ export class HeatmapOverlay {
   private readonly canvas = document.createElement('canvas')
   private readonly context: CanvasRenderingContext2D
   private cache: FrameCache | null = null
+  private heatmap: HeatmapResponse | null = null
+  private layerName: HeatmapModeConfig['apiLayer'] = 'risk'
   private frame = 0
   private repaintPending = false
 
-  constructor(private readonly map: MapLibreMap) {
+  constructor(
+    private readonly map: MapLibreMap,
+    theme: Theme,
+  ) {
     const context = this.canvas.getContext('2d')
     if (!context) {
       throw new Error('2D canvas is not available')
@@ -36,7 +43,11 @@ export class HeatmapOverlay {
         type: 'raster',
         source: SOURCE_ID,
         layout: { visibility: 'none' },
-        paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+        paint: {
+          'raster-opacity': HEATMAP_OPACITY[theme],
+          'raster-fade-duration': 0,
+          'raster-resampling': 'linear',
+        },
       },
       firstLabel?.id,
     )
@@ -52,6 +63,8 @@ export class HeatmapOverlay {
 
   setData(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
     this.cache?.dispose()
+    this.heatmap = heatmap
+    this.layerName = mode.apiLayer
     this.cache = heatmap ? new FrameCache(heatmap, mode) : null
     if (heatmap && this.cache) {
       const { west, south, east, north } = heatmap.grid.bounds
@@ -67,6 +80,15 @@ export class HeatmapOverlay {
     }
     this.setVisible(visible)
     this.showFrame(this.frame)
+  }
+
+  /** The exact returned value under a point at the frame on screen, or null outside the corridor. */
+  textAt(lon: number, lat: number): string | null {
+    return this.heatmap && this.cache ? cellText(this.heatmap, this.layerName, this.frame, lon, lat) : null
+  }
+
+  get visible(): boolean {
+    return this.cache !== null && this.map.getLayoutProperty(LAYER_ID, 'visibility') === 'visible'
   }
 
   setVisible(visible: boolean): void {
