@@ -5,7 +5,7 @@ dev:
 	@echo "frontend: cd frontend && npm run dev"
 
 check:
-	cd backend && .venv/bin/ruff format --check . && .venv/bin/ruff check . && .venv/bin/mypy . && .venv/bin/pytest
+	cd backend && .venv/bin/ruff format --check . && .venv/bin/ruff check . && .venv/bin/mypy . && .venv/bin/pytest && DJANGO_DEBUG=true .venv/bin/python manage.py check --fail-level WARNING
 	cd frontend && npm run lint && npm run build && npm run test
 
 build:

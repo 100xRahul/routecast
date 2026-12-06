@@ -20,6 +20,7 @@ Checks (all must pass before finishing):
 
 ```bash
 .venv/bin/ruff format --check . && .venv/bin/ruff check . && .venv/bin/mypy . && .venv/bin/pytest
+DJANGO_DEBUG=true .venv/bin/python manage.py check --fail-level WARNING
 ```
 
 ## Structure

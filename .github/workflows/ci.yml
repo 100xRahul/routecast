@@ -26,6 +26,9 @@ jobs:
       - run: ruff check .
       - run: mypy .
       - run: pytest
+      - run: python manage.py check --fail-level WARNING
+        env:
+          DJANGO_DEBUG: "true"
 
   frontend:
     runs-on: ubuntu-latest
