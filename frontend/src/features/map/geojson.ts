@@ -80,8 +80,8 @@ export function checkpointsCollections(route: Route): { calm: Collection; hot: C
 }
 
 /** One point, so the selection ring shows whether or not the checkpoint is inside a cluster. */
-export function selectedCheckpointCollection(route: Route, index: number | null): Collection {
-  const checkpoint = index === null ? undefined : route.checkpoints[index]
+export function selectedCheckpointCollection(route: Route | null, index: number | null): Collection {
+  const checkpoint = route && index !== null ? route.checkpoints[index] : undefined
   return collection(checkpoint ? [point(0, [checkpoint.lon, checkpoint.lat], {})] : [])
 }
 

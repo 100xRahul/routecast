@@ -5,12 +5,20 @@ import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { frameTimeMs } from '../../lib/frames'
 import { shortPlace } from '../../lib/place'
 import type { Theme } from '../../lib/theme'
+import { formatWeekdayClock } from '../../lib/time'
 import { bearingAt, interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import { calloutSize, ensureCalloutImage } from './calloutImage'
 import { calloutAnchors, type ScreenView } from './callouts'
-import { CONTINENTAL_US, endpointLabelRoom, endpointPositions, hazardPositions, routeBounds } from './camera'
+import {
+  CONTINENTAL_US,
+  endpointLabelRoom,
+  endpointPositions,
+  hazardPositions,
+  revealPoint,
+  routeBounds,
+} from './camera'
 import {
   calloutsCollection,
   checkpointsCollections,
@@ -26,9 +34,9 @@ import { watchGlyphSizes } from './glyphs'
 import { HeatmapOverlay } from './HeatmapOverlay'
 import { addMapIcons } from './icons'
 import { bindInteractions, type Interactions, type MapHandlers } from './interactions'
-import { addMapLayers, setGeoJson, SRC } from './layers'
+import { SRC } from './layerIds'
+import { addMapLayers, retheme, setGeoJson } from './layers'
 
-const FOCUS_MIN_ZOOM = 9
 const FIT_MAX_ZOOM = 12
 const FIRST_FIT_MS = 900
 const REFIT_MS = 400
@@ -59,8 +67,11 @@ export class MapController {
   ) {
     addMapIcons(map, theme)
     addMapLayers(map, theme)
-    this.overlay = new HeatmapOverlay(map, theme)
-    this.interactions = bindInteractions(map, handlers, () => this.overlay)
+    this.overlay = new HeatmapOverlay(map)
+    this.interactions = bindInteractions(map, handlers, () => this.overlay, {
+      frameLabel: () => this.frameLabel(),
+      covered: () => this.padding,
+    })
     this.unsubscribe = playback.subscribe(() => {
       this.onHour(playback.hour)
     })
@@ -96,16 +107,29 @@ export class MapController {
     setGeoJson(this.map, id, data)
   }
 
-  /** A basemap swap drops every custom source and layer, so rebuild them from current state. */
+  private frameLabel(): string | null {
+    const { plan } = this
+    return plan
+      ? formatWeekdayClock(
+          new Date(frameTimeMs(plan.heatmap_start_utc, playback.hour)).toISOString(),
+          plan.inputs.origin.timezone,
+        )
+      : null
+  }
+
+  /**
+   * Runs inside the `style.load` of a theme swap, in the same task as the swap, so no frame is
+   * drawn between the new basemap and our layers: they were carried over by `carryOverlay`, and
+   * here they take the new theme's colours and the heatmap layer goes back under the labels.
+   */
   restyle(theme: Theme, heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
     this.theme = theme
-    this.overlay.dispose()
     addMapIcons(this.map, theme)
-    addMapLayers(this.map, theme)
-    this.overlay = new HeatmapOverlay(this.map, theme)
+    retheme(this.map, theme)
+    this.overlay.attach()
+    this.overlay.setData(heatmap, mode, visible)
     this.hoverCheckpoint = null
     this.pushPlanSources()
-    this.overlay.setData(heatmap, mode, visible)
     this.onHour(playback.hour)
   }
 
@@ -218,11 +242,7 @@ export class MapController {
   }
 
   private pushSelectedCheckpoint(): void {
-    const { route } = this
-    this.setSource(
-      SRC.selected,
-      route ? selectedCheckpointCollection(route, this.selectedCheckpoint) : emptyCollection(),
-    )
+    this.setSource(SRC.selected, selectedCheckpointCollection(this.route, this.selectedCheckpoint))
   }
 
   setSelectedCheckpoint(index: number | null): void {
@@ -236,9 +256,9 @@ export class MapController {
     }
     const view = this.screenView()
     const anchors = calloutAnchors(plan.routes, this.selectedId, view)
-    anchors.forEach((anchor) => {
+    for (const anchor of anchors) {
       ensureCalloutImage(this.map, anchor, this.theme)
-    })
+    }
     return calloutsCollection(anchors, this.theme)
   }
 
@@ -259,7 +279,7 @@ export class MapController {
       this.map.setFeatureState({ source: previous.source, id: previous.id }, { hover: false })
     }
     const checkpoint = index === null ? undefined : this.route?.checkpoints[index]
-    if (index === null || !checkpoint) {
+    if (!checkpoint || index === null) {
       this.hoverCheckpoint = null
       return
     }
@@ -270,32 +290,22 @@ export class MapController {
 
   /** Pans to a point only when the padded view does not already show it, so a click never moves the map. */
   reveal(lon: number, lat: number): void {
-    const { x, y } = this.map.project([lon, lat])
-    const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
-    const { left, right, top, bottom } = this.padding
-    const visible =
-      x >= (left ?? 0) && x <= width - (right ?? 0) && y >= (top ?? 0) && y <= height - (bottom ?? 0)
-    if (!visible) {
-      this.map.easeTo({
-        center: [lon, lat],
-        zoom: Math.max(this.map.getZoom(), FOCUS_MIN_ZOOM),
-        padding: this.padding,
-        duration: 600,
-      })
-    }
+    revealPoint(this.map, this.padding, lon, lat)
   }
 
   setHeatmap(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
-    this.interactions.clearPopup()
     this.overlay.setData(heatmap, mode, visible)
+    this.interactions.refreshPopup()
   }
 
   setHeatmapVisible(visible: boolean): void {
     this.overlay.setVisible(visible)
+    this.interactions.refreshPopup()
   }
 
   private onHour(hour: number): void {
-    this.overlay.showFrame(hour)
+    this.overlay.showFrame(hour, playback.playing)
+    this.interactions.refreshPopup()
     const { plan, route } = this
     if (!plan || !route) {
       this.setSource(SRC.truck, emptyCollection())

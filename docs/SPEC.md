@@ -264,10 +264,11 @@ criterion that separated it** from the winner with both values, e.g.
 - Only corridor cells are fetched and returned; others are transparent (mask).
 - Per cell per frame return: risk score (§7.4, with the plan's load weight), wind mph,
   rain in/hr, snow in/hr — quantised ints (see API.md).
-- Rendering (frontend): one pixel per cell on a small canvas (row 0 = north), alpha 0 outside
-  the corridor, upscaled smoothly (bilinear or better) — no visible blocky cells, soft
-  corridor edges. All 49 frames are prepared once when data arrives; scrubbing/playing the
-  slider never triggers a network request or re-creates map sources.
+- Rendering (frontend): every frame of every layer is uploaded once per response at grid
+  resolution (row 0 = north, transparent outside the corridor) and drawn on the GPU as one quad,
+  smoothed with a cubic B-spline normalised by the corridor mask — no visible blocky cells, soft
+  corridor edges. Scrubbing/playing the slider never triggers a network request or re-creates
+  map sources.
 
 ## 11. Caching & rate limits
 

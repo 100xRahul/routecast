@@ -1,4 +1,4 @@
-import type { LngLatBoundsLike } from 'maplibre-gl'
+import type { LngLatBoundsLike, Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
 import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
@@ -63,4 +63,17 @@ export function hazardPositions(route: Route | null): Position[] {
   return (route?.checkpoints ?? [])
     .filter((cp) => cp.risk.level_index >= HIGH_INDEX)
     .map((cp) => [cp.lon, cp.lat])
+}
+
+const FOCUS_MIN_ZOOM = 9
+
+export function revealPoint(map: MapLibreMap, padding: PaddingOptions, lon: number, lat: number): void {
+  const { x, y } = map.project([lon, lat])
+  const { clientWidth: width, clientHeight: height } = map.getCanvas()
+  const { left, right, top, bottom } = padding
+  const visible =
+    x >= (left ?? 0) && x <= width - (right ?? 0) && y >= (top ?? 0) && y <= height - (bottom ?? 0)
+  if (!visible) {
+    map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), FOCUS_MIN_ZOOM), padding, duration: 600 })
+  }
 }

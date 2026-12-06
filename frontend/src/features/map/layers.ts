@@ -1,42 +1,21 @@
 import type { FeatureCollection } from 'geojson'
 import type {
   DataDrivenPropertyValueSpecification,
-  ExpressionSpecification,
   GeoJSONSource,
+  LayerSpecification,
   Map as MapLibreMap,
+  StyleSpecification,
 } from 'maplibre-gl'
 
 import type { Theme } from '../../lib/theme'
 import { LIFT_PX } from './callouts'
 import { ESTIMATED_LABEL } from './camera'
-import { glyphSize, markerLayer } from './glyphs'
+import { addCheckpointLayers, hoverState } from './checkpointLayers'
 import { ICON } from './icons'
+import { LAYER, SRC } from './layerIds'
 import { MAP_COLORS } from './mapTheme'
 
-export const SRC = {
-  routes: 'routes',
-  riskSegments: 'risk-segments',
-  checkpoints: 'checkpoints',
-  hot: 'checkpoints-hot',
-  selected: 'checkpoint-selected',
-  restStops: 'rest-stops',
-  endpoints: 'endpoints',
-  callouts: 'callouts',
-  truck: 'truck',
-} as const
-
-export const LAYER = {
-  routesHit: 'routes-hit',
-  calloutLabels: 'callouts',
-  checkpointMarkers: ['checkpoints-low', 'checkpoints-moderate', 'checkpoints-high', 'hot-points'],
-  checkpointHover: ['checkpoints-hover', 'hot-hover'],
-  clusters: 'hot-clusters',
-  stops: 'rest-stops',
-  truck: 'truck',
-} as const
-
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] }
-const state = (key: string): ExpressionSpecification => ['boolean', ['feature-state', key], false]
 const zoomSize = (low: number, high: number): DataDrivenPropertyValueSpecification<number> => [
   'interpolate',
   ['linear'],
@@ -49,8 +28,6 @@ const zoomSize = (low: number, high: number): DataDrivenPropertyValueSpecificati
 const FONT_REGULAR = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
 const CLUSTER_RADIUS_PX = 28
-const SELECTION_RING_PX = 12
-const HOT_NO_TRAVEL = 4
 const CLUSTER_MAX_ZOOM = 11
 
 function addSources(map: MapLibreMap) {
@@ -80,7 +57,7 @@ function addRouteLines(map: MapLibreMap, theme: Theme) {
     paint: {
       'line-color': colors.marker,
       'line-width': 12,
-      'line-opacity': ['case', state('hover'), 0.18, 0],
+      'line-opacity': ['case', hoverState, 0.18, 0],
     },
   })
   map.addLayer({
@@ -129,83 +106,6 @@ function addRouteLines(map: MapLibreMap, theme: Theme) {
     filter: ['all', ['==', ['get', 'selected'], 1], ['==', ['get', 'no_travel'], 1]],
     layout: { 'line-cap': 'butt', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': 6, 'line-dasharray': [1.6, 1] },
-  })
-}
-
-function addCheckpointLayers(map: MapLibreMap, theme: Theme) {
-  const colors = MAP_COLORS[theme]
-  for (const [id, source] of [
-    ['checkpoints-hover', SRC.checkpoints],
-    ['hot-hover', SRC.hot],
-  ] as const) {
-    map.addLayer({
-      id,
-      type: 'circle',
-      source,
-      filter: ['!', ['has', 'point_count']],
-      paint: {
-        'circle-radius': 16,
-        'circle-color': colors.marker,
-        'circle-opacity': ['case', state('hover'), 0.22, 0],
-      },
-    })
-  }
-  // Thin Low first and Moderate next at low zoom; High and worse are never hidden.
-  map.addLayer(markerLayer('checkpoints-low', SRC.checkpoints, ['==', ['get', 'level_index'], 0], 8))
-  map.addLayer(markerLayer('checkpoints-moderate', SRC.checkpoints, ['==', ['get', 'level_index'], 1], 6))
-  map.addLayer(markerLayer('checkpoints-high', SRC.checkpoints, ['==', ['get', 'level_index'], 2]))
-  // A cluster is the shape and colour of its worst member, so Severe and No Travel stay readable when they crowd.
-  map.addLayer({
-    id: LAYER.clusters,
-    type: 'symbol',
-    source: SRC.hot,
-    filter: ['has', 'point_count'],
-    layout: {
-      'icon-image': ['match', ['get', 'worst'], HOT_NO_TRAVEL, ICON.risk('no_travel'), ICON.risk('severe')],
-      'icon-size': glyphSize(LAYER.clusters),
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
-  })
-  map.addLayer({
-    id: 'hot-cluster-count',
-    type: 'symbol',
-    source: SRC.hot,
-    filter: ['has', 'point_count'],
-    layout: {
-      'text-field': ['get', 'point_count_abbreviated'],
-      'text-font': FONT_BOLD,
-      'text-size': 11,
-      'text-anchor': 'bottom-left',
-      'text-offset': [0.5, -0.3],
-      'text-allow-overlap': true,
-      'text-ignore-placement': true,
-    },
-    paint: { 'text-color': colors.label, 'text-halo-color': colors.labelHalo, 'text-halo-width': 2 },
-  })
-  map.addLayer(markerLayer('hot-points', SRC.hot, ['!', ['has', 'point_count']]))
-  // The ring is its own point source: a checkpoint inside a cluster has no feature of its own to style.
-  map.addLayer({
-    id: 'checkpoint-selected-casing',
-    type: 'circle',
-    source: SRC.selected,
-    paint: {
-      'circle-radius': SELECTION_RING_PX,
-      'circle-color': 'rgba(0,0,0,0)',
-      'circle-stroke-color': colors.markerStroke,
-      'circle-stroke-width': 5,
-    },
-  })
-  map.addLayer({
-    id: 'checkpoint-selected',
-    type: 'circle',
-    source: SRC.selected,
-    paint: {
-      'circle-radius': SELECTION_RING_PX,
-      'circle-color': 'rgba(0,0,0,0)',
-      'circle-stroke-color': colors.marker,
-      'circle-stroke-width': 2.5,
-    },
   })
 }
 
@@ -292,11 +192,46 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
   })
 }
 
-export function addMapLayers(map: MapLibreMap, theme: Theme): void {
-  addSources(map)
+function addThemedLayers(map: MapLibreMap, theme: Theme): void {
   addRouteLines(map, theme)
   addCheckpointLayers(map, theme)
   addSymbols(map, theme)
+}
+
+export function addMapLayers(map: MapLibreMap, theme: Theme): void {
+  addSources(map)
+  addThemedLayers(map, theme)
+}
+
+const OWN_SOURCES: ReadonlySet<string> = new Set(Object.values(SRC))
+
+const isOwnLayer = (layer: LayerSpecification): boolean => 'source' in layer && OWN_SOURCES.has(layer.source)
+
+/**
+ * For `setStyle`'s `transformStyle`: the incoming basemap plus our sources and layers exactly as
+ * they are now, so the style swap never removes them and nothing has to be rebuilt from scratch.
+ */
+export function carryOverlay(
+  previous: StyleSpecification | undefined,
+  next: StyleSpecification,
+): StyleSpecification {
+  if (!previous) {
+    return next
+  }
+  const sources = Object.entries(previous.sources).filter(([id]) => OWN_SOURCES.has(id))
+  return {
+    ...next,
+    sources: { ...next.sources, ...Object.fromEntries(sources) },
+    layers: [...next.layers, ...previous.layers.filter(isOwnLayer)],
+  }
+}
+
+/** Layer colours are baked into the specs, so a theme change replaces the layers; the sources stay. */
+export function retheme(map: MapLibreMap, theme: Theme): void {
+  for (const layer of map.getStyle().layers.filter(isOwnLayer)) {
+    map.removeLayer(layer.id)
+  }
+  addThemedLayers(map, theme)
 }
 
 export function setGeoJson(map: MapLibreMap, sourceId: string, data: FeatureCollection): void {
