@@ -11,8 +11,8 @@ interface Props {
 }
 
 const GRID =
-  'grid grid-cols-[3.5rem_6.5rem_5rem_3.5rem_3.5rem_3.5rem_minmax(7rem,1fr)_5.5rem] items-center gap-x-2 px-2'
-const HEADERS = ['Mile', 'ETA', 'Wind / gust', 'Rain in/hr', 'Snow in/hr', 'Temp', 'Conditions', 'Risk']
+  'grid grid-cols-[3.5rem_5.5rem_6.5rem_5rem_3.5rem_3.5rem_3.5rem_minmax(7rem,1fr)] items-center gap-x-2 px-2'
+const HEADERS = ['Mile', 'Risk', 'ETA', 'Wind / gust', 'Rain in/hr', 'Snow in/hr', 'Temp', 'Conditions']
 
 const Row = memo(function Row({
   checkpoint,
@@ -45,6 +45,9 @@ const Row = memo(function Row({
           {checkpoint.mile.toFixed(1)}
         </button>
       </span>
+      <span role="cell">
+        <RiskPill level={risk.level} />
+      </span>
       <span role="cell" className="tabular-nums">
         {formatTimeZone(checkpoint.eta_utc, checkpoint.timezone)}
       </span>
@@ -62,9 +65,6 @@ const Row = memo(function Row({
       </span>
       <span role="cell" className="truncate" title={weather.description}>
         {weather.description}
-      </span>
-      <span role="cell">
-        <RiskPill level={risk.level} />
       </span>
     </div>
   )

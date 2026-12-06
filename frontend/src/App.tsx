@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { useHeatmap } from './api/hooks'
 import { CopyLinkButton } from './components/CopyLinkButton'
@@ -19,6 +19,9 @@ export function App() {
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
   const [modeId, setModeId] = useState<HeatmapMode>('risk')
   const [heatmapVisible, setHeatmapVisible] = useState(true)
+  const focusCheckpoint = useCallback((index: number) => {
+    setFocusRequest((current) => ({ index, nonce: (current?.nonce ?? 0) + 1 }))
+  }, [])
   const heatmap = useHeatmap(plan)
   const mode = HEATMAP_MODES.find((candidate) => candidate.id === modeId) ?? HEATMAP_MODES[0]
   if (!mode) {
@@ -94,9 +97,7 @@ export function App() {
                 onSelectRoute={setSelectedRouteId}
                 onHoverRoute={setHoveredRouteId}
                 onHoverCheckpoint={setHoveredCheckpoint}
-                onFocusCheckpoint={(index) => {
-                  setFocusRequest((current) => ({ index, nonce: (current?.nonce ?? 0) + 1 }))
-                }}
+                onFocusCheckpoint={focusCheckpoint}
               />
             </div>
           ) : null}

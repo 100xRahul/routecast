@@ -98,7 +98,15 @@ export function addMapLayers(map: MapLibreMap): void {
     source: SRC.checkpoints,
     paint: {
       'circle-color': levelColor,
-      'circle-radius': ['case', state('hover'), 9, zoomScaled(3.5, 6.5)],
+      'circle-radius': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        4,
+        ['case', state('hover'), 8, 3.5],
+        12,
+        ['case', state('hover'), 10, 6.5],
+      ],
       'circle-stroke-color': '#FFFFFF',
       'circle-stroke-width': ['case', state('hover'), 3, 2],
     },

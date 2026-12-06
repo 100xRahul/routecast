@@ -8,7 +8,7 @@ export function Recommendation({ plan }: { plan: PlanResponse }) {
       {advisory ? (
         <div
           role="alert"
-          className={`rounded-lg border-l-4 px-3 py-2 text-sm font-medium text-white ${advisory === 'no_travel' ? 'border-[#3a0f50] bg-[#5B1A7A]' : 'border-[#8f1d1d] bg-[#D62F2F]'}`}
+          className={`rounded-lg border-l-4 px-3 py-2 text-sm font-medium ${advisory === 'no_travel' ? 'border-[#8f1d1d] bg-[#D62F2F] text-white' : 'border-[#b05a0e] bg-[#F07C1D] text-slate-900'}`}
         >
           <span className="block text-xs tracking-wide uppercase opacity-90">
             {advisory === 'no_travel' ? 'No Travel advisory' : 'Severe weather advisory'}
