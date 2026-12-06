@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest==9.2.0
+pytest-django==4.14.0
+respx==0.23.1
+hypothesis==6.170.29
+time-machine==3.6.0
+ruff==0.17.6
