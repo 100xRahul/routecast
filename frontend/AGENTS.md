@@ -43,8 +43,8 @@ npm run lint && npm run build && npm run test
 - The app shell is precached by a service worker (`vite-plugin-pwa`, `generateSW`, no manifest,
   never `/api/`), so a reload without a connection restores the stored plan.
 - Format times with `Intl` and the IANA zone returned by the API.
-- Risk colours are defined once in `src/lib/risk.ts`: low `#2E9E5B`, moderate `#E8B10E`,
-  high `#F07C1D`, severe `#D62F2F`, no travel `#5B1A7A`. Risk is always shown as text and colour.
+- Risk colours are defined once in `src/lib/risk.ts`; read the values there, never copy them
+  into other files or docs. Risk is always shown as text and colour.
 - Lint and type settings live in `eslint.config.js` and `tsconfig*.json`. An
   `eslint-disable` needs a description.
 
