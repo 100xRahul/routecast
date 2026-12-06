@@ -11,7 +11,7 @@ import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import { calloutSize, ensureCalloutImage } from './calloutImage'
 import { calloutAnchors, type ScreenView } from './callouts'
-import { CONTINENTAL_US, endpointPositions, hazardPositions, revealPoint, routeBounds } from './camera'
+import { CONTINENTAL_US, endpointPositions, hazardPositions, revealPoint, routesBounds } from './camera'
 import { CameraFit } from './CameraFit'
 import {
   calloutsCollection,
@@ -166,27 +166,19 @@ export class MapController {
     } else {
       this.placed = true
       this.map.resize()
-      const { west, south, east, north } = plan.corridor.bounds
-      this.camera.request(
-        [
-          [west, south],
-          [east, north],
-        ],
-        FIRST_FIT_MS,
-      )
+      this.camera.request(routesBounds(plan.routes), FIRST_FIT_MS)
     }
     this.onHour(playback.hour)
   }
 
-  /** Called when the UI covering the map changes; refits the selected route without touching selection. */
+  /** Called when the UI covering the map changes; refits the last fit without touching selection. */
   setPadding(padding: PaddingOptions): void {
     const changed = this.camera.setPadding(padding)
-    const route = this.route
-    if (!this.placed && !route) {
+    if (!this.placed && !this.route) {
       this.placed = true
       this.camera.request(CONTINENTAL_US, 0)
     } else if (changed) {
-      this.camera.request(route ? routeBounds(route) : CONTINENTAL_US, REFIT_MS)
+      this.camera.refit(REFIT_MS)
     }
   }
 
@@ -196,10 +188,6 @@ export class MapController {
     }
     this.selectedId = routeId
     this.applySelection()
-    const route = this.route
-    if (route) {
-      this.camera.request(routeBounds(route), REFIT_MS)
-    }
     this.onHour(playback.hour)
   }
 

@@ -18,28 +18,27 @@ const DESTINATION_LABEL_RISE_PX = 0.9 * ENDPOINT_TEXT_PX
 
 export const ESTIMATED_LABEL = 'Estimated position'
 const ESTIMATED_TEXT_PX = 12
-// The truck's label sits to the right of its marker wherever on the route it is, so the camera always keeps that room.
-const ESTIMATED_LABEL_GAP_PX = 36
-
-export function estimatedLabelRoom(): number {
-  return Math.ceil(textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX)) + ESTIMATED_LABEL_GAP_PX
-}
+// The label's offset from its marker in the truck layer: 1.1 em right.
+const ESTIMATED_OFFSET_PX = 1.1 * ESTIMATED_TEXT_PX
 
 export const CONTINENTAL_US: LngLatBoundsLike = [
   [-125, 24.5],
   [-66.9, 49.5],
 ]
 
-export function routeBounds(route: Route): LngLatBoundsLike {
+/** The box around every route's geometry; the corridor bounds add a weather margin the camera should not frame. */
+export function routesBounds(routes: Route[]): LngLatBoundsLike {
   let west = Infinity
   let south = Infinity
   let east = -Infinity
   let north = -Infinity
-  for (const [lon, lat] of route.geometry.coordinates) {
-    west = Math.min(west, lon)
-    east = Math.max(east, lon)
-    south = Math.min(south, lat)
-    north = Math.max(north, lat)
+  for (const route of routes) {
+    for (const [lon, lat] of route.geometry.coordinates) {
+      west = Math.min(west, lon)
+      east = Math.max(east, lon)
+      south = Math.min(south, lat)
+      north = Math.max(north, lat)
+    }
   }
   return [
     [west, south],
@@ -64,6 +63,8 @@ export function endpointBoxes(
     const width = textWidth(shortPlace(label), 600, ENDPOINT_TEXT_PX)
     return { width: Math.min(width, ENDPOINT_WRAP_PX), height: Math.ceil(width / ENDPOINT_WRAP_PX) * LINE_PX }
   }
+  // The truck starts on the origin, where its label reaches right of the marker.
+  const estimatedReach = ESTIMATED_OFFSET_PX + textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX)
   const from = project([origin.lon, origin.lat])
   const to = project([destination.lon, destination.lat])
   const originLabel = labelSize(origin.label)
@@ -74,7 +75,7 @@ export function endpointBoxes(
     {
       left: from.x - ORIGIN_DOT_PX,
       top: from.y - Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
-      right: from.x + ORIGIN_LABEL_OFFSET_PX + originLabel.width,
+      right: Math.max(from.x + ORIGIN_LABEL_OFFSET_PX + originLabel.width, from.x + estimatedReach),
       bottom: from.y + Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
     },
     {
