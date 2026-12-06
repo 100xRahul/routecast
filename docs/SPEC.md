@@ -44,11 +44,18 @@ allowed.)
 
 | Field             | Rule |
 |-------------------|------|
-| `origin`, `destination` | `{lat, lon, label}`; lat ∈ [-90, 90], lon ∈ [-180, 180]; points must be ≥ 1 mile apart |
+| `origin`, `destination` | `{lat, lon, label}`; lat ∈ [-90, 90], lon ∈ [-180, 180]; points must be ≥ 1 mile apart and ≤ 1,500 km (932 mi) apart in a straight line |
 | `departure_local` | naive ISO `YYYY-MM-DDTHH:MM`, interpreted as **wall-clock time at the origin** (origin IANA zone via timezonefinder). Converted to UTC. Must be ≥ now − 1 h and ≤ now + 7 days. DST-ambiguous times resolve to the first occurrence; non-existent times (spring-forward gap) are a validation error. |
 | `load_weight_lb`  | integer, 1 ≤ x ≤ 80,000 (cargo weight, not gross) |
 | `interval_miles`  | one of `10`, `25`, `50` |
 | `apply_hos`       | boolean, default `true` |
+
+The public Valhalla server rejects trips whose endpoints are more than 1,500 km apart in a
+straight line (`error_code` 154). The same limit is checked up front (great-circle distance, same
+Earth radius as §3.1): a longer trip fails with 400 `validation_error` on `destination`, e.g.
+"Origin and destination are 1,240 mi apart. Trips can be at most 932 mi apart in a straight
+line.", before any upstream call. If Valhalla still returns 154 (limit changed upstream), it maps to
+the same error. `GET /api/health` reports the limit as `limits.max_trip_miles`.
 
 Gross vehicle weight sent to Valhalla = `TRUCK_TARE_LB` (env, default 35,000 lb) + load,
 converted to metric tons (÷ 2204.62, rounded to 2 dp) as `costing_options.truck.weight`.

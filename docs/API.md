@@ -22,7 +22,7 @@ Every non-2xx response:
 
 | HTTP | `code` | When |
 |------|--------|------|
-| 400 | `validation_error` | bad input (`details` = field → messages) |
+| 400 | `validation_error` | bad input (`details` = field → messages), including a trip longer than the routing limit (`details.destination`) |
 | 404 | `no_route` | Valhalla found no route between the points |
 | 429 | `rate_limited` | DRF throttle hit (include `Retry-After` header) |
 | 502 | `routing_unavailable` / `weather_unavailable` / `geocoding_unavailable` | upstream error or unexpected payload |
@@ -34,7 +34,9 @@ Every non-2xx response:
 
 ## GET `/api/health`
 
-`200 {"status": "ok"}` — no upstream calls.
+`200 {"status": "ok", "limits": {"max_trip_miles": 932}}` — no upstream calls.
+`limits.max_trip_miles` is the largest straight-line distance between origin and destination that
+`/api/plan` accepts (SPEC §2); the form uses it to state the limit.
 
 ---
 
