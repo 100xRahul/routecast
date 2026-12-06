@@ -8,7 +8,7 @@ where order is `[lon, lat]` (GeoJSON convention). Field names are `snake_case`.
 Levels: `"low" | "moderate" | "high" | "severe" | "no_travel"`, index 0–4.
 
 The frontend's `src/api/types.ts` must mirror this file exactly; the backend serializers must
-produce exactly these shapes. Changes go through the coordinator and are made here first.
+produce exactly these shapes. Contract changes are made here first.
 
 ---
 

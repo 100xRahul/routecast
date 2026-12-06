@@ -7,7 +7,7 @@ everything on a map with a 0–48 h corridor weather heatmap.
 
 This document is the **source of truth** for domain behaviour. `docs/API.md` is the source of
 truth for the HTTP contract. If code and these docs disagree, the docs win; if a doc is wrong,
-raise it with the coordinator — do not silently diverge.
+fix the doc in the same change rather than silently diverging.
 
 ---
 
