@@ -5,6 +5,8 @@ from pathlib import Path
 
 from django.utils.csp import CSP
 
+from config.spa import add_headers
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -42,7 +44,8 @@ MIDDLEWARE = [
 FRONTEND_DIST_DIR = Path(os.environ.get("FRONTEND_DIST_DIR", BASE_DIR.parent / "frontend" / "dist"))
 WHITENOISE_ROOT = FRONTEND_DIST_DIR if FRONTEND_DIST_DIR.is_dir() else None
 WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/.+-[\w-]{8}\.\w+$"  # Vite content-hashed bundles
-WHITENOISE_ADD_HEADERS_FUNCTION = "config.spa.add_headers"
+WHITENOISE_ADD_HEADERS_FUNCTION = add_headers
+WHITENOISE_ALLOW_ALL_ORIGINS = False
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

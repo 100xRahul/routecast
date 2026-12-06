@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpRequest
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 
 def add_headers(headers: dict[str, str], _path: str, url: str) -> None:
@@ -8,7 +8,7 @@ def add_headers(headers: dict[str, str], _path: str, url: str) -> None:
         headers["Cache-Control"] = "no-cache"
 
 
-@require_GET
+@require_safe
 def index(_request: HttpRequest) -> FileResponse:
     """Serve the SPA shell for any non-file path; the app restores trips from the query string."""
     page = settings.FRONTEND_DIST_DIR / "index.html"
