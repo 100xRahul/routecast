@@ -1,0 +1,63 @@
+import { Link } from 'lucide-react'
+import { useState } from 'react'
+
+import type { PlanInputs, PlanRequest } from '../../api/types'
+import { Button } from '../../components/ui/Button'
+import { Tip } from '../../components/ui/Tip'
+import { formatInt } from '../../lib/format'
+import { shortPlace } from '../../lib/place'
+import { formatTimeOfDay, formatWhen } from '../../lib/time'
+import { encodePlanRequest } from '../../lib/urlState'
+
+interface Props {
+  inputs: PlanInputs
+  /** Phones show the generation time here, because the forecast basis strip sits at the end of the sheet. */
+  generatedAt: string | null
+  editing: boolean
+  onToggleEdit: () => void
+  shareRequest: PlanRequest | null
+}
+
+export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareRequest }: Props) {
+  const [copied, setCopied] = useState(false)
+  const when = formatWhen(inputs.departure_utc, inputs.origin.timezone)
+
+  const copy = () => {
+    if (!shareRequest) {
+      return
+    }
+    const link = `${window.location.origin}${window.location.pathname}?${encodePlanRequest(shareRequest)}`
+    void navigator.clipboard.writeText(link).then(() => {
+      setCopied(true)
+      setTimeout(() => {
+        setCopied(false)
+      }, 2000)
+    })
+  }
+
+  return (
+    <div className="px-4 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 text-title font-semibold break-words">
+          {shortPlace(inputs.origin.label)} to {shortPlace(inputs.destination.label)}
+        </p>
+        <div className="flex shrink-0 items-center gap-1">
+          <Tip label={copied ? 'Link copied' : 'Copy link to this trip'}>
+            <Button variant="quiet" size="icon" aria-label="Copy link to this trip" onPress={copy}>
+              <Link size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Button>
+          </Tip>
+          <Button aria-expanded={editing} onPress={onToggleEdit}>
+            {editing ? 'Done' : 'Edit'}
+          </Button>
+        </div>
+      </div>
+      <p className={generatedAt ? 'text-caption text-ink-2' : 'text-small text-ink-2'}>
+        Leaves {when}, {formatInt(inputs.load_weight_lb)} lb
+        {generatedAt
+          ? `. Generated ${formatTimeOfDay(Date.parse(generatedAt), inputs.origin.timezone)}`
+          : ' cargo'}
+      </p>
+    </div>
+  )
+}

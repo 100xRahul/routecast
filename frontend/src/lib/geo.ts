@@ -5,6 +5,13 @@ const EARTH_RADIUS_MI = 3958.7613
 
 const toRad = (deg: number) => (deg * Math.PI) / 180
 
+/** Web Mercator y for a latitude, in radians of the unit sphere. */
+export const mercatorY = (latDeg: number): number =>
+  Math.log(Math.tan(Math.PI / 4 + (latDeg * Math.PI) / 360))
+
+export const latFromMercatorY = (y: number): number =>
+  ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI
+
 export function haversineMiles(a: Position, b: Position): number {
   const dLat = toRad(b[1] - a[1])
   const dLon = toRad(b[0] - a[0])

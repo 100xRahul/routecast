@@ -3,9 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="RouteCast — weather-aware truck routing" />
+    <meta
+      name="description"
+      content="Plan three truck routes, see the weather at each checkpoint's arrival time and pick the route with the least exposure."
+    />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>RouteCast — Weather-aware truck routing</title>
+    <title>RouteCast</title>
+    <script>
+      ;(function () {
+        try {
+          var stored = localStorage.getItem('routecast-theme')
+          var dark =
+            stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

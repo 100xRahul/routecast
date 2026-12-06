@@ -2,16 +2,17 @@ import { useGeocode } from '../../api/hooks'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 
 const DEBOUNCE_MS = 250
-const MIN_QUERY_LENGTH = 3
+export const MIN_QUERY_LENGTH = 3
 
-export function usePlaceSearch(draft: string, selected: boolean, open: boolean) {
+export function usePlaceSearch(draft: string) {
   const typed = draft.trim()
-  const query = useDebouncedValue(selected ? '' : typed, DEBOUNCE_MS)
+  const query = useDebouncedValue(typed.length >= MIN_QUERY_LENGTH ? typed : '', DEBOUNCE_MS)
   const geocode = useGeocode(query)
+  const searching = typed.length >= MIN_QUERY_LENGTH
   return {
-    results: geocode.data?.results ?? [],
-    visible: open && !selected && typed.length >= MIN_QUERY_LENGTH,
-    waiting: typed !== query || geocode.isFetching,
-    error: geocode.isError ? geocode.error.message : null,
+    searching,
+    results: searching ? (geocode.data?.results ?? []) : [],
+    waiting: searching && (typed !== query || geocode.isFetching),
+    error: searching && geocode.isError ? geocode.error.message : null,
   }
 }

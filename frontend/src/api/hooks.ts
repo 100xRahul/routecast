@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 
 import { api } from './client'
 import type { PlanRequest, PlanResponse } from './types'
@@ -19,9 +19,28 @@ export function useGeocode(query: string) {
   })
 }
 
+const RULES_STALE_MS = 60 * 60_000
+
+export function useHealth() {
+  return useQuery({
+    queryKey: ['health'],
+    queryFn: ({ signal }) => api.health(signal),
+    staleTime: Infinity,
+  })
+}
+
+export function useRules(loadWeightLb: number | null) {
+  return useQuery({
+    queryKey: ['rules', loadWeightLb],
+    queryFn: ({ signal }) => api.rules(loadWeightLb, signal),
+    staleTime: RULES_STALE_MS,
+    placeholderData: (previous) => previous,
+  })
+}
+
 export function usePlan(onSuccess: (plan: PlanResponse) => void) {
   const controller = useRef<AbortController | null>(null)
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: (payload: PlanRequest) => {
       controller.current?.abort()
       controller.current = new AbortController()
@@ -29,6 +48,12 @@ export function usePlan(onSuccess: (plan: PlanResponse) => void) {
     },
     onSuccess,
   })
+  const { reset } = mutation
+  const cancel = useCallback(() => {
+    controller.current?.abort()
+    reset()
+  }, [reset])
+  return { ...mutation, cancel }
 }
 
 export function useHeatmap(plan: PlanResponse | null) {
@@ -40,7 +65,7 @@ export function useHeatmap(plan: PlanResponse | null) {
       }
       return api.heatmap(
         {
-          corridor: plan.corridor,
+          corridor: { lines: plan.corridor.lines },
           start_utc: plan.heatmap_start_utc,
           load_weight_lb: plan.inputs.load_weight_lb,
         },
