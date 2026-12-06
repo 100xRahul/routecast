@@ -10,12 +10,11 @@ from rest_framework import serializers
 from planner.domain import geo, heatmap_grid
 from planner.domain.timeutil import NonexistentLocalTimeError, local_to_utc
 from planner.services.heatmap import HeatmapRequest
-from planner.services.plan import Place, PlanRequest
+from planner.services.plan import INTERVALS_MILES, Place, PlanRequest
 from planner.services.timezones import timezone_at
 
 MIN_SEPARATION_MILES = 1.0
 MAX_LOAD_LB = 80_000
-INTERVALS_MILES = [10, 25, 50]
 MAX_LINES = 3
 MAX_LINE_VERTICES = 300
 MAX_SPAN_LON = 60.0
@@ -104,6 +103,12 @@ class PlanRequestSerializer(serializers.Serializer[dict[str, Any]]):
             raise serializers.ValidationError(
                 {"destination": ["Origin and destination must be at least 1 mile apart."]}
             )
+        if separation > geo.MAX_TRIP_MILES:
+            message = (
+                f"Origin and destination are {separation:,.0f} mi apart. "
+                f"Trips can be at most {geo.MAX_TRIP_MILES:,.0f} mi apart in a straight line."
+            )
+            raise serializers.ValidationError({"destination": [message]})
         attrs["zones"] = zones
         attrs["departure_utc"] = self._departure_utc(attrs, zones["origin"])
         return attrs
