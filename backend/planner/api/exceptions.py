@@ -77,7 +77,9 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
     return response
 
 
-def not_found_view(_request: HttpRequest, **_kwargs: object) -> JsonResponse:
+def not_found_view(request: HttpRequest, exception: Exception | None = None) -> JsonResponse:
+    """Django's resolver passes ``exception`` by keyword; its system check binds two positionals."""
+    del request, exception
     return JsonResponse(envelope("not_found", "Not found."), status=404)
 
 
