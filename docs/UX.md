@@ -98,7 +98,7 @@ Use **answer first, evidence second, detail on demand**. The order is safety sig
 ### Empty, loading, error and no-travel states
 
 - Empty state: one sentence explaining what RouteCast answers, the four required inputs, and no sample map or fabricated route. Samples would violate the product's no-synthesized-data rule and can be mistaken for a real plan.
-- Loading: keep the form visible, show staged progress (“Finding truck routes”, “Sampling weather”), and offer cancel. Show immediate feedback within 100 ms, progressive status within 1 s, and never a bare spinner for 10 s; target a readable recommendation within 10 s on the reference network because that is the established attention boundary [29].
+- Loading: keep the form visible, describe the work honestly and offer cancel. `/plan` is a single request, so the UI cannot know its stage and must not invent one. Show immediate feedback within 100 ms, change the status before 10 s so it never sits unchanged, and never show a bare spinner; target a readable recommendation within 10 s on the reference network because that is the established attention boundary [29].
 - Validation errors appear beside their fields in plain language and preserve input. `no_route` offers editing of origin/destination; upstream and timeout errors show the API message verbatim, name the failed stage, and offer retry; rate limiting shows the retry delay.
 - No Travel is a result state, not an exception. It gets the strongest visual treatment and a delay-oriented action that returns to a prefilled departure field, but the routes remain inspectable so the user can judge evidence and use the timeline as evidence before replanning. If the verbatim advisory mentions the forecast slider, adjacent helper copy must clarify that scrubbing inspects the current plan and does not itself change departure.
 - If connectivity is lost after a plan loads, retain the plan and display its generation time. Do not clear the screen or auto-retry in a way that destroys the last usable evidence.
@@ -172,7 +172,7 @@ A reviewer must be able to test every item in a browser. “Reference mobile” 
 28. The weight field says “Cargo weight (lb)”, “not gross vehicle weight” and the valid range; result evidence echoes submitted cargo weight and returned gross weight.
 29. Departure help text says the time is wall-clock at the origin and displays the resolved zone; result evidence echoes the submitted departure time.
 30. Validation errors are inline, human-readable, and leave all valid input intact; editing an input after results marks the results as belonging to the previous inputs until replanned.
-31. Loading begins with immediate feedback, stages route/weather progress by 1 s, provides cancel, and never leaves a bare spinner unchanged for more than 10 s.
+31. Loading begins with immediate feedback that describes the work, provides cancel, invents no stage progress for the single `/plan` request, and changes its status before 10 s so it never sits unchanged.
 32. API errors show the returned message verbatim, identify the failed stage, preserve inputs, and provide retry when appropriate; No Travel never renders as an error.
 33. Losing connectivity after a successful plan does not clear or fabricate result content; retained content displays its generation time.
 
