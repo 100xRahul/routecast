@@ -1,4 +1,4 @@
-# RouteCast — HTTP API Contract (v1)
+# RouteCast HTTP API (v1)
 
 Base path: `/api`. JSON only. All instants are ISO-8601 UTC with `Z` (e.g.
 `2026-12-07T12:00:00Z`). All IANA zones are strings like `America/Chicago`. Coordinates on the
