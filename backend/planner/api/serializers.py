@@ -48,6 +48,10 @@ class LocationSerializer(serializers.Serializer[dict[str, Any]]):
     label = serializers.CharField(max_length=MAX_LABEL_CHARS)  # type: ignore[assignment]  # shadows Field.label; the wire name is fixed by API.md
 
 
+class RulesQuerySerializer(serializers.Serializer[dict[str, Any]]):
+    load_weight_lb = serializers.IntegerField(min_value=1, max_value=MAX_LOAD_LB, required=False)
+
+
 class PlanRequestSerializer(serializers.Serializer[dict[str, Any]]):
     origin = LocationSerializer()
     destination = LocationSerializer()

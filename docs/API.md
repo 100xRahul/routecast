@@ -61,6 +61,47 @@ Results are **US places only** (`countrycode == "US"`), de-duplicated by `label`
 
 ---
 
+## GET `/api/rules?load_weight_lb=<1..80000, optional>`
+
+Read-only risk thresholds, generated from the same constants the classifier uses, so clients
+never copy them. Sent with `Cache-Control: public, max-age=3600`; throttled like geocode.
+`load_weight_lb` is validated like `/api/plan` (integer, 1–80,000, else 400).
+
+```json
+{
+  "load_weight_lb": 42000,
+  "levels": ["low", "moderate", "high", "severe", "no_travel"],
+  "conditions": {
+    "wind": {
+      "unit": "mph",
+      "bands": [
+        { "level": "low", "from": 0, "to": 25, "to_inclusive": false, "load_rule": false },
+        { "level": "moderate", "from": 25, "to": 35, "to_inclusive": false, "load_rule": false },
+        { "level": "severe", "from": 35, "to": 45, "to_inclusive": false, "load_rule": true },
+        { "level": "no_travel", "from": 45, "to": null, "to_inclusive": false, "load_rule": true }
+      ]
+    },
+    "rain": { "unit": "in/hr", "bands": [ "…same shape…" ] },
+    "snow": { "unit": "in/hr", "bands": [ "…same shape…" ] }
+  },
+  "load_rules": [
+    { "cargo_above_lb": 30000, "wind_from_mph": 45, "wind_to_mph": 55, "level": "no_travel", "applies": true },
+    { "cargo_above_lb": 40000, "wind_from_mph": 35, "wind_to_mph": 45, "level": "severe", "applies": true }
+  ]
+}
+```
+
+- `bands` are the effective bands for the given cargo, ordered, with adjacent bands of the same
+  level merged. `from` is inclusive; `to` is exclusive unless `to_inclusive` (rain and snow
+  Severe, SPEC §7.1); `to: null` is open-ended. A value on a shared edge belongs to the first
+  band that contains it (rain `1.00` is Severe, not No Travel).
+- `load_rule` is true on a band whose level was raised by a load rule for this cargo.
+- Without `load_weight_lb`, `load_weight_lb` is `null`, the bands are the base bands
+  with `load_rule` false everywhere, and `applies` is false on every load rule.
+- `load_rules[].applies` is true when the cargo is strictly above `cargo_above_lb` (SPEC §7.2).
+
+---
+
 ## POST `/api/plan`
 
 ### Request

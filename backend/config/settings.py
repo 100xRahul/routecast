@@ -54,7 +54,12 @@ CACHES = {
     }
 }
 
-_THROTTLE_RATES = {"plan": "60/hour", "heatmap": "60/hour", "geocode": "600/hour"}
+_THROTTLE_RATES = {
+    "plan": "60/hour",
+    "heatmap": "60/hour",
+    "geocode": "600/hour",
+    "rules": "600/hour",
+}
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],

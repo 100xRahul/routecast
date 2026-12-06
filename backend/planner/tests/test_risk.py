@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import math
+from itertools import pairwise
+from typing import Any
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from planner.domain import risk
+from planner.services.rules import build_rules
 
 LOAD_LB = 10_000
 
@@ -71,7 +74,7 @@ def test_drivers_are_conditions_at_the_max_level() -> None:
             42_000,
             (
                 "Sustained wind 38 mph with 42,000 lb cargo, "
-                "above the 40,000 lb limit for 35 to 44 mph"
+                "above the 40,000 lb limit for 35 to under 45 mph"
             ),
         ),
         (
@@ -81,7 +84,7 @@ def test_drivers_are_conditions_at_the_max_level() -> None:
             42_000,
             (
                 "Sustained wind 50 mph with 42,000 lb cargo, "
-                "above the 30,000 lb limit for 45 to 54 mph"
+                "above the 30,000 lb limit for 45 to under 55 mph"
             ),
         ),
     ],
@@ -121,3 +124,36 @@ def test_route_summary() -> None:
     assert summary.average_risk == pytest.approx((20 + 15 + 20) / 40)
     assert summary.max_level == "no_travel"
     assert summary.has_no_travel
+
+
+def _band_level(bands: list[dict[str, Any]], value: float) -> int | None:
+    for band in bands:
+        upper = band["to"]
+        below = upper is None or value < upper or (band["to_inclusive"] and value == upper)
+        if value >= band["from"] and below:
+            return risk.LEVELS.index(band["level"])
+    return None
+
+
+def _sweep(edges: tuple[float, ...]) -> list[float]:
+    points = {0.0, edges[-1] * 2}
+    for edge in edges:
+        points |= {edge, edge + 0.0001, max(edge - 0.0001, 0.0)}
+    for lower, upper in pairwise(edges):
+        points |= {lower + (upper - lower) * k / 10 for k in range(1, 10)}
+    return sorted(points)
+
+
+@pytest.mark.parametrize("load", [None, 1, 29_999, 30_000, 30_001, 39_999, 40_000, 40_001, 80_000])
+def test_rules_bands_match_classifier(load: int | None) -> None:
+    conditions = build_rules(load)["conditions"]
+    applied = load or 0
+    for value in _sweep(risk.WIND_SCORE_EDGES):
+        expected = risk.apply_load_rules(risk.wind_level(value), applied)
+        assert _band_level(conditions["wind"]["bands"], value) == expected, (load, value)
+    for name, edges, classify in (
+        ("rain", risk.RAIN_SCORE_EDGES, risk.rain_level),
+        ("snow", risk.SNOW_SCORE_EDGES, risk.snow_level),
+    ):
+        for value in _sweep(edges):
+            assert _band_level(conditions[name]["bands"], value) == classify(value), (name, value)

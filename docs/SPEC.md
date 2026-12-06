@@ -175,13 +175,15 @@ shown to the user for context but do not drive classification.
 
 Load thresholds are strict (`>`): exactly 30,000 / 40,000 lb does not trigger.
 
+The effective thresholds for a given load are served by `GET /api/rules` (docs/API.md).
+
 ### 7.3 Checkpoint level
 
 `level = max(wind_level_after_load_rules, rain_level, snow_level)`.
 `factors` lists all three conditions with value, level and whether a load rule fired;
 `drivers` = conditions at the max level (when level > low). A one-line plain-language `summary` of the cause (the level is shown separately and is not
 repeated), e.g. `"Sustained wind 38 mph with 42,000 lb cargo, above the 40,000 lb limit for 35 to
-44 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing text uses the level
+under 45 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing text uses the level
 names exactly as Low, Moderate, High, Severe, No Travel, with no dashes or middle dots.
 
 ### 7.4 Continuous risk score (heatmap & tie-free visuals)
