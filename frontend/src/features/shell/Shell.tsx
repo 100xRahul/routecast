@@ -12,6 +12,8 @@ const PhoneSheet = lazy(() => import('./PhoneSheet').then((module) => ({ default
 
 const EDGE_PX = 24
 const TOP_PX = 56
+// The strip of map above a phone's dock is short, so it gives up no more than the pin needs.
+const PHONE_TOP_PX = 12
 // Past the panel and its collapse button, or past the button alone when the panel is hidden.
 const PANEL_GAP_PX = 32
 const COLLAPSED_GAP_PX = 56
@@ -82,7 +84,7 @@ export function Shell({
 
   const coveredBottom = phone ? sheetPx + dockHeight : dockHeight
   const padding: CameraPadding = phone
-    ? { top: TOP_PX, right: EDGE_PX, left: EDGE_PX, bottom: coveredBottom + SHEET_GAP_PX }
+    ? { top: PHONE_TOP_PX, right: EDGE_PX, left: EDGE_PX, bottom: coveredBottom + SHEET_GAP_PX }
     : {
         top: TOP_PX,
         right: EDGE_PX,
