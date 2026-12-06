@@ -1,6 +1,8 @@
 import { TriangleAlert } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 
 import { Button } from '../../components/ui/Button'
+import { scrollIntoScroller } from '../shell/scroll'
 import type { PlanProblem as Problem } from '../trip/errors'
 
 interface Props {
@@ -10,8 +12,14 @@ interface Props {
 
 export function PlanProblem({ problem, onRetry }: Props) {
   const wait = problem.waitSeconds
+  const root = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (root.current) {
+      scrollIntoScroller(root.current)
+    }
+  }, [])
   return (
-    <section role="alert" className="border-t border-line px-4 py-4">
+    <section ref={root} role="alert" className="border-t border-line px-4 py-4">
       <div className="flex items-start gap-3">
         <TriangleAlert
           size={16}

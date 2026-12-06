@@ -1,4 +1,4 @@
-import { lazy, type ReactNode, type Ref, Suspense } from 'react'
+import { lazy, type ReactNode, Suspense } from 'react'
 
 import { ThemeMenu } from '../../components/ThemeMenu'
 import { Button } from '../../components/ui/Button'
@@ -21,14 +21,14 @@ type Inspect = ReturnType<typeof useInspection>
 interface Props {
   trip: Trip
   inspect: Inspect
-  comparisonRef: Ref<HTMLElement>
+  comparisonRef: (element: HTMLElement | null) => void
   phone: boolean
   /** On phones the forecast basis ends the scrolling content; wide layouts pin it under the panel. */
   strip: ReactNode
   departureFocus: boolean
   onDepartureFocused: () => void
   onChangeDeparture: () => void
-  onCompare: () => void
+  onSelectRoute: (routeId: string) => void
   onChoose: (routeId: string, checkpointIndex: number) => void
   onFillExample?: () => void
 }
@@ -79,8 +79,10 @@ function RestoreOffer({
   )
 }
 
-function Intro({ trip, onFillExample }: Pick<Props, 'trip' | 'onFillExample'>) {
-  return trip.plan || trip.planning || trip.error ? null : <EmptyState onFillExample={onFillExample} />
+function Intro({ trip, phone, onFillExample }: Pick<Props, 'trip' | 'phone' | 'onFillExample'>) {
+  return trip.plan || trip.planning || trip.error ? null : (
+    <EmptyState compact={phone} onFillExample={onFillExample} />
+  )
 }
 
 function Status({ trip }: Pick<Props, 'trip'>) {
@@ -101,7 +103,8 @@ function announcement(trip: Trip): string {
     return trip.updating ? 'Updating the forecast.' : 'Planning truck routes.'
   }
   if (trip.error) {
-    return `${describeProblem(trip.error).title}. ${describeProblem(trip.error).message}`
+    // The visible error is itself an alert, so announcing it here as well would read it twice.
+    return ''
   }
   if (trip.cancelled) {
     return 'Planning cancelled.'
@@ -111,7 +114,7 @@ function announcement(trip: Trip): string {
 
 function PanelHeader() {
   return (
-    <header className="flex items-center justify-between gap-3 px-4 py-1">
+    <header className="flex items-center justify-between gap-3 px-4">
       <h1 className="text-title font-semibold">RouteCast</h1>
       <ThemeMenu />
     </header>
@@ -149,6 +152,7 @@ function TripSection({
             serverErrors={trip.fieldErrors}
             departureFocus={departureFocus}
             onDepartureFocused={onDepartureFocused}
+            submitInline={!phone}
           />
         </div>
       ) : null}
@@ -176,7 +180,7 @@ export function Panel(props: Props) {
           onDismiss={trip.dismissOffer}
         />
       ) : null}
-      <Intro trip={trip} onFillExample={props.onFillExample} />
+      <Intro trip={trip} phone={props.phone} onFillExample={props.onFillExample} />
       <TripSection
         trip={trip}
         phone={props.phone}

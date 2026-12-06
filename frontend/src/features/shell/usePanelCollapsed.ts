@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const KEY = 'routecast-panel-collapsed'
 
-/** The tablet panel's collapsed state, kept on the device so rotation and reloads keep it. */
+/** The side panel's collapsed state, kept on the device so rotation, breakpoints and reloads keep it. */
 export function usePanelCollapsed(): [boolean, (collapsed: boolean) => void] {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(KEY) === '1')
   return [
