@@ -148,26 +148,6 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
     },
     paint: halo,
   })
-  // Above the endpoints so its label is placed first: at frame 0 the truck sits on the origin and the place name yields.
-  map.addLayer({
-    id: LAYER.truck,
-    type: 'symbol',
-    source: SRC.truck,
-    layout: {
-      'icon-image': ICON.chevron,
-      'icon-size': 0.8,
-      'icon-rotate': ['get', 'bearing'],
-      'icon-rotation-alignment': 'map',
-      'icon-allow-overlap': true,
-      'text-field': ESTIMATED_LABEL,
-      'text-font': FONT_REGULAR,
-      'text-size': 12,
-      'text-anchor': 'left',
-      'text-offset': [1.1, 0],
-      'text-allow-overlap': true,
-    },
-    paint: halo,
-  })
   map.addLayer({
     id: LAYER.calloutLabels,
     type: 'symbol',
@@ -189,6 +169,26 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
       'icon-padding': 4,
       'symbol-sort-key': ['get', 'sort_key'],
     },
+  })
+  // Topmost, so its label is placed first: the place name at the origin and any route callout that would cover it yield.
+  map.addLayer({
+    id: LAYER.truck,
+    type: 'symbol',
+    source: SRC.truck,
+    layout: {
+      'icon-image': ICON.chevron,
+      'icon-size': 0.8,
+      'icon-rotate': ['get', 'bearing'],
+      'icon-rotation-alignment': 'map',
+      'icon-allow-overlap': true,
+      'text-field': ESTIMATED_LABEL,
+      'text-font': FONT_REGULAR,
+      'text-size': 12,
+      'text-anchor': 'left',
+      'text-offset': [1.1, 0],
+      'text-allow-overlap': true,
+    },
+    paint: halo,
   })
 }
 
