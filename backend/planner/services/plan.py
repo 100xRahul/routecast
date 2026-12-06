@@ -9,7 +9,7 @@ from django.conf import settings
 
 from planner.domain import eta, geo, naming, recommend, risk, sampling
 from planner.domain.models import HourlyForecast, LatLon, RawRoute
-from planner.domain.timeutil import floor_hour, iso_z
+from planner.domain.timeutil import floor_hour, iso_z, round_seconds
 from planner.domain.weather_at import required_window, weather_at
 from planner.domain.wmo import describe_weather_code
 from planner.providers import open_meteo, valhalla
@@ -199,8 +199,8 @@ def _build_route(
         "rank": 0,
         "is_recommended": False,
         "distance_miles": _round(calc.raw.distance_miles, 1),
-        "drive_time_s": round(calc.raw.drive_time_s),
-        "trip_time_s": round(trip_time_s),
+        "drive_time_s": round_seconds(calc.raw.drive_time_s),
+        "trip_time_s": round_seconds(trip_time_s),
         "departure_utc": iso_z(req.departure_utc),
         "arrival_utc": iso_z(calc.etas[-1]),
         "arrival_timezone": checkpoints_json[-1]["timezone"],

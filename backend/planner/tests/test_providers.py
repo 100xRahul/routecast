@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 import pytest
@@ -46,15 +48,83 @@ def test_open_meteo_fixture_parses_and_asserts_units() -> None:
         open_meteo.parse_location(entries[0], start, end)
 
 
-def test_photon_fixture_parses_into_labels() -> None:
-    places = photon.parse_places(load_fixture("photon_dallas.json"))
+def test_photon_fixture_keeps_us_places_and_drops_duplicate_labels() -> None:
+    payload = load_fixture("photon_dallas.json")
+    payload["features"].append(
+        {
+            "geometry": {"coordinates": [2.35, 48.85]},
+            "properties": {"name": "Dallas", "country": "France", "countrycode": "FR"},
+        }
+    )
+    places = photon.parse_places(payload)
     assert places[0].label == "Dallas, Texas, United States"
+    assert all("France" not in p.label for p in places)
     labels = [p.label for p in photon.unique_by_label(places)]
     assert len(labels) == len(set(labels)) < len(places)
     assert labels[0] == places[0].label
     assert photon.build_label(
         {"name": "Cafe", "street": "Main St", "housenumber": "12", "city": "Austin"}
     ) == ("Cafe, 12 Main St, Austin")
+
+
+def _mutate_trip(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+    payload = load_fixture("valhalla_route.json")
+    change(payload["trip"])
+    payload_out: dict[str, Any] = payload
+    return payload_out
+
+
+MALFORMED_TRIPS = {
+    "no maneuvers": lambda t: t["legs"][0].update(maneuvers=[]),
+    "negative time": lambda t: t["legs"][0]["maneuvers"][0].update(time=-1),
+    "non-finite length": lambda t: t["legs"][0]["maneuvers"][0].update(length=float("inf")),
+    "index out of range": lambda t: t["legs"][0]["maneuvers"][-1].update(end_shape_index=10**6),
+    "indices out of order": lambda t: t["legs"][0]["maneuvers"][1].update(begin_shape_index=0),
+    "missing flag": lambda t: t["summary"].pop("has_toll"),
+    "non-boolean flag": lambda t: t["summary"].update(has_ferry="no"),
+    "summary not an object": lambda t: t.update(summary=[]),
+}
+
+
+@pytest.mark.parametrize("change", MALFORMED_TRIPS.values(), ids=MALFORMED_TRIPS.keys())
+def test_malformed_valhalla_trips_are_rejected(change: Callable[[dict[str, Any]], None]) -> None:
+    with pytest.raises(UnexpectedPayloadError):
+        valhalla.parse_response(_mutate_trip(change))
+
+
+MALFORMED_WEATHER = {
+    "units null": lambda e: e.update(hourly_units=None),
+    "scalar series": lambda e: e["hourly"].update(wind_speed_10m=1.0),
+    "null value": lambda e: e["hourly"]["rain"].__setitem__(2, None),
+    "string value": lambda e: e["hourly"]["rain"].__setitem__(2, "0.1"),
+    "hourly is a list": lambda e: e.update(hourly=[]),
+    "entry is a list": None,
+}
+
+
+@pytest.mark.parametrize("name", MALFORMED_WEATHER)
+def test_malformed_weather_payloads_are_rejected(name: str) -> None:
+    entry = load_fixture("open_meteo_3loc.json")[0]
+    times = entry["hourly"]["time"]
+    start, end = (
+        datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC) for t in (times[0], times[-1])
+    )
+    change = MALFORMED_WEATHER[name]
+    if change is None:
+        entry = []
+    else:
+        change(entry)
+    with pytest.raises(UnexpectedPayloadError):
+        open_meteo.parse_location(entry, start, end)
+
+
+@pytest.mark.parametrize(
+    "feature",
+    [{"properties": [], "geometry": {"coordinates": [0, 0]}}, {"properties": {}, "geometry": 5}, 7],
+)
+def test_malformed_geocoding_payloads_are_rejected(feature: Any) -> None:
+    with pytest.raises(UnexpectedPayloadError):
+        photon.parse_places({"features": [feature]})
 
 
 @pytest.mark.parametrize(

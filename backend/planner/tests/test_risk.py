@@ -7,7 +7,6 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from planner.domain import risk
-from planner.domain.risk import EN_DASH
 
 LOAD_LB = 10_000
 
@@ -61,17 +60,18 @@ def test_drivers_are_conditions_at_the_max_level() -> None:
 @pytest.mark.parametrize(
     ("wind", "rain", "snow", "load", "summary"),
     [
-        (12.3, 0, 0, LOAD_LB, "Low — no significant weather"),
-        (27.5, 0, 0, LOAD_LB, "Moderate — wind 27.5 mph"),
-        (10, 0.30, 1.5, LOAD_LB, "High — rain 0.30 in/hr, snow 1.50 in/hr"),
+        (12.3, 0, 0, LOAD_LB, "No significant weather"),
+        (27.5, 0, 0, LOAD_LB, "Sustained wind 27.5 mph"),
+        (10, 0.30, 1.5, LOAD_LB, "Rainfall 0.3 in/hr; Snowfall 1.5 in/hr"),
+        (0, 0, 1.4, LOAD_LB, "Snowfall 1.4 in/hr"),
         (
             38,
             0,
             0,
             42_000,
             (
-                "Severe — wind 38 mph with 42,000 lb load "
-                f"(load rule: >40,000 lb at 35{EN_DASH}44 mph)"
+                "Sustained wind 38 mph with 42,000 lb cargo, "
+                "above the 40,000 lb limit for 35 to 44 mph"
             ),
         ),
         (
@@ -80,8 +80,8 @@ def test_drivers_are_conditions_at_the_max_level() -> None:
             0,
             42_000,
             (
-                "No Travel — wind 50 mph with 42,000 lb load "
-                f"(load rule: >30,000 lb at 45{EN_DASH}54 mph)"
+                "Sustained wind 50 mph with 42,000 lb cargo, "
+                "above the 30,000 lb limit for 45 to 54 mph"
             ),
         ),
     ],

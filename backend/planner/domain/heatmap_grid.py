@@ -3,11 +3,10 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import pairwise
 
 import numpy as np
 
-from .geo import EARTH_RADIUS_MILES, haversine_miles, mercator_inverse, mercator_xy
+from .geo import EARTH_RADIUS_MILES, mercator_inverse, mercator_xy
 from .models import LatLon
 
 CORRIDOR_RADIUS_MILES = 50.0
@@ -15,7 +14,7 @@ PAD_DEGREES = 0.5
 INITIAL_CELL_M = 20_000.0
 CELL_GROWTH = 1.25
 MAX_GRID_DIM = 120
-DENSIFY_MILES = 5.0
+MIN_SEGMENT_NORM = 1e-12
 MASK_CHUNK = 1024
 
 
@@ -39,41 +38,55 @@ class Grid:
     centers: list[LatLon]
 
 
-def densify(line: Sequence[LatLon], step_miles: float = DENSIFY_MILES) -> list[LatLon]:
-    out = [line[0]]
-    for a, b in pairwise(line):
-        steps = max(1, math.ceil(haversine_miles(a, b) / step_miles))
-        out.extend(
-            (a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps)
-            for k in range(1, steps + 1)
-        )
-    return out
-
-
 def _unit_vectors(points: np.ndarray) -> np.ndarray:
     lat, lon = np.radians(points[:, 0]), np.radians(points[:, 1])
     return np.column_stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
 
 
 def corridor_mask(centers: np.ndarray, lines: Sequence[Sequence[LatLon]]) -> np.ndarray:
-    """SPEC §10: cell centre within 50 miles (great circle) of any route."""
-    route_vectors = _unit_vectors(np.array([p for line in lines for p in densify(line)]))
-    cell_vectors = _unit_vectors(centers)
-    min_cos = math.cos(CORRIDOR_RADIUS_MILES / EARTH_RADIUS_MILES)
+    """SPEC §10: cell centre within 50 miles of any route, by exact great-circle distance to
+    the line segments."""
+    starts: list[LatLon] = []
+    ends: list[LatLon] = []
+    for line in lines:
+        starts.extend(line[:-1])
+        ends.extend(line[1:])
+    a = _unit_vectors(np.array(starts))
+    b = _unit_vectors(np.array(ends))
+    normal = np.cross(a, b)
+    length = np.linalg.norm(normal, axis=1)
+    valid = length > MIN_SEGMENT_NORM
+    normal = normal / np.where(valid, length, 1.0)[:, None]
+    before_end = np.cross(b, normal)
+    after_start = np.cross(normal, a)
+    radius = CORRIDOR_RADIUS_MILES / EARTH_RADIUS_MILES
+    max_cross, min_cos = math.sin(radius), math.cos(radius)
+    cells = _unit_vectors(centers)
     mask = np.zeros(len(centers), dtype=bool)
     for start in range(0, len(centers), MASK_CHUNK):
-        chunk = cell_vectors[start : start + MASK_CHUNK]
-        mask[start : start + MASK_CHUNK] = (chunk @ route_vectors.T).max(axis=1) >= min_cos
+        chunk = cells[start : start + MASK_CHUNK]
+        within_arc = valid & (chunk @ after_start.T >= 0) & (chunk @ before_end.T >= 0)
+        near_arc = within_arc & (np.abs(chunk @ normal.T) <= max_cross)
+        near_end = np.maximum(chunk @ a.T, chunk @ b.T) >= min_cos
+        mask[start : start + MASK_CHUNK] = (near_arc | near_end).any(axis=1)
     return mask
 
 
-def build_grid(bounds: Bounds, lines: Sequence[Sequence[LatLon]], max_cells: int) -> Grid:
-    """SPEC §10: square Mercator cells, grown by 1.25 until the corridor fits the cell cap."""
+def lines_bounds(lines: Sequence[Sequence[LatLon]]) -> Bounds:
+    lats = [lat for line in lines for lat, _ in line]
+    lons = [lon for line in lines for _, lon in line]
+    return Bounds(min(lons), min(lats), max(lons), max(lats))
+
+
+def build_grid(lines: Sequence[Sequence[LatLon]], max_cells: int) -> Grid:
+    """SPEC §10: square Mercator cells over the lines' padded bbox, grown by 1.25 to fit the cap."""
+    bounds = lines_bounds(lines)
     x0, y_bottom = mercator_xy(bounds.south - PAD_DEGREES, bounds.west - PAD_DEGREES)
     x1, y_top = mercator_xy(bounds.north + PAD_DEGREES, bounds.east + PAD_DEGREES)
     size = INITIAL_CELL_M
     while True:
-        cols, rows = math.ceil((x1 - x0) / size), math.ceil((y_top - y_bottom) / size)
+        cols = max(1, math.ceil((x1 - x0) / size))
+        rows = max(1, math.ceil((y_top - y_bottom) / size))
         if cols <= MAX_GRID_DIM and rows <= MAX_GRID_DIM:
             lons = [mercator_inverse(x0 + (c + 0.5) * size, 0.0)[1] for c in range(cols)]
             lats = [mercator_inverse(0.0, y_top - (r + 0.5) * size)[0] for r in range(rows)]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -57,30 +58,44 @@ def _fail(detail: str) -> NoReturn:
     raise UnexpectedPayloadError("weather", detail)
 
 
-def parse_location(entry: dict[str, Any], start: datetime, end: datetime) -> HourlyForecast:
+def _numbers(values: Any, length: int, name: str) -> list[float]:
+    if not isinstance(values, list) or len(values) != length:
+        _fail(f"{name} is not a list of {length} values")
+    numbers = []
+    for value in values:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+        ):
+            _fail(f"{name} has a missing or non-numeric value")
+        numbers.append(float(value))
+    return numbers
+
+
+def parse_location(entry: Any, start: datetime, end: datetime) -> HourlyForecast:
     """SPEC §6: assert units, time axis and completeness; never convert or fill."""
     try:
         units, hourly = entry["hourly_units"], entry["hourly"]
+        if not isinstance(units, dict) or not isinstance(hourly, dict):
+            _fail("hourly_units and hourly must be objects")
+        for var, expected in EXPECTED_UNITS.items():
+            if units.get(var) != expected:
+                _fail(f"unit for {var} is {units.get(var)!r}, expected {expected!r}")
         times = [datetime.strptime(t, TIME_FORMAT).replace(tzinfo=UTC) for t in hourly["time"]]
-        series = {var: hourly[var] for var in HOURLY_VARS}
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        _fail(repr(exc))
-    for var, expected in EXPECTED_UNITS.items():
-        if units.get(var) != expected:
-            _fail(f"unit for {var} is {units.get(var)!r}, expected {expected!r}")
-    if len(times) != int((end - start) / HOUR) + 1 or times[0] != start or times[-1] != end:
-        _fail("time axis does not match the requested window")
-    for var, values in series.items():
-        if len(values) != len(times) or any(v is None for v in values):
-            _fail(f"{var} has missing values in the requested window")
+        if len(times) != int((end - start) / HOUR) + 1 or times[0] != start or times[-1] != end:
+            _fail("time axis does not match the requested window")
+        series = {var: _numbers(hourly[var], len(times), var) for var in HOURLY_VARS}
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        raise UnexpectedPayloadError("weather", repr(exc)) from exc
     return HourlyForecast(
         start=start,
-        wind_mph=[float(v) for v in series["wind_speed_10m"]],
-        gust_mph=[float(v) for v in series["wind_gusts_10m"]],
-        rain_in=[float(v) for v in series["rain"]],
-        showers_in=[float(v) for v in series["showers"]],
-        snow_in=[float(v) for v in series["snowfall"]],
-        temperature_f=[float(v) for v in series["temperature_2m"]],
+        wind_mph=series["wind_speed_10m"],
+        gust_mph=series["wind_gusts_10m"],
+        rain_in=series["rain"],
+        showers_in=series["showers"],
+        snow_in=series["snowfall"],
+        temperature_f=series["temperature_2m"],
         weather_code=[int(v) for v in series["weather_code"]],
     )
 

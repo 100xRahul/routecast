@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -17,6 +18,11 @@ def local_to_utc(naive_local: datetime, zone_name: str) -> datetime:
     if utc.astimezone(zone).replace(tzinfo=None) != naive_local:
         raise NonexistentLocalTimeError(zone_name)
     return utc
+
+
+def round_seconds(seconds: float) -> int:
+    """SPEC §5.1: the single rounding rule for serialised durations (half up)."""
+    return math.floor(seconds + 0.5)
 
 
 def floor_hour(moment: datetime) -> datetime:

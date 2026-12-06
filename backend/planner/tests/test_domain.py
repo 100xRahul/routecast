@@ -4,6 +4,7 @@ import math
 from datetime import UTC, datetime
 from itertools import pairwise
 
+import numpy as np
 import pytest
 
 from planner.domain import eta, geo, heatmap_grid
@@ -140,7 +141,7 @@ def metrics(route_id: str, rank: int, **overrides: float) -> RouteMetrics:
             {"no_travel_miles": 5},
             {"severe_miles": 90},
             "no_travel_miles",
-            "Route A: 5.0 No-Travel miles vs 0.0 on Route B",
+            "Route A: 5.0 No Travel miles vs 0.0 on Route B",
         ),
         (
             {"severe_miles": 25},
@@ -202,15 +203,18 @@ def test_rounding_tolerance_and_advisories() -> None:
 
 def test_heatmap_grid_is_mercator_uniform_capped_and_masked() -> None:
     line = [(32.7767, -96.797), (36.0, -100.0), (39.7392, -104.9903)]
-    bounds = heatmap_grid.Bounds(-105.0, 32.77, -96.79, 39.74)
-    grid = heatmap_grid.build_grid(bounds, [line], max_cells=450)
+    grid = heatmap_grid.build_grid([line], max_cells=450)
     assert 0 < len(grid.cells) <= 450
     assert grid.cols <= 120
     assert grid.rows <= 120
     assert grid.cells == sorted(set(grid.cells))
     ys = [geo.mercator_xy(lat, 0.0)[1] for lat in grid.lats]
     assert all(b - a == pytest.approx(-grid.cell_size_m, rel=1e-6) for a, b in pairwise(ys))
-    dense = heatmap_grid.densify(line, 1.0)
+    dense = [
+        (a[0] + (b[0] - a[0]) * k / 100, a[1] + (b[1] - a[1]) * k / 100)
+        for a, b in pairwise(line)
+        for k in range(100)
+    ]
     for (lat, lon), index in zip(grid.centers, grid.cells, strict=True):
         assert grid.lats[index // grid.cols] == pytest.approx(lat)
         assert min(geo.haversine_miles((lat, lon), p) for p in dense) < 50.5
@@ -223,3 +227,11 @@ def test_heatmap_grid_is_mercator_uniform_capped_and_masked() -> None:
     for row, col in outside:
         center = (grid.lats[row], grid.lons[col])
         assert min(geo.haversine_miles(center, p) for p in dense) > 49.5
+
+
+def test_corridor_membership_uses_distance_to_the_segment_not_sample_points() -> None:
+    cell = np.array([[0.7227895324, 0.4642857143]])
+    assert heatmap_grid.corridor_mask(cell, [[(0.0, 0.0), (0.0, 1.0)]]).tolist() == [True]
+    assert heatmap_grid.corridor_mask(
+        cell + np.array([[0.05, 0.0]]), [[(0.0, 0.0), (0.0, 1.0)]]
+    ).tolist() == [False]

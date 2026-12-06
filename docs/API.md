@@ -41,6 +41,7 @@ Every non-2xx response:
 ## GET `/api/geocode?q=<text>&limit=<1..10, default 6>`
 
 `q` trimmed, length ≥ 3 (else 400). Biased toward the continental US (Photon `lat=39.5&lon=-98.35`).
+Results are **US places only** (`countrycode == "US"`), de-duplicated by `label`, at most `limit`.
 
 ```json
 {
@@ -134,7 +135,7 @@ Every non-2xx response:
               { "condition": "snow", "value": 0.0,  "unit": "in/hr", "level": "low", "load_rule_applied": false }
             ],
             "drivers": [],
-            "summary": "Low — no significant weather"
+            "summary": "No significant weather"
           }
         }
       ],
@@ -195,8 +196,11 @@ Notes:
 - `track.points[i]` = truck position at `departure_utc + i * step_s`; the last point is the
   destination at `arrival_utc`.
 - `rest_stops` is empty when `apply_hos` is false. `type`: `"break"` (30 min) | `"rest"` (10 h).
-- `corridor.lines` = each route simplified to ≤ 200 vertices; pass the whole `corridor` object back
-  to `/api/heatmap` unchanged.
+- `corridor.lines` = each route simplified to ≤ 200 vertices; pass `corridor.lines` back to
+  `/api/heatmap` unchanged. `corridor.bounds` is for fitting the map only; the heatmap derives
+  its own extent from the lines.
+- `risk.summary` states the cause in plain language and does not repeat the level
+  (e.g. `"Snowfall 1.4 in/hr"`, `"No significant weather"`).
 - `advisory`: `null | "severe" | "no_travel"`; `advisory_message` is the user-facing sentence.
 - `recommendation.comparisons[*].decided_by`: `"no_travel_miles" | "severe_miles" | "high_miles" |
   "average_risk" | "trip_time_s" | "provider_rank"`.
@@ -209,14 +213,15 @@ Notes:
 
 ```json
 {
-  "corridor": { "bounds": { "west": -105.02, "south": 32.77, "east": -96.79, "north": 39.78 }, "lines": [[[-96.797, 32.7767], [-104.99, 39.74]]] },
+  "corridor": { "lines": [[[-96.797, 32.7767], [-104.99, 39.74]]] },
   "start_utc": "2026-12-07T12:00:00Z",
   "load_weight_lb": 42000
 }
 ```
 
 `start_utc` must be on the hour (use `heatmap_start_utc` from the plan). Validation: ≤ 3 lines,
-≤ 300 vertices each, bounds span ≤ 60° lon × 40° lat.
+≤ 300 vertices each, every vertex lat within ±85° and lon within ±180°, total line length
+≤ 9,000 miles, derived span ≤ 60° lon × 40° lat. Violations are `400 validation_error`.
 
 ### Response `200`
 
