@@ -32,7 +32,7 @@ def cumulative_miles(points: Sequence[LatLon], total_miles: float) -> list[float
     cum = [0.0]
     for prev, cur in pairwise(points):
         cum.append(cum[-1] + haversine_miles(prev, cur))
-    scale = total_miles / cum[-1] if cum[-1] > 0 else 1.0
+    scale = total_miles / cum[-1]
     return [c * scale for c in cum]
 
 

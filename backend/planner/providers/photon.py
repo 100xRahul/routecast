@@ -11,6 +11,9 @@ from .http import request_json
 
 CACHE_TTL_S = 24 * 3600
 US_BIAS = {"lat": 39.5, "lon": -98.35}
+US_COUNTRY_CODE = "US"
+OVERFETCH_FACTOR = 3
+PHOTON_MAX_LIMIT = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,17 +30,19 @@ def build_label(props: dict[str, Any]) -> str:
     return ", ".join(dict.fromkeys(str(p) for p in parts if p))
 
 
-def parse_places(payload: dict[str, Any]) -> list[Place]:
+def parse_places(payload: Any) -> list[Place]:
     places = []
     try:
         for feature in payload["features"]:
             props = feature["properties"]
             lon, lat = feature["geometry"]["coordinates"][:2]
+            if props.get("countrycode") != US_COUNTRY_CODE:
+                continue
             label = build_label(props)
             if label:
                 name = props.get("name") or props.get("street") or label.split(",")[0]
-                places.append(Place(label, name, float(lat), float(lon)))
-    except (KeyError, TypeError, ValueError) as exc:
+                places.append(Place(label, str(name), float(lat), float(lon)))
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         raise UnexpectedPayloadError("geocoding", repr(exc)) from exc
     return places
 
@@ -50,7 +55,7 @@ def unique_by_label(places: list[Place]) -> list[Place]:
 
 
 def search(query: str, limit: int) -> list[Place]:
-    """SPEC §1, §11: autocomplete biased to the US, cached 24 h by normalised query."""
+    """SPEC §1, §2, §11: US places only; over-fetch, filter, de-duplicate, then cut to limit."""
     key = f"photon:{limit}:{' '.join(query.lower().split())}"
     cached: list[Place] | None = cache.get(key)
     if cached is not None:
@@ -59,7 +64,12 @@ def search(query: str, limit: int) -> list[Place]:
         "geocoding",
         "GET",
         f"{settings.PHOTON_URL}/api/",
-        params={"q": query, "limit": limit, "lang": "en", **US_BIAS},
+        params={
+            "q": query,
+            "limit": min(limit * OVERFETCH_FACTOR, PHOTON_MAX_LIMIT),
+            "lang": "en",
+            **US_BIAS,
+        },
     )
     places = unique_by_label(parse_places(payload))[:limit]
     cache.set(key, places, CACHE_TTL_S)

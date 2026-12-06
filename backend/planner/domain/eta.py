@@ -36,7 +36,7 @@ def drive_time_profile(
     drive[covered_until:] = [clock] * (n - covered_until)
     for k in range(1, n):
         drive[k] = max(drive[k], drive[k - 1])
-    scale = total_time_s / drive[-1] if drive[-1] > 0 else 1.0
+    scale = total_time_s / drive[-1]
     return [d * scale for d in drive]
 
 

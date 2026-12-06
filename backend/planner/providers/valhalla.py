@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any
+import math
+from typing import Any, NoReturn
 
 from django.conf import settings
 from django.core.cache import cache
@@ -48,40 +49,66 @@ def gross_weight_metric_tons(gross_weight_lb: float) -> float:
     return round(gross_weight_lb / LB_PER_METRIC_TON, 2)
 
 
+def _fail(detail: str) -> NoReturn:
+    raise UnexpectedPayloadError("routing", detail)
+
+
+def _non_negative(value: Any) -> float:
+    number = float(value)
+    if not math.isfinite(number) or number < 0:
+        _fail(f"invalid number {value!r}")
+    return number
+
+
+def _flag(summary: dict[str, Any], key: str) -> bool:
+    value = summary[key]
+    if not isinstance(value, bool):
+        _fail(f"{key} is not a boolean")
+    return value
+
+
 def _parse_maneuver(raw: dict[str, Any]) -> Maneuver:
     names = raw.get("street_names") or []
     return Maneuver(
         begin_shape_index=int(raw["begin_shape_index"]),
         end_shape_index=int(raw["end_shape_index"]),
-        time_s=float(raw["time"]),
-        length_miles=float(raw["length"]),
+        time_s=_non_negative(raw["time"]),
+        length_miles=_non_negative(raw["length"]),
         street_name=names[0] if names else None,
     )
 
 
-def _parse_leg(trip: dict[str, Any]) -> dict[str, Any]:
-    (leg,) = trip["legs"]
-    return leg  # type: ignore[no-any-return]  # untyped JSON
+def _check_maneuvers(maneuvers: list[Maneuver], shape_points: int) -> None:
+    if not maneuvers:
+        _fail("no maneuvers")
+    previous_end = 0
+    for m in maneuvers:
+        if not previous_end <= m.begin_shape_index <= m.end_shape_index < shape_points:
+            _fail("maneuver shape indices out of range or order")
+        previous_end = m.end_shape_index
+    if sum(m.time_s for m in maneuvers) <= 0:
+        _fail("maneuvers carry no time")
 
 
 def parse_trip(trip: dict[str, Any]) -> RawRoute:
     try:
-        leg = _parse_leg(trip)
+        (leg,) = trip["legs"]
         shape = decode_polyline6(leg["shape"])
         summary = trip["summary"]
         route = RawRoute(
             shape=shape,
             maneuvers=[_parse_maneuver(m) for m in leg["maneuvers"]],
-            distance_miles=float(summary["length"]),
-            drive_time_s=float(summary["time"]),
-            has_toll=bool(summary.get("has_toll", False)),
-            has_highway=bool(summary.get("has_highway", False)),
-            has_ferry=bool(summary.get("has_ferry", False)),
+            distance_miles=_non_negative(summary["length"]),
+            drive_time_s=_non_negative(summary["time"]),
+            has_toll=_flag(summary, "has_toll"),
+            has_highway=_flag(summary, "has_highway"),
+            has_ferry=_flag(summary, "has_ferry"),
         )
-    except (KeyError, TypeError, ValueError, IndexError) as exc:
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
         raise UnexpectedPayloadError("routing", repr(exc)) from exc
-    if len(route.shape) < MIN_SHAPE_POINTS:
-        raise UnexpectedPayloadError("routing", "shape has fewer than 2 points")
+    if len(set(route.shape)) < MIN_SHAPE_POINTS or route.distance_miles <= 0:
+        _fail("route has no extent")
+    _check_maneuvers(route.maneuvers, len(route.shape))
     return route
 
 
