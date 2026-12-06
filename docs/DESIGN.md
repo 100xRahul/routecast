@@ -332,14 +332,23 @@ time for the current plan and is never labelled as a departure control.
   highest corridor risk with its score, and maximum wind, rain and snow, computed from the
   returned cells.
 
-**Arrangement.** Desktop and tablet: two rows, at most 100 px: (1) transport, time and
-scrubber; (2) layer, heatmap switch, legend, caption, Frame data and the departure action.
-Phone: at most 164 px plus the bottom safe area at 390 px: (1) previous, play, next, time, a
-"Layer: Risk" button opening a radio list, and Frame data as a labelled icon button; (2) a
-full-width 44 px scrubber; (3) the legend, with all five names visible from 360 px without
-sideways scrolling, and the caption. The departure action fits in without pushing anything out.
-Below 360 px and at 200% text zoom rows wrap; nothing overlaps or leaves the viewport. At the
-full sheet snap the dock condenses to row 2 only.
+**Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
+because the panel takes room from it. From 600 px: two rows, at most 100 px: (1) transport, time
+and scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the
+departure action, wrapping when they do not fit (the dock grows by one row only while the
+departure action shows). From 1000 px the heatmap switch and the "Frame data" label sit in row 2
+too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
+"Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 133 px
+at 390 px and 161 px with the departure action, plus the bottom safe area: (1) previous, play and
+next (40 px wide, 44 px tall, so row 1 fits at 360 px), the time, the two-line Layer button and
+the Frame data icon; (2) the full-width scrubber; (3) the legend with all five names visible from
+360 px without sideways scrolling, then the caption, then the departure action. At 320 px a row
+wraps and the dock is 193 px (221 px with the action). Where the viewport is under 480 px tall
+(200% zoom on a phone, landscape) a stacked dock condenses to the scrubber alone so the map keeps
+its room; Layer, legend and Frame data return when there is height. At the full sheet snap the
+dock condenses the same way. Ramp layers (Wind, Rain, Snow) add a name and unit line above the
+bar, so those docks are a line taller. No numeric score ticks sit under the risk gradient; the
+band names carry it.
 
 **Behaviour.** All 49 frames load once; scrubbing makes no network requests and does not recreate
 sources. Play never starts on its own, advances about 4 hours per second and stops at the end.

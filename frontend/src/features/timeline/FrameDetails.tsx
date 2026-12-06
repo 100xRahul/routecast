@@ -1,4 +1,5 @@
-import { ChevronUp } from 'lucide-react'
+import clsx from 'clsx'
+import { ChevronUp, Table2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Dialog, DialogTrigger, Popover } from 'react-aria-components'
 
@@ -12,11 +13,16 @@ import { formatUtcOffset, formatWeekdayClock } from '../../lib/time'
 import { useHour } from '../heatmap/playback'
 import { localTextOf } from '../trip-form/departure'
 
-export const CAPTION =
-  "Corridor weather at this time for the area around all routes. Not route-specific. The chevron shows this plan's estimated position."
-
-/** Offered only once the frame differs from departure; it fills the form and never submits. */
-export function UseAsDeparture({ plan, onUse }: { plan: PlanResponse; onUse: (localText: string) => void }) {
+/** Offered once the frame differs from departure; it fills the form and never submits. */
+export function UseAsDeparture({
+  plan,
+  onUse,
+  dense,
+}: {
+  plan: PlanResponse
+  onUse: (localText: string) => void
+  dense: boolean
+}) {
   const hour = useHour()
   if (hour === 0) {
     return null
@@ -25,7 +31,8 @@ export function UseAsDeparture({ plan, onUse }: { plan: PlanResponse; onUse: (lo
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
   return (
     <Button
-      className="h-11 px-3"
+      size={dense ? 'sm' : 'md'}
+      className={dense ? 'text-small whitespace-nowrap' : 'whitespace-nowrap'}
       onPress={() => {
         onUse(localTextOf(ms, zone))
       }}
@@ -74,17 +81,31 @@ function FrameData({ plan, heatmap }: { plan: PlanResponse; heatmap: HeatmapResp
 interface Props {
   plan: PlanResponse
   heatmap: HeatmapResponse | undefined
-  /** Phones have no room for the caption and the departure action, so they live in the popover. */
-  withExtras: boolean
-  onUseAsDeparture: (localText: string) => void
+  /** An icon button named "Frame data" where the row has no room for its label; `tall` is 44 px high. */
+  display: 'label' | 'icon' | 'tall-icon'
 }
 
-export function FrameDetails({ plan, heatmap, withExtras, onUseAsDeparture }: Props) {
+export function FrameDetails({ plan, heatmap, display }: Props) {
   return (
     <DialogTrigger>
-      <Button variant="quiet" className="h-11 shrink-0 gap-1 px-2 text-small">
-        Frame data
-        <ChevronUp size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Button
+        variant="quiet"
+        aria-label={display === 'label' ? undefined : 'Frame data'}
+        className={clsx(
+          'shrink-0 px-0',
+          display === 'label' && 'h-9 gap-1 px-2 text-small',
+          display === 'icon' && 'h-9 w-9',
+          display === 'tall-icon' && 'h-11 w-10',
+        )}
+      >
+        {display !== 'label' ? (
+          <Table2 size={16} strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <>
+            Frame data
+            <ChevronUp size={16} strokeWidth={1.5} aria-hidden="true" />
+          </>
+        )}
       </Button>
       <Popover
         placement="top end"
@@ -92,12 +113,6 @@ export function FrameDetails({ plan, heatmap, withExtras, onUseAsDeparture }: Pr
       >
         <Dialog className="space-y-3 outline-none" aria-label="Frame data">
           <FrameData plan={plan} heatmap={heatmap} />
-          {withExtras ? (
-            <>
-              <p className="text-small text-ink-2">{CAPTION}</p>
-              <UseAsDeparture plan={plan} onUse={onUseAsDeparture} />
-            </>
-          ) : null}
         </Dialog>
       </Popover>
     </DialogTrigger>

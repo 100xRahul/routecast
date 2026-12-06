@@ -4,36 +4,79 @@ import { formatWeekday, localDay } from '../../lib/time'
 
 export const SPAN_HOURS = FRAME_COUNT - 1
 const MAJOR_EVERY_HOURS = 6
-const MIDNIGHT_CLEARANCE_HOURS = 3
+const SEVERE_INDEX = 3
+const HIGH_INDEX = 2
+// Plex Sans at 12 px with tabular figures averages just under 7 px a character; labels need a little air.
+const LABEL_CHAR_PX = 7
+const LABEL_AIR_PX = 8
+/** Shapes are 12 px wide; this leaves a clear gap between two of them. */
+const SHAPE_GAP_PX = 16
 
 export interface AxisLabel {
   hour: number
   text: string
+  /** Left edge in px from the start of the track, clamped so the label never leaves it. */
+  left: number
+  width: number
 }
 
-/** Elapsed-hour majors and a weekday at each local midnight; a major that would touch a day name yields. */
-export function axisLabels(startUtc: string, timeZone: string): AxisLabel[] {
+interface Candidate {
+  hour: number
+  text: string
+}
+
+/**
+ * Elapsed-hour majors and a weekday at each local midnight, placed on a track `trackPx` wide.
+ * Weekdays are placed first, then both ends, then the other majors in time order; a label that would
+ * touch one already placed, or leave the track, is dropped. Edge labels slide inwards instead of clipping.
+ */
+export function axisLabels(startUtc: string, timeZone: string, trackPx: number): AxisLabel[] {
   const day = (hour: number) => localDay(new Date(frameTimeMs(startUtc, hour)).toISOString(), timeZone)
-  const midnights: AxisLabel[] = []
+  const midnights: Candidate[] = []
   for (let hour = 1; hour <= SPAN_HOURS; hour++) {
     if (day(hour) !== day(hour - 1)) {
       midnights.push({ hour, text: formatWeekday(frameTimeMs(startUtc, hour), timeZone) })
     }
   }
-  const majors: AxisLabel[] = []
+  const majors: Candidate[] = []
   for (let hour = 0; hour <= SPAN_HOURS; hour += MAJOR_EVERY_HOURS) {
-    if (!midnights.some((m) => Math.abs(m.hour - hour) < MIDNIGHT_CLEARANCE_HOURS)) {
-      majors.push({ hour, text: `+${hour.toString()} h` })
+    majors.push({ hour, text: `+${hour.toString()} h` })
+  }
+  const ends = majors.filter((m) => m.hour === 0 || m.hour === SPAN_HOURS)
+  const inner = majors.filter((m) => m.hour !== 0 && m.hour !== SPAN_HOURS)
+
+  const placed: AxisLabel[] = []
+  for (const candidate of [...midnights, ...ends, ...inner]) {
+    const width = candidate.text.length * LABEL_CHAR_PX
+    if (width > trackPx) {
+      continue
+    }
+    const centre = (candidate.hour / SPAN_HOURS) * trackPx
+    const left = Math.min(Math.max(centre - width / 2, 0), trackPx - width)
+    const clear = placed.every(
+      (other) => left >= other.left + other.width + LABEL_AIR_PX || other.left >= left + width + LABEL_AIR_PX,
+    )
+    if (clear) {
+      placed.push({ ...candidate, left, width })
     }
   }
-  return [...majors, ...midnights].sort((a, b) => a.hour - b.hour)
+  return placed.sort((a, b) => a.hour - b.hour)
+}
+
+/** Consecutive checkpoints of one level. Runs of different levels are never joined. */
+export interface Run {
+  level: RiskLevel
+  levelIndex: number
+  startHour: number
+  endHour: number
+  count: number
 }
 
 export interface TrackMarks {
   departure: number | null
   arrival: number | null
   rests: { from: number; to: number }[]
-  checkpoints: { index: number; hour: number; level: RiskLevel }[]
+  runs: Run[]
 }
 
 const inSpan = (hour: number) => hour >= 0 && hour <= SPAN_HOURS
@@ -43,6 +86,26 @@ export function trackMarks(route: Route, startUtc: string): TrackMarks {
   const hourOf = (iso: string) => hoursSinceStart(startUtc, Date.parse(iso))
   const departure = hourOf(route.departure_utc)
   const arrival = hourOf(route.arrival_utc)
+  const runs: Run[] = []
+  for (const cp of route.checkpoints) {
+    const hour = hourOf(cp.eta_utc)
+    if (!inSpan(hour)) {
+      continue
+    }
+    const last = runs[runs.length - 1]
+    if (last?.level === cp.risk.level) {
+      last.endHour = hour
+      last.count += 1
+    } else {
+      runs.push({
+        level: cp.risk.level,
+        levelIndex: cp.risk.level_index,
+        startHour: hour,
+        endHour: hour,
+        count: 1,
+      })
+    }
+  }
   return {
     departure: inSpan(departure) ? departure : null,
     arrival: inSpan(arrival) ? arrival : null,
@@ -52,8 +115,30 @@ export function trackMarks(route: Route, startUtc: string): TrackMarks {
         to: Math.min(SPAN_HOURS, hourOf(stop.end_utc)),
       }))
       .filter((rest) => rest.from < rest.to),
-    checkpoints: route.checkpoints
-      .map((cp) => ({ index: cp.index, hour: hourOf(cp.eta_utc), level: cp.risk.level }))
-      .filter((cp) => inSpan(cp.hour)),
+    runs,
   }
+}
+
+/**
+ * The runs that carry a shape at their start: High and worse, thinned so shapes keep clear of each
+ * other on a `trackPx`-wide track. The first Severe or worse run is kept before any other, then the
+ * worse level wins, so thinning can never remove the first hard hazard.
+ */
+export function shapedRuns(runs: readonly Run[], trackPx: number): Run[] {
+  const minGapHours = (SHAPE_GAP_PX / trackPx) * SPAN_HOURS
+  const hot = runs.filter((run) => run.levelIndex >= HIGH_INDEX)
+  const firstSevere = hot.find((run) => run.levelIndex >= SEVERE_INDEX)
+  const byPriority = [...hot].sort(
+    (a, b) =>
+      Number(b === firstSevere) - Number(a === firstSevere) ||
+      b.levelIndex - a.levelIndex ||
+      a.startHour - b.startHour,
+  )
+  const kept: Run[] = []
+  for (const run of byPriority) {
+    if (kept.every((other) => Math.abs(other.startHour - run.startHour) >= minGapHours)) {
+      kept.push(run)
+    }
+  }
+  return kept.sort((a, b) => a.startHour - b.startHour)
 }

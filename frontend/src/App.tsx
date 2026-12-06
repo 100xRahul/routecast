@@ -135,7 +135,6 @@ export function App() {
         <Timeline
           plan={plan}
           route={route}
-          layout={layout}
           condensed={phone && snap === 'full'}
           mode={mode}
           modes={modes}
@@ -193,6 +192,7 @@ export function App() {
               selectedRouteId={selectedRouteId}
               hoveredRouteId={inspect.hoveredRouteId}
               hoveredCheckpoint={inspect.hoveredCheckpoint}
+              selectedCheckpoint={inspect.inspection?.kind === 'checkpoint' ? inspect.inspection.index : null}
               revealRequest={revealRequest}
               padding={padding}
               heatmap={heatmap.data}

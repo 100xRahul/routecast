@@ -1,6 +1,7 @@
 import {
   type GeoJSONSource,
   type LngLat,
+  LngLatBounds,
   type Map as MapLibreMap,
   type MapGeoJSONFeature,
   type MapMouseEvent,
@@ -10,7 +11,7 @@ import {
 } from 'maplibre-gl'
 
 import type { HeatmapOverlay } from './HeatmapOverlay'
-import { LAYER, SRC } from './layers'
+import { LAYER, SRC } from './layerIds'
 
 export interface MapHandlers {
   onSelectRoute: (routeId: string) => void
@@ -38,6 +39,7 @@ const POPUP_OFFSET_PX = 8
 // Worst case for the cell text, used only to choose which side of the point the popup opens on.
 const POPUP_SIZE_PX = { width: 220, height: 64 }
 const CLUSTER_MAX_ZOOM = 14
+const CLUSTER_FIT_PAD_PX = 48
 
 function routeIdOf(feature: MapGeoJSONFeature | undefined): string | null {
   return feature ? (feature.properties.route_id as string) : null
@@ -145,9 +147,22 @@ export function bindInteractions(
     const cluster = hits(event, [LAYER.clusters])[0]
     if (cluster) {
       const source = map.getSource<GeoJSONSource>(SRC.hot)
-      void source?.getClusterExpansionZoom(cluster.properties.cluster_id as number).then((zoom) => {
-        map.easeTo({ center: event.lngLat, zoom: Math.min(zoom, CLUSTER_MAX_ZOOM) })
-      })
+      void source
+        ?.getClusterLeaves(
+          cluster.properties.cluster_id as number,
+          cluster.properties.point_count as number,
+          0,
+        )
+        .then((leaves) => {
+          const bounds = new LngLatBounds()
+          for (const leaf of leaves) {
+            if (leaf.geometry.type === 'Point') {
+              bounds.extend(leaf.geometry.coordinates as [number, number])
+            }
+          }
+          // The map's own padding already keeps the view clear of the panel and the dock.
+          map.fitBounds(bounds, { padding: CLUSTER_FIT_PAD_PX, maxZoom: CLUSTER_MAX_ZOOM, duration: 500 })
+        })
       return
     }
     const line = hits(event, [LAYER.routesHit], 0)[0]

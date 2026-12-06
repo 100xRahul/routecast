@@ -1,61 +1,42 @@
-import clsx from 'clsx'
+import type { ReactNode } from 'react'
 
 import type { RiskCondition, RulesResponse } from '../../api/types'
-import { Shape } from '../../components/ui/Shape'
+import { InfoPopover } from '../../components/ui/InfoPopover'
 import { formatInt, formatNumber } from '../../lib/format'
 import { LEVEL_LABEL, RISK_LEVELS, riskVar } from '../../lib/risk'
 import { bandEdges } from '../../lib/rules'
 import { type HeatmapModeConfig, rampGradientCss } from '../heatmap/ramps'
 
+export const CAPTION = 'Corridor weather at this hour, not at checkpoint ETAs.'
+
 interface Props {
   mode: HeatmapModeConfig
   rules: RulesResponse | undefined
   loadWeightLb: number
-  compact: boolean
+  /** Shown in place of the scale when the corridor forecast could not load. */
+  fallback?: ReactNode
 }
 
 const SEGMENT_PERCENT = 100 / RISK_LEVELS.length
 const RISK_BAR = `linear-gradient(to right, ${RISK_LEVELS.map(
   (level, i) => `${riskVar(level)} ${((i + 0.5) * SEGMENT_PERCENT).toString()}%`,
 ).join(', ')})`
+const SCORE_TICKS = [1, 2, 3, 4]
 
 /** One segment per level; ticks at the scores where a level hands over to the next. */
-function RiskScale({ compact }: { compact: boolean }) {
-  if (compact) {
-    return (
-      <ul className="flex items-center gap-3" aria-label="Risk levels">
-        {RISK_LEVELS.map((level) => (
-          <li key={level} className="flex items-center gap-1 whitespace-nowrap">
-            <Shape level={level} size={12} />
-            {LEVEL_LABEL[level]}
-          </li>
-        ))}
-      </ul>
-    )
-  }
+function RiskScale() {
   return (
-    <div className="w-full max-w-md" role="group" aria-label="Risk levels by score">
-      <div className="relative h-4 text-caption text-ink-3 tabular-nums" aria-hidden="true">
-        {[1, 2, 3, 4].map((score) => (
+    <div role="group" aria-label="Risk levels by score">
+      <div className="relative h-1.5 rounded-full" style={{ backgroundImage: RISK_BAR }}>
+        {SCORE_TICKS.map((score) => (
           <span
             key={score}
-            className="absolute -translate-x-1/2"
-            style={{ left: `${(score * SEGMENT_PERCENT).toString()}%` }}
-          >
-            {score}
-          </span>
-        ))}
-      </div>
-      <div className="relative h-2 rounded-full" style={{ backgroundImage: RISK_BAR }}>
-        {[1, 2, 3, 4].map((score) => (
-          <span
-            key={score}
-            className="absolute -top-0.5 h-3 w-px bg-surface"
+            className="absolute -top-0.5 h-2.5 w-px bg-surface"
             style={{ left: `${(score * SEGMENT_PERCENT).toString()}%` }}
           />
         ))}
       </div>
-      <ul className="grid grid-cols-5 text-center text-caption text-ink-2">
+      <ul className="mt-0.5 grid grid-cols-5 text-center text-caption text-ink-2">
         {RISK_LEVELS.map((level) => (
           <li key={level}>{LEVEL_LABEL[level]}</li>
         ))}
@@ -70,7 +51,7 @@ const CONDITION_NAME: Record<RiskCondition, string> = {
   snow: 'Snowfall rate',
 }
 
-function RampScale({ mode, rules, loadWeightLb, compact }: Props) {
+function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
   const condition = mode.id === 'risk' ? null : mode.id
   if (!condition) {
     return null
@@ -83,19 +64,12 @@ function RampScale({ mode, rules, loadWeightLb, compact }: Props) {
       : CONDITION_NAME[condition]
   const percent = (value: number) => `${(((value - ramp.min) / (ramp.max - ramp.min)) * 100).toString()}%`
   return (
-    <div
-      className={clsx('flex', compact ? 'items-center gap-x-3' : 'flex-col gap-y-1')}
-      role="group"
-      aria-label={`${name}, ${ramp.unit}`}
-    >
-      <span className="whitespace-nowrap text-caption text-ink-2">
+    <div role="group" aria-label={`${name}, ${ramp.unit}`}>
+      <p className="truncate text-caption text-ink-2">
         {name} ({ramp.unit})
-      </span>
+      </p>
       <div
-        className={clsx(
-          'relative mb-4 h-2 shrink-0 rounded-full border border-line',
-          compact ? 'order-first w-28' : 'w-80',
-        )}
+        className="relative mx-3 mb-4 h-2 rounded-full border border-line"
         style={{ backgroundImage: rampGradientCss(ramp) }}
       >
         {[ramp.min, ...edges, ramp.max].map((value) => (
@@ -111,10 +85,40 @@ function RampScale({ mode, rules, loadWeightLb, compact }: Props) {
   )
 }
 
-export function Legend(props: Props) {
+function Help({ mode }: { mode: HeatmapModeConfig }) {
   return (
-    <div className={clsx('text-caption text-ink-2', props.compact && 'overflow-x-auto whitespace-nowrap')}>
-      {props.mode.id === 'risk' ? <RiskScale compact={props.compact} /> : <RampScale {...props} />}
+    <InfoPopover label="About this legend">
+      <div className="space-y-2">
+        <p>Covers the area around all routes. The chevron shows this plan&rsquo;s estimated position.</p>
+        {mode.id === 'risk' ? (
+          <p>
+            Ticks mark scores 1, 2, 3 and 4. No Travel is modelled weather risk, not a legal prohibition or
+            official closure.
+          </p>
+        ) : (
+          <p>Ticks mark the thresholds where the risk level changes.</p>
+        )}
+      </div>
+    </InfoPopover>
+  )
+}
+
+/** The scale for the active layer, the caption that says what a frame is, and the longer note behind a help button. */
+export function Legend({ mode, rules, loadWeightLb, fallback }: Props) {
+  let scale: ReactNode = fallback
+  if (!fallback) {
+    scale =
+      mode.id === 'risk' ? <RiskScale /> : <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
+  }
+  return (
+    <div className="max-w-[26rem] min-w-0">
+      {scale}
+      <div className="flex min-h-4 items-center gap-1">
+        <p className="min-w-0 text-caption text-ink-2">{CAPTION}</p>
+        <span className="-my-1 size-6 shrink-0">
+          <Help mode={mode} />
+        </span>
+      </div>
     </div>
   )
 }
