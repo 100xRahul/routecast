@@ -1,6 +1,6 @@
-import type { LngLatBoundsLike } from 'maplibre-gl'
+import type { LngLatBoundsLike, Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
-import type { PlanResponse, Route } from '../../api/types'
+import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
 import { textWidth } from './calloutImage'
 
@@ -15,6 +15,15 @@ const PIN_HEIGHT_PX = 32
 const ORIGIN_LABEL_OFFSET_PX = 1.1 * ENDPOINT_TEXT_PX
 const DESTINATION_LABEL_OFFSET_PX = 1.2 * ENDPOINT_TEXT_PX
 const DESTINATION_LABEL_RISE_PX = 0.9 * ENDPOINT_TEXT_PX
+
+export const ESTIMATED_LABEL = 'Estimated position'
+const ESTIMATED_TEXT_PX = 12
+// The truck's label sits to the right of its marker wherever on the route it is, so the camera always keeps that room.
+const ESTIMATED_LABEL_GAP_PX = 36
+
+export function estimatedLabelRoom(): number {
+  return Math.ceil(textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX)) + ESTIMATED_LABEL_GAP_PX
+}
 
 export const CONTINENTAL_US: LngLatBoundsLike = [
   [-125, 24.5],
@@ -75,4 +84,40 @@ export function endpointBoxes(
       bottom: Math.max(to.y, labelMiddle + destinationLabel.height / 2),
     },
   ]
+}
+
+export function endpointPositions(plan: PlanResponse | null): Position[] {
+  return plan
+    ? [
+        [plan.inputs.origin.lon, plan.inputs.origin.lat],
+        [plan.inputs.destination.lon, plan.inputs.destination.lat],
+      ]
+    : []
+}
+
+const HIGH_INDEX = 2
+
+/** The High and worse checkpoints of a route: evidence that nothing drawn over the map should hide. */
+export function hazardPositions(route: Route | null): Position[] {
+  return (route?.checkpoints ?? [])
+    .filter((cp) => cp.risk.level_index >= HIGH_INDEX)
+    .map((cp) => [cp.lon, cp.lat])
+}
+
+const FOCUS_MIN_ZOOM = 9
+
+export function revealPoint(map: MapLibreMap, padding: PaddingOptions, lon: number, lat: number): void {
+  const { x, y } = map.project([lon, lat])
+  const { clientWidth: width, clientHeight: height } = map.getCanvas()
+  const { left, right, top, bottom } = padding
+  const visible =
+    x >= (left ?? 0) && x <= width - (right ?? 0) && y >= (top ?? 0) && y <= height - (bottom ?? 0)
+  if (!visible) {
+    map.easeTo({
+      center: [lon, lat],
+      zoom: Math.max(map.getZoom(), FOCUS_MIN_ZOOM),
+      padding,
+      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600,
+    })
+  }
 }

@@ -157,7 +157,6 @@ export function App() {
         <Timeline
           plan={plan}
           route={route}
-          layout={layout}
           condensed={phone && dockSnap === 'full'}
           mode={mode}
           modes={modes}
@@ -200,7 +199,6 @@ export function App() {
   )
 
   const inspectedCheckpoint = inspect.inspection?.kind === 'checkpoint' ? inspect.inspection.index : null
-  const highlightedCheckpoint = inspect.hoveredCheckpoint ?? inspectedCheckpoint
 
   return (
     <Shell
@@ -226,7 +224,8 @@ export function App() {
             plan={plan}
             selectedRouteId={selectedRouteId}
             hoveredRouteId={inspect.hoveredRouteId}
-            hoveredCheckpoint={highlightedCheckpoint}
+            hoveredCheckpoint={inspect.hoveredCheckpoint}
+            selectedCheckpoint={inspectedCheckpoint}
             revealRequest={revealRequest}
             padding={padding}
             heatmap={heatmap.data}

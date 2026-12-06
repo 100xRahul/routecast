@@ -1,4 +1,4 @@
-# RouteCast — Product & Domain Specification
+# RouteCast product and domain specification
 
 Weather-aware truck routing. A dispatcher or driver enters origin, destination, departure
 time and load weight; the app returns 3 truck routes, samples the forecast along each route at

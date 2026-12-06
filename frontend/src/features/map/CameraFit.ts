@@ -1,7 +1,7 @@
 import type { LngLatBoundsLike, Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
 import type { PlanResponse } from '../../api/types'
-import { type Box, endpointBoxes } from './camera'
+import { type Box, endpointBoxes, estimatedLabelRoom } from './camera'
 
 const FIT_MAX_ZOOM = 12
 const MIN_WINDOW_PX = 120
@@ -74,12 +74,13 @@ export class CameraFit {
       return
     }
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
-    const { left = 0, top = 0, right = 0, bottom = 0 } = this.padding
+    const { left = 0, top = 0, bottom = 0 } = this.padding
+    const right = this.rightInset()
     const over: Box = { left: 0, top: 0, right: 0, bottom: 0 }
     for (const box of endpointBoxes(plan, ([lon, lat]) => this.map.project([lon, lat]))) {
       over.left = Math.max(over.left, left + this.extra.left - box.left)
       over.top = Math.max(over.top, top + this.extra.top - box.top)
-      over.right = Math.max(over.right, box.right - (width - right - this.extra.right))
+      over.right = Math.max(over.right, box.right - (width - right))
       over.bottom = Math.max(over.bottom, box.bottom - (height - bottom - this.extra.bottom))
     }
     if (Math.max(over.left, over.top, over.right, over.bottom) < 1) {
@@ -89,10 +90,14 @@ export class CameraFit {
     this.extra = {
       left: this.extra.left + Math.ceil(over.left),
       top: this.extra.top + Math.ceil(over.top),
-      right: this.extra.right + Math.ceil(over.right),
+      right: right + Math.ceil(over.right) - (this.padding.right ?? 0),
       bottom: this.extra.bottom + Math.ceil(over.bottom),
     }
     this.apply(this.target.bounds, CORRECTION_MS)
+  }
+
+  private rightInset(): number {
+    return Math.max((this.padding.right ?? 0) + this.extra.right, estimatedLabelRoom())
   }
 
   /** Padding that leaves no visible area makes MapLibre compute a NaN camera, so keep a minimum window. */
@@ -100,7 +105,7 @@ export class CameraFit {
     this.map.resize()
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
     const left = (this.padding.left ?? 0) + this.extra.left
-    const right = (this.padding.right ?? 0) + this.extra.right
+    const right = this.rightInset()
     const top = (this.padding.top ?? 0) + this.extra.top
     const bottom = (this.padding.bottom ?? 0) + this.extra.bottom
     this.onFit()

@@ -100,6 +100,7 @@ export function Shell({
             onHeight={setSheetPx}
             dock={renderDock}
             dockRef={dockRef}
+            dockPx={dockHeight}
             bar={renderBar()}
           >
             {renderPanel()}

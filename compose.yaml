@@ -1,3 +1,5 @@
+name: routecast
+
 services:
   app:
     build: .

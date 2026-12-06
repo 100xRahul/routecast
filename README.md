@@ -15,12 +15,12 @@ surface, closures or traffic.
 - **Weather at ETA.** Each route is sampled every 10, 25 or 50 miles. The ETA of every checkpoint
   includes simplified hours-of-service breaks, and Open-Meteo is read for the forecast hour of
   that ETA.
-- **Risk rules.** Wind, precipitation, snow, visibility and temperature (see the spec) map to Low, Moderate,
-  High, Severe or No Travel. Load weight changes the wind thresholds.
+- **Risk rules.** Sustained wind, rain rate and snowfall rate map to Low, Moderate, High, Severe
+  or No Travel (see the spec). Cargo weight lowers the wind thresholds.
 - **Recommendation.** Routes are ranked by No Travel miles, then Severe miles, then High miles,
   then average risk, then trip time. The headline says which route has the least weather exposure.
 - **Heatmap.** A grid around the routes is forecast for 0 to 48 hours and rendered as frames you
-  can scrub without further requests.
+  can scrub without further requests; the GPU draws every frame from data uploaded once.
 
 The thresholds and formulas are in [docs/SPEC.md](docs/SPEC.md).
 

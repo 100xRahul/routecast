@@ -22,6 +22,7 @@ interface Props extends MapHandlers {
   selectedRouteId: string | null
   hoveredRouteId: string | null
   hoveredCheckpoint: number | null
+  selectedCheckpoint: number | null
   revealRequest: RevealRequest | null
   padding: CameraPadding
   onMap: (map: maplibregl.Map | null) => void
@@ -105,6 +106,7 @@ export function MapView(props: Props) {
     selectedRouteId,
     hoveredRouteId,
     hoveredCheckpoint,
+    selectedCheckpoint,
     revealRequest,
     padding,
     heatmap,
@@ -144,6 +146,10 @@ export function MapView(props: Props) {
   useEffect(() => {
     controller?.setHoverCheckpoint(hoveredCheckpoint)
   }, [controller, hoveredCheckpoint])
+
+  useEffect(() => {
+    controller?.setSelectedCheckpoint(selectedCheckpoint)
+  }, [controller, selectedCheckpoint])
 
   useEffect(() => {
     if (revealRequest) {

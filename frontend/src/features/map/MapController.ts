@@ -11,7 +11,7 @@ import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import { calloutSize, ensureCalloutImage } from './calloutImage'
 import { calloutAnchors, type ScreenView } from './callouts'
-import { CONTINENTAL_US, routeBounds } from './camera'
+import { CONTINENTAL_US, endpointPositions, hazardPositions, revealPoint, routeBounds } from './camera'
 import { CameraFit } from './CameraFit'
 import {
   calloutsCollection,
@@ -21,17 +21,18 @@ import {
   restStopsCollection,
   riskSegmentsCollection,
   routesCollection,
+  selectedCheckpointCollection,
   truckCollection,
 } from './geojson'
+import { watchGlyphSizes } from './glyphs'
 import { HeatmapOverlay } from './HeatmapOverlay'
 import { addMapIcons } from './icons'
 import { bindInteractions, type Interactions, type MapHandlers } from './interactions'
-import { addMapLayers, retheme, setGeoJson, SRC } from './layers'
+import { SRC } from './layerIds'
+import { addMapLayers, retheme, setGeoJson } from './layers'
 
-const FOCUS_MIN_ZOOM = 9
 const FIRST_FIT_MS = 900
 const REFIT_MS = 400
-const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const HOT_INDEX = 3
 // Labels may reach this far past the padded window, which is meant for pins and their names.
 const CALLOUT_EDGE_PX = 12
@@ -41,6 +42,7 @@ export class MapController {
   private selectedId: string | null = null
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: { source: string; id: number } | null = null
+  private selectedCheckpoint: number | null = null
   private lastBearing = 0
   private placed = false
   private calloutsStale = false
@@ -48,6 +50,7 @@ export class MapController {
   private readonly camera: CameraFit
   private readonly interactions: Interactions
   private readonly unsubscribe: () => void
+  private readonly stopGlyphWatch: () => void
 
   constructor(
     private readonly map: MapLibreMap,
@@ -72,6 +75,7 @@ export class MapController {
       this.onHour(playback.hour)
     })
     map.on('moveend', this.onMoveEnd)
+    this.stopGlyphWatch = watchGlyphSizes(map)
   }
 
   /** Labels are placed against the camera, so a refit that just ended can move the best spot. */
@@ -87,6 +91,8 @@ export class MapController {
     const { left = 0, top = 0, bottom = 0 } = this.camera.padding
     return {
       project: ([lon, lat]) => this.map.project([lon, lat]),
+      pins: endpointPositions(this.plan),
+      markers: hazardPositions(this.route),
       size: calloutSize,
       area: { left: left - CALLOUT_EDGE_PX, top, right: width - CALLOUT_EDGE_PX, bottom: height - bottom },
     }
@@ -210,17 +216,28 @@ export class MapController {
     this.setSource(SRC.checkpoints, checkpoints.calm)
     this.setSource(SRC.hot, checkpoints.hot)
     this.setSource(SRC.restStops, route ? restStopsCollection(route) : emptyCollection())
+    this.pushSelectedCheckpoint()
     this.setSource(SRC.callouts, this.calloutsFor(plan))
+  }
+
+  private pushSelectedCheckpoint(): void {
+    this.setSource(SRC.selected, selectedCheckpointCollection(this.route, this.selectedCheckpoint))
+  }
+
+  setSelectedCheckpoint(index: number | null): void {
+    this.selectedCheckpoint = index
+    this.pushSelectedCheckpoint()
   }
 
   private calloutsFor(plan: PlanResponse | null): FeatureCollection {
     if (!plan) {
       return emptyCollection()
     }
-    const anchors = calloutAnchors(plan.routes, this.selectedId, this.screenView())
-    anchors.forEach((anchor) => {
+    const view = this.screenView()
+    const anchors = calloutAnchors(plan.routes, this.selectedId, view)
+    for (const anchor of anchors) {
       ensureCalloutImage(this.map, anchor, this.theme)
-    })
+    }
     return calloutsCollection(anchors, this.theme)
   }
 
@@ -241,7 +258,7 @@ export class MapController {
       this.map.setFeatureState({ source: previous.source, id: previous.id }, { hover: false })
     }
     const checkpoint = index === null ? undefined : this.route?.checkpoints[index]
-    if (index === null || !checkpoint) {
+    if (!checkpoint || index === null) {
       this.hoverCheckpoint = null
       return
     }
@@ -252,19 +269,7 @@ export class MapController {
 
   /** Pans to a point only when the padded view does not already show it, so a click never moves the map. */
   reveal(lon: number, lat: number): void {
-    const { x, y } = this.map.project([lon, lat])
-    const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
-    const { left, right, top, bottom } = this.camera.padding
-    const visible =
-      x >= (left ?? 0) && x <= width - (right ?? 0) && y >= (top ?? 0) && y <= height - (bottom ?? 0)
-    if (!visible) {
-      this.map.easeTo({
-        center: [lon, lat],
-        zoom: Math.max(this.map.getZoom(), FOCUS_MIN_ZOOM),
-        padding: this.camera.padding,
-        duration: reducedMotion() ? 0 : 600,
-      })
-    }
+    revealPoint(this.map, this.camera.padding, lon, lat)
   }
 
   setHeatmap(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
@@ -299,6 +304,7 @@ export class MapController {
     this.camera.dispose()
     this.map.off('moveend', this.onMoveEnd)
     this.unsubscribe()
+    this.stopGlyphWatch()
     this.overlay.dispose()
     this.interactions.clearPopup()
   }

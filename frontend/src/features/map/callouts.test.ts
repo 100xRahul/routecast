@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Position, Route } from '../../api/types'
-import { calloutAnchors, type ScreenView } from './callouts'
+import { type Anchor, calloutAnchors, type ScreenView } from './callouts'
 
 function route(id: string, rank: number, coordinates: Position[]): Route {
   return {
@@ -51,19 +51,55 @@ describe('calloutAnchors', () => {
     expect(Math.abs((a?.position[0] ?? 0) - (b?.position[0] ?? 0))).toBeGreaterThan(0.5)
   })
 
-  it('keeps labels that would overlap on screen apart and inside the visible area', () => {
+  describe('with a screen view', () => {
     const view: ScreenView = {
       project: ([lon, lat]) => ({ x: (lon + 100) * 100, y: 500 - (lat - 40) * 20 }),
-      size: () => ({ width: 160, height: 40 }),
+      pins: [],
+      markers: [],
+      size: () => ({ width: 160, height: 40, margin: 8 }),
       area: { left: 0, top: 0, right: 400, bottom: 600 },
     }
-    const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.5))], 'A', view)
-    const boxes = anchors.map((anchor) => {
-      const { x, y } = view.project(anchor.position)
-      return { left: x - 80, right: x + 80, top: y - 42, bottom: y - 2 }
+    /** The label's rectangle `inset` px inside its image, which is 160×40 with the face 8 px in. */
+    const boxOf = (anchor: Anchor, position: Position, inset: number) => {
+      const { x, y } = view.project(position)
+      const [w, h, gap] = [160 - 2 * inset, 40 - 2 * inset, 2 + inset]
+      switch (anchor) {
+        case 'bottom':
+          return { left: x - w / 2, right: x + w / 2, top: y - gap - h, bottom: y - gap }
+        case 'top':
+          return { left: x - w / 2, right: x + w / 2, top: y + gap, bottom: y + gap + h }
+        case 'left':
+          return { left: x + gap, right: x + gap + w, top: y - h / 2, bottom: y + h / 2 }
+        case 'right':
+          return { left: x - gap - w, right: x - gap, top: y - h / 2, bottom: y + h / 2 }
+      }
+    }
+
+    it('keeps labels that would overlap on screen apart and inside the visible area', () => {
+      const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.5))], 'A', view)
+      const boxes = anchors.map((a) => boxOf(a.anchor, a.position, 0))
+      expect(boxes.every((b) => b.left >= 0 && b.right <= 400 && b.top >= 0 && b.bottom <= 600)).toBe(true)
+      const [first, second] = boxes
+      const apart =
+        first &&
+        second &&
+        (first.right <= second.left ||
+          second.right <= first.left ||
+          first.bottom <= second.top ||
+          second.bottom <= first.top)
+      expect(apart).toBe(true)
     })
-    expect(boxes.every((box) => box.left >= 0 && box.right <= 400)).toBe(true)
-    const [first, second] = boxes
-    expect(first && second && (first.right <= second.left || second.right <= first.left)).toBe(true)
+
+    it('does not sit on its own route, whichever way the route runs', () => {
+      const diagonal: Position[] = Array.from({ length: 41 }, (_, i) => [-100 + i * 0.1, 40 + i * 0.5])
+      const [anchor] = calloutAnchors([route('A', 1, diagonal)], 'A', view)
+      expect(anchor).toBeDefined()
+      const face = boxOf(anchor?.anchor ?? 'bottom', anchor?.position ?? [0, 0], 8)
+      const covered = diagonal.filter((position) => {
+        const { x, y } = view.project(position)
+        return x >= face.left && x <= face.right && y >= face.top && y <= face.bottom
+      })
+      expect(covered).toHaveLength(0)
+    })
   })
 })

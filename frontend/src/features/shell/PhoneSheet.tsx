@@ -18,6 +18,8 @@ interface Props {
   onHeight: (px: number) => void
   dock: (snap: SnapName) => ReactNode
   dockRef: (element: HTMLElement | null) => void
+  /** The dock's measured height, which the half snap leaves room for. */
+  dockPx: number
   /** Sticky actions at the bottom of the visible sheet, or null when the content has none. */
   bar: ReactNode
   children: ReactNode
@@ -32,6 +34,8 @@ const DRAG_START_PX = 6
 const SNAP_MS = 0.2
 // The action bar's own padding and button, before it has been measured.
 const BAR_ESTIMATE_PX = 61
+// The dock with its departure action on a 360 to 390 px phone.
+const DOCK_EXPANDED_PX = 161
 
 interface Drag {
   startY: number
@@ -83,12 +87,14 @@ function useAnswerBottom() {
  * the scroller and the action bar end where the screen ends, and nothing is translated out of an ancestor that
  * a focus call or a restored scroll position could move.
  */
-export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, bar, children }: Props) {
+export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar, children }: Props) {
   const viewport = useViewport()
   const reducedMotion = useReducedMotion()
   const [answerBottom, content] = useAnswerBottom()
   const [measuredBar, barRef] = useElementHeight()
-  const heights = snapHeights(viewport, answerBottom, measuredBar || BAR_ESTIMATE_PX)
+  // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
+  const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
+  const heights = snapHeights(viewport, answerBottom, measuredBar || BAR_ESTIMATE_PX, dockRoom)
   const target = heights[snap]
   const height = useMotionValue(target)
   const playing = useRef<AnimationPlaybackControls | null>(null)
