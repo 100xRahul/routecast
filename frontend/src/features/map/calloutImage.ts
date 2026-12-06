@@ -42,7 +42,7 @@ export function calloutSize({ headline, detail }: Pick<Callout, 'headline' | 'de
   )
   const boxW = PAD_X * 2 + BADGE + GAP + textWidthPx
   const boxH = PAD_Y * 2 + HEAD_PX + LINE_GAP + DETAIL_PX + 2
-  return { boxW, boxH, width: boxW + MARGIN * 2, height: boxH + MARGIN * 2 }
+  return { boxW, boxH, width: boxW + MARGIN * 2, height: boxH + MARGIN * 2, margin: MARGIN }
 }
 
 export function ensureCalloutImage(map: MapLibreMap, callout: Callout, theme: Theme): void {

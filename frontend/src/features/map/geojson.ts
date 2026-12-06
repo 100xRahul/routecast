@@ -79,6 +79,12 @@ export function checkpointsCollections(route: Route): { calm: Collection; hot: C
   return { calm: collection(calm), hot: collection(hot) }
 }
 
+/** One point, so the selection ring shows whether or not the checkpoint is inside a cluster. */
+export function selectedCheckpointCollection(route: Route, index: number | null): Collection {
+  const checkpoint = index === null ? undefined : route.checkpoints[index]
+  return collection(checkpoint ? [point(0, [checkpoint.lon, checkpoint.lat], {})] : [])
+}
+
 export function restStopsCollection(route: Route): Collection {
   return collection(
     route.rest_stops.map((stop, index) =>
@@ -108,6 +114,7 @@ export function calloutsCollection(callouts: readonly Callout[], theme: Theme): 
       point(id, callout.position, {
         route_id: callout.routeId,
         sort_key: callout.sortKey,
+        anchor: callout.anchor,
         icon: calloutImageName(callout, theme),
       }),
     ),

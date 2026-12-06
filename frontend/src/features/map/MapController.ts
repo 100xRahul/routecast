@@ -10,7 +10,14 @@ import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import { calloutSize, ensureCalloutImage } from './calloutImage'
 import { calloutAnchors, type ScreenView } from './callouts'
-import { CONTINENTAL_US, endpointLabelRoom, routeBounds } from './camera'
+import {
+  CONTINENTAL_US,
+  endpointLabelRoom,
+  endpointPositions,
+  estimatedLabelRoom,
+  hazardPositions,
+  routeBounds,
+} from './camera'
 import {
   calloutsCollection,
   checkpointsCollections,
@@ -19,8 +26,10 @@ import {
   restStopsCollection,
   riskSegmentsCollection,
   routesCollection,
+  selectedCheckpointCollection,
   truckCollection,
 } from './geojson'
+import { watchGlyphSizes } from './glyphs'
 import { HeatmapOverlay } from './HeatmapOverlay'
 import { addMapIcons } from './icons'
 import { bindInteractions, type Interactions, type MapHandlers } from './interactions'
@@ -40,6 +49,7 @@ export class MapController {
   private selectedId: string | null = null
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: { source: string; id: number } | null = null
+  private selectedCheckpoint: number | null = null
   private padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
   private lastBearing = 0
   private placed = false
@@ -47,6 +57,7 @@ export class MapController {
   private overlay: HeatmapOverlay
   private readonly interactions: Interactions
   private readonly unsubscribe: () => void
+  private readonly stopGlyphWatch: () => void
 
   constructor(
     private readonly map: MapLibreMap,
@@ -61,6 +72,7 @@ export class MapController {
       this.onHour(playback.hour)
     })
     map.on('moveend', this.onMoveEnd)
+    this.stopGlyphWatch = watchGlyphSizes(map)
   }
 
   /** Labels are placed against the camera, so a refit that just ended can move the best spot. */
@@ -76,6 +88,8 @@ export class MapController {
     const { left = 0, top = 0, bottom = 0 } = this.padding
     return {
       project: ([lon, lat]) => this.map.project([lon, lat]),
+      pins: endpointPositions(this.plan),
+      markers: hazardPositions(this.route),
       size: calloutSize,
       area: { left: left - CALLOUT_EDGE_PX, top, right: width - CALLOUT_EDGE_PX, bottom: height - bottom },
     }
@@ -160,7 +174,10 @@ export class MapController {
       right,
       bottom: Math.max(0, Math.min(bottom, height - top - MIN_WINDOW_PX)),
     }
-    padding.left = Math.max(0, Math.min(left, width - right - MIN_WINDOW_PX))
+    padding.left = Math.max(
+      0,
+      Math.min(Math.max(left, estimatedLabelRoom(this.plan)), width - right - MIN_WINDOW_PX),
+    )
     this.calloutsStale = true
     this.map.fitBounds(bounds, { padding, duration, maxZoom: FIT_MAX_ZOOM })
   }
@@ -206,14 +223,29 @@ export class MapController {
     this.setSource(SRC.checkpoints, checkpoints.calm)
     this.setSource(SRC.hot, checkpoints.hot)
     this.setSource(SRC.restStops, route ? restStopsCollection(route) : emptyCollection())
+    this.pushSelectedCheckpoint()
     this.setSource(SRC.callouts, this.calloutsFor(plan))
+  }
+
+  private pushSelectedCheckpoint(): void {
+    const { route } = this
+    this.setSource(
+      SRC.selected,
+      route ? selectedCheckpointCollection(route, this.selectedCheckpoint) : emptyCollection(),
+    )
+  }
+
+  setSelectedCheckpoint(index: number | null): void {
+    this.selectedCheckpoint = index
+    this.pushSelectedCheckpoint()
   }
 
   private calloutsFor(plan: PlanResponse | null): FeatureCollection {
     if (!plan) {
       return emptyCollection()
     }
-    const anchors = calloutAnchors(plan.routes, this.selectedId, this.screenView())
+    const view = this.screenView()
+    const anchors = calloutAnchors(plan.routes, this.selectedId, view)
     anchors.forEach((anchor) => {
       ensureCalloutImage(this.map, anchor, this.theme)
     })
@@ -292,6 +324,7 @@ export class MapController {
   dispose(): void {
     this.map.off('moveend', this.onMoveEnd)
     this.unsubscribe()
+    this.stopGlyphWatch()
     this.overlay.dispose()
     this.interactions.clearPopup()
   }

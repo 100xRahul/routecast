@@ -1,12 +1,15 @@
 import type { LngLatBoundsLike } from 'maplibre-gl'
 
-import type { PlanResponse, Route } from '../../api/types'
+import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
 import { textWidth } from './calloutImage'
 
 const ENDPOINT_TEXT_PX = 13
+const ESTIMATED_TEXT_PX = 12
 // The pin, its offset and a margin to the screen edge.
 const ENDPOINT_LABEL_GAP_PX = 36
+
+export const ESTIMATED_LABEL = 'Estimated position'
 
 export const CONTINENTAL_US: LngLatBoundsLike = [
   [-125, 24.5],
@@ -41,4 +44,29 @@ export function endpointLabelRoom(plan: PlanResponse | null): number {
     ),
   )
   return Math.ceil(widest) + ENDPOINT_LABEL_GAP_PX
+}
+
+/** The "Estimated position" label is centred under the chevron, which starts on the origin at the left edge. */
+export function estimatedLabelRoom(plan: PlanResponse | null): number {
+  return plan
+    ? Math.ceil(textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX) / 2) + ENDPOINT_LABEL_GAP_PX / 2
+    : 0
+}
+
+export function endpointPositions(plan: PlanResponse | null): Position[] {
+  return plan
+    ? [
+        [plan.inputs.origin.lon, plan.inputs.origin.lat],
+        [plan.inputs.destination.lon, plan.inputs.destination.lat],
+      ]
+    : []
+}
+
+const HIGH_INDEX = 2
+
+/** The High and worse checkpoints of a route: evidence that nothing drawn over the map should hide. */
+export function hazardPositions(route: Route | null): Position[] {
+  return (route?.checkpoints ?? [])
+    .filter((cp) => cp.risk.level_index >= HIGH_INDEX)
+    .map((cp) => [cp.lon, cp.lat])
 }
