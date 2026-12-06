@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+SERVICE_NAMES = {
+    "routing": "routing service",
+    "weather": "weather service",
+    "geocoding": "place-search service",
+}
+
+
+class ProviderError(Exception):
+    """Upstream failure; ``message`` is safe to show verbatim in the UI."""
+
+    http_status = 502
+    message_template = "The {service} is currently unavailable. Please try again shortly."
+
+    def __init__(self, concern: str, detail: str = "") -> None:
+        super().__init__(detail)
+        self.concern = concern
+        self.detail = detail
+
+    @property
+    def message(self) -> str:
+        return self.message_template.format(service=SERVICE_NAMES[self.concern])
+
+    @property
+    def code(self) -> str:
+        return f"{self.concern}_unavailable"
+
+
+class ProviderUnavailableError(ProviderError):
+    pass
+
+
+class UnexpectedPayloadError(ProviderError):
+    message_template = "The {service} returned an unexpected response."
+
+
+class ProviderTimeoutError(ProviderError):
+    http_status = 504
+    message_template = "The {service} took too long to respond. Please try again."
+    code = "upstream_timeout"
+
+
+class NoRouteFoundError(ProviderError):
+    http_status = 404
+    message_template = "No truck route could be found between these two points."
+    code = "no_route"
+
+    def __init__(self, detail: str = "") -> None:
+        super().__init__("routing", detail)

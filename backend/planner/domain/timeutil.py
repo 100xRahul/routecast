@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+HALF_SECOND_US = 500_000
+
+
+class NonexistentLocalTimeError(ValueError):
+    pass
+
+
+def local_to_utc(naive_local: datetime, zone_name: str) -> datetime:
+    """SPEC §2: first occurrence for ambiguous times; DST-gap times raise."""
+    zone = ZoneInfo(zone_name)
+    utc = naive_local.replace(tzinfo=zone, fold=0).astimezone(UTC)
+    if utc.astimezone(zone).replace(tzinfo=None) != naive_local:
+        raise NonexistentLocalTimeError(zone_name)
+    return utc
+
+
+def floor_hour(moment: datetime) -> datetime:
+    return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+
+
+def iso_z(moment: datetime) -> str:
+    rounded = moment.astimezone(UTC)
+    if rounded.microsecond >= HALF_SECOND_US:
+        rounded += timedelta(seconds=1)
+    return rounded.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
