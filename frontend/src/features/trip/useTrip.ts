@@ -47,8 +47,9 @@ function emptyValues(): TripFormValues {
   }
 }
 
-// Coordinates in a shared link and in the geocoder's answer for the same place agree to far better than this.
-const SAME_POINT_DEGREES = 0.001
+// A link's point and the geocoder's point for the same label can sit in different parts of one city (a few km),
+// but never in another time zone's city under the same label.
+const SAME_PLACE_DEGREES = 0.05
 
 const samePlace = (a: PlanResponse['inputs']['origin'], b: PlanResponse['inputs']['origin']) =>
   a.lat === b.lat && a.lon === b.lon
@@ -103,8 +104,9 @@ function useOriginZone(values: TripFormValues): TripFormValues {
   const match = unzoned
     ? lookup.data?.results.find(
         (result) =>
-          Math.abs(result.lat - unzoned.lat) < SAME_POINT_DEGREES &&
-          Math.abs(result.lon - unzoned.lon) < SAME_POINT_DEGREES,
+          result.label === unzoned.label &&
+          Math.abs(result.lat - unzoned.lat) < SAME_PLACE_DEGREES &&
+          Math.abs(result.lon - unzoned.lon) < SAME_PLACE_DEGREES,
       )
     : undefined
   const timezone = match?.timezone
