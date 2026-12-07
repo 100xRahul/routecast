@@ -56,7 +56,7 @@ Use **answer first, evidence second, detail on demand**. The order is safety sig
 ### Route comparison
 
 - Sort cards by recommendation `rank`, not provider order. Badge the winner “Recommended”; use route letter and `via …` name consistently in cards, map and checkpoint list.
-- In each card show the essentials first: maximum level, No-Travel miles, Severe miles, High miles, trip time including breaks and arrival. First High-or-worse checkpoint, average risk as `x.xxx / 4`, drive time, distance and flags remain in the card; on narrow layouts they may sit behind a details disclosure. The first three exposure figures are safety evidence; average risk is explanatory; time is the tie-breaker, not the lead.
+- In each card show the essentials first: maximum level, No-Travel miles, Severe miles, High miles, trip time including breaks and arrival. First High-or-worse checkpoint, average risk as `x.xxx / 4`, drive time, distance and flags remain in the card behind its details disclosure. The first three exposure figures are safety evidence; average risk is explanatory; time is the tie-breaker, not the lead.
 - For non-winners render the API's first separating comparison verbatim under the metrics. This gives the driver a defensible reason and gives the dispatcher language suitable for a phone call.
 - Selecting a card, route line or checkpoint list row must synchronize all three. Hover may preview on desktop, but every hover capability needs a tap/click and keyboard equivalent because the primary mobile context has no hover.
 - Do not hide the trade-off behind a single score. Truckers weigh safety, cost, pay and reliability differently [4]; RouteCast recommends by its fixed rules but must still expose the evidence.
@@ -137,7 +137,7 @@ A reviewer must be able to test every item in a browser. “Reference mobile” 
 2. On reference desktop, recommendation rationale, all returned route cards and the map are visible in the first viewport without scrolling; when the plan carries a Severe or No Travel advisory, the advisory takes precedence and at least the recommended and runner-up cards are fully visible.
 3. Cards are sorted by API recommendation rank and exactly one card is labelled “Recommended”.
 4. Each non-winner shows the API comparison sentence with both values or the time difference.
-5. Each card shows maximum level, all three exposure mileages, trip time and arrival; first High-or-worse checkpoint, average risk to three decimals with `/ 4`, drive time, distance and toll/highway/ferry flags with units remain in the card, behind a details disclosure on narrow layouts.
+5. Each card shows maximum level, all three exposure mileages, trip time and arrival; first High-or-worse checkpoint, average risk to three decimals with `/ 4`, drive time, distance and toll/highway/ferry flags with units remain in the card behind its details disclosure.
 6. Departure is labelled origin time; arrival destination time; checkpoint/rest times their location time. When zones differ, the first timestamp in each view has a zone abbreviation plus UTC offset or exact IANA zone; repetitions in an unambiguous origin zone may omit the abbreviation, while other zones keep theirs and the exact zone remains available in detail.
 7. Severe/No-Travel results use the API advisory wording, never the unqualified phrases “safe” or “safe to travel”, and identify No Travel as modelled risk rather than a legal prohibition or official closure.
 8. When fewer than three routes return, “Only N distinct truck routes found” is visible once.
@@ -157,7 +157,7 @@ A reviewer must be able to test every item in a browser. “Reference mobile” 
 
 17. The timeline displays elapsed hour, frame date/time in origin-local time with zone label/UTC offset, the actual departure marker, and an explicit boundary if the trip extends beyond +48 h.
 18. Play/pause, previous hour, next hour and the slider are keyboard operable with visible focus.
-19. The legend is adjacent to the timeline, identifies all five risk bands or the active layer's units, and states that frames show corridor weather at one valid time rather than per-ETA checkpoint weather.
+19. The legend is adjacent to the timeline, identifies all five risk bands or the active layer's units, and its visible text or one-tap help states that frames show corridor weather at one valid time rather than per-ETA checkpoint weather.
 20. After initial heatmap load, scrubbing all 49 frames issues zero network requests.
 21. Using browser performance tooling, slider input-to-painted-frame median is ≤50 ms and p95 ≤100 ms.
 22. Risk, wind, rain and snow layers are switchable; the estimated-position marker follows the selected route, and tapping/clicking a corridor cell shows the exact returned value with its unit.

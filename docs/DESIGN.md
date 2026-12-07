@@ -183,14 +183,16 @@ until resubmitted.
    and High miles. The tiles share one `StatTile` component with the time pair; their labels keep
    the risk readable without colour, and their flex basis is in rems so larger text wraps whole
    tiles instead of truncating values.
-4. Trip time and arrival with its zone as two neutral stat tiles. An icon-only info button in the
+4. Trip time and arrival as two neutral stat tiles. The trip summary has already established the
+   origin zone, so a same-zone arrival omits the repeated abbreviation; an arrival in another zone
+   keeps its abbreviation and UTC offset. An icon-only info button in the
    trip-time tile, named "About trip time", opens the HOS limitation: "Simplified fresh-driver
    estimate, not compliance proof. The 14-hour window, weekly limits, fuel stops and parking
    availability are not modelled." With HOS off it opens "Driving time only. No breaks modelled."
    Moving the limitation one tap away keeps it adjacent to the value it qualifies without making
    the first answer a paragraph.
 5. The first decisive hazard as a 44 px structured row: level shape, "First Severe", mile and ETA
-   (the zone is omitted when the verdict's arrival already established it); if nothing Severe or
+   (the zone is omitted when the trip summary already established it); if nothing Severe or
    worse, "First High"; if none, "No High or worse checkpoints on this route."
 6. Why it won: the API comparison sentence for the rank 2 route, verbatim (omitted with one
    route). Below 1024 px it sits behind a 44 px "Why Route C won" disclosure; wider layouts show it
@@ -242,10 +244,11 @@ sorted by `rank` (arrow keys move, visible focus):
   arrival takes its own full-width line under the four others.
 - Secondary metrics in the 12 px caption role, labelled "Avg risk" (`0.256 / 4`), "Drive time",
   "Distance" and "First High or worse", with the toll, highway and ferry chips at the end,
-  flowing onto a second line only where the width requires it. Below 1024 px they sit behind a
-  44 px per-row "Route details" disclosure; wider layouts show them directly. The disclosure is
-  per card rather than only the selected card so a non-selected route can be inspected without
-  changing the plan emphasis.
+  flowing onto a second line only where the width requires it. They sit behind a per-row "Route
+  details" disclosure at every width; on desktop the closed control is a 24 px text row, and on
+  a phone it keeps the 44 px touch target. Showing ten facts on every card made the essential
+  exposure figures harder to compare; the disclosure is per card rather than only the selected
+  card so a non-selected route can be inspected without changing the plan emphasis.
 - For every non-winner, the API comparison sentence verbatim, full width. No separate delta
   line: the aligned columns and the sentence carry the difference, and the vertical budget
   needs the space.
@@ -270,15 +273,15 @@ three outcomes, proven with the synthetic backend:
 - 1920×1080, the No Travel storm: everything fits.
 
 _Measured._ At 1440×900 (panel 432 px, 847 px above the 53 px basis strip): header 36, summary 60,
-then with no advisory a 201 px verdict (headline 88) and rows of 123, 141 and 140, which ends at
-735; with the No Travel storm a 441 px verdict (headline 116, advisory box 160, the
-fastest-challenger line) and the same rows end at 835 after two of them (12 px above the strip) and
-975 after three. The room came from a 36 px summary row on desktop (the copy-link button is 36 px
+then with no advisory a 201 px verdict (headline 88) and collapsed rows of 109, 127 and 126; with the
+No Travel storm a 435 px verdict (headline 116, advisory box 160, the fastest-challenger line)
+and the same rows leave the first two fully visible above the strip. Closed details rows are shorter
+than the caption line they replace because the desktop control is 24 px with negative margins. The room came from a 36 px summary row on desktop (the copy-link button is 36 px
 where the pointer is fine), 8 px less verdict padding, 4 px less above the Routes label and the
 basis strip's two lines without the 8 px gap the button's own spacing had put between them. At
-1920×1080 (panel 440 px, 1027 px available) the storm stack ends at 947. At 1280×800 (panel 400 px)
-the arrival and secondary metrics wrap a second time and the rows are 161, 179 and 178, so the first
-row is the one fully visible; that width is reported, not a rule.
+1920×1080 (panel 440 px, 1027 px available) the storm stack fits with more room. At 1280×800 (panel
+400 px) the arrival cells wrap sooner and the first row is the one fully visible; that width is
+reported, not a rule.
 
 **4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
 Depart, then **stretches**, HOS stops inline at their real position, then Arrive. A stop splits
@@ -482,15 +485,16 @@ time for the current plan and is never labelled as a departure control.
   42,000 lb cargo" and its ticks move with the load rules. Only band edges are labelled: the last
   band reads open-ended ("45+"), or ">1.00" where the band below includes its upper edge (rain and
   snow Severe, SPEC §7.1; the threshold table then says "over 1.00") and the bar's far end carries
-  no number, because a number there would read as a threshold. Caption: "Corridor weather at this hour, not at checkpoint ETAs." At 600 px and wider it is
-  visible and wrapped without a one-word last line; below 600 px it is the first paragraph of the
-  legend's help together with the origin-time/UTC-offset note and the longer note ("Covers the
-  area around all routes. The chevron shows this plan's estimated position."), keeping the phone
-  dock one line shorter without removing the caveat.
+  no number, because a number there would read as a threshold. The caption "Corridor weather at this
+  hour, not at checkpoint ETAs." is the first paragraph of the legend's help at every width, together
+  with the origin-time/UTC-offset note and the longer note ("Covers the area around all routes. The
+  chevron shows this plan's estimated position."). Desktop keeps the exact origin-time reference in
+  the time readout, but even there the standing caption repeated the same mental model beside every
+  frame; moving it one tap away shortens the dock without losing the caveat.
 - When the frame differs from departure, a secondary action reads "Use Tue 8:00 PM CST as
   departure", visible in the dock itself, never only inside Frame data. On tablet, the
   phone-landscape side panel and desktop its slot is always reserved: at the departure frame it
-  holds the quiet line "Pick another hour to plan from it." at the same height, so the dock keeps
+  holds the quiet label "Plan from another hour" at the same height, so the dock keeps
   one height across all 49 frames and scrubbing never moves the sheet or refits the camera. Phones
   carry the action in the sheet's action bar ("Use Tue 8:00 PM as departure"), so their dock has no
   departure row. The time readout uses tabular figures in a fixed width for the same reason. It
@@ -502,15 +506,15 @@ time for the current plan and is never labelled as a departure control.
 
 **Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
 because the panel takes room from it, and in rems, so the widths below are for 16 px text and grow
-with the text size (at 200 % a 1024 px viewport stacks the dock). From 600 px: two rows, 109 px at
-1440×900 (the same at every hour; 133 px at 1024×768, where the row wraps): (1) transport, time and
-scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
+with the text size (at 200 % a 1024 px viewport stacks the dock). From 600 px: two rows, 88 px at
+1440×900 (the same at every hour; 128 px at 1024×768, where the row wraps): (1) transport, time and
+scrubber; (2) the "Layer: Risk" dropdown, legend with its help, Frame data and the departure
 slot, wrapping when they do not fit. From 1000 px the heatmap switch and the "Frame data" label sit
 in row 2 too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
 "Frame data". Below 600 px: three rows, the same height at every hour. (1) previous, play and next
 (44 × 44 px), the time, the two-line Layer button and the Frame data icon; (2) the full-width
-scrubber; (3) the legend with all five names visible from 360 px without sideways scrolling, then
-the caption, then, on the 768 px tablet beside the panel, the departure slot: 177 px. A phone's dock
+scrubber; (3) the legend with all five names visible from 360 px without sideways scrolling, then,
+on the 768 px tablet beside the panel, the departure slot: 177 px. A phone's dock
 has no departure row (its action is in the sheet's action bar), so it is rows 1 to 3 without the
 slot: a measured 133 px from 360 to 430 px and 149 px at 320 px. The time readout never takes more
 than two lines from 390 px up: it is sized by an invisible copy of its widest reading ("Wed 12:00 AM
