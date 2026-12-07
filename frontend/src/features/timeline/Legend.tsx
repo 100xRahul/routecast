@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, useState } from 'react'
 
 import type { RiskCondition, RulesResponse } from '../../api/types'
 import { InfoPopover } from '../../components/ui/InfoPopover'
@@ -13,17 +13,46 @@ interface Props {
   mode: HeatmapModeConfig
   rules: RulesResponse | undefined
   loadWeightLb: number
-  /** Shown in place of the scale when the corridor forecast could not load. */
-  fallback?: ReactNode
 }
 
 const SEGMENT_PERCENT = 100 / RISK_LEVELS.length
 const SCORE_TICKS = [1, 2, 3, 4]
 
+/**
+ * The names sit under their own segments while each fits the segment's width at the current text size. When one
+ * does not, a name would drift under another band's colour, so they become a wrapped list of swatch and name.
+ * An invisible row of the same names measures them, since the visible ones change with the choice.
+ */
+function useNamesFit() {
+  const [fit, setFit] = useState(true)
+  const ref = useCallback((group: HTMLElement | null) => {
+    const bar = group?.firstElementChild
+    const measure = group?.lastElementChild
+    if (!bar || !measure) {
+      return
+    }
+    const update = () => {
+      const segment = bar.getBoundingClientRect().width / RISK_LEVELS.length
+      setFit([...measure.children].every((name) => name.getBoundingClientRect().width <= segment))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(bar)
+    for (const name of measure.children) {
+      observer.observe(name)
+    }
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+  return [fit, ref] as const
+}
+
 /** One segment per level; ticks at the scores where a level hands over to the next. */
 function RiskScale({ mode }: { mode: HeatmapModeConfig }) {
+  const [fit, ref] = useNamesFit()
   return (
-    <div role="group" aria-label="Risk levels by score">
+    <div ref={ref} role="group" aria-label="Risk levels by score">
       <div className="relative h-1.5 rounded-full" style={{ backgroundImage: rampGradientCss(mode.ramp) }}>
         {SCORE_TICKS.map((score) => (
           <span
@@ -33,9 +62,35 @@ function RiskScale({ mode }: { mode: HeatmapModeConfig }) {
           />
         ))}
       </div>
-      <ul className="mt-0.5 grid grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] text-center text-caption text-ink-2">
+      {fit ? (
+        <ul className="mt-0.5 grid grid-cols-5 text-center text-caption text-ink-2">
+          {RISK_LEVELS.map((level) => (
+            <li key={level}>{LEVEL_LABEL[level]}</li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-ink-2">
+          {RISK_LEVELS.map((level, index) => (
+            <li key={level} className="flex items-center gap-1">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-4 rounded-full"
+                style={{
+                  backgroundImage: rampGradientCss(mode.ramp),
+                  backgroundSize: `${(RISK_LEVELS.length * 100).toString()}% 100%`,
+                  backgroundPosition: `${((index / (RISK_LEVELS.length - 1)) * 100).toString()}% 0`,
+                }}
+              />
+              {LEVEL_LABEL[level]}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul aria-hidden="true" className="invisible flex h-0 overflow-hidden text-caption whitespace-nowrap">
         {RISK_LEVELS.map((level) => (
-          <li key={level}>{LEVEL_LABEL[level]}</li>
+          <li key={level} className="px-0.5">
+            {LEVEL_LABEL[level]}
+          </li>
         ))}
       </ul>
     </div>
@@ -48,7 +103,7 @@ const CONDITION_NAME: Record<RiskCondition, string> = {
   snow: 'Snowfall rate',
 }
 
-function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
+function RampScale({ mode, rules, loadWeightLb }: Props) {
   const condition = mode.id === 'risk' ? null : mode.id
   if (!condition) {
     return null
@@ -107,19 +162,14 @@ function Help({ mode }: { mode: HeatmapModeConfig }) {
 }
 
 /** The scale for the active layer, the caption that says what a frame is, and the longer note behind a help button. */
-export function Legend({ mode, rules, loadWeightLb, fallback }: Props) {
-  let scale: ReactNode = fallback
-  if (!fallback) {
-    scale =
-      mode.id === 'risk' ? (
+export function Legend({ mode, rules, loadWeightLb }: Props) {
+  return (
+    <div className="max-w-[26rem] min-w-0">
+      {mode.id === 'risk' ? (
         <RiskScale mode={mode} />
       ) : (
         <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
-      )
-  }
-  return (
-    <div className="max-w-[26rem] min-w-0">
-      {scale}
+      )}
       <div className="flex min-h-4 items-center gap-1">
         <p className="min-w-0 text-caption text-pretty text-ink-2">{CAPTION}</p>
         <span className="-my-1 size-6 shrink-0">
