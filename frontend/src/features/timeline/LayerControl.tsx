@@ -6,8 +6,8 @@ import { Dialog, DialogTrigger, Popover, RadioButton, RadioField, RadioGroup } f
 import { Button } from '../../components/ui/Button'
 import { Toggle } from '../../components/ui/Toggle'
 import { formatInt } from '../../lib/format'
-import { scrollParent } from '../shell/scroll'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
+import { scrollParent } from '../shell/scroll'
 
 interface Props {
   mode: HeatmapModeConfig

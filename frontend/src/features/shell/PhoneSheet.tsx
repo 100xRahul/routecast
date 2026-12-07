@@ -2,7 +2,6 @@ import { animate, type AnimationPlaybackControls, motion, useMotionValue } from 
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 import { useMediaQuery } from '../../lib/useMediaQuery'
-
 import { type AnswerEnds, HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
 import { useViewport } from './useViewport'
 
