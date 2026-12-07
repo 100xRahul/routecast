@@ -14,15 +14,7 @@ import { useHour } from '../heatmap/playback'
 import { localTextOf } from '../trip-form/departure'
 
 /** Offered once the frame differs from departure; it fills the form and never submits. */
-export function UseAsDeparture({
-  plan,
-  onUse,
-  dense,
-}: {
-  plan: PlanResponse
-  onUse: (localText: string) => void
-  dense: boolean
-}) {
+export function UseAsDeparture({ plan, onUse }: { plan: PlanResponse; onUse: (localText: string) => void }) {
   const hour = useHour()
   if (hour === 0) {
     return null
@@ -31,8 +23,7 @@ export function UseAsDeparture({
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
   return (
     <Button
-      size={dense ? 'sm' : 'md'}
-      className={dense ? 'text-small whitespace-nowrap' : 'whitespace-nowrap'}
+      size="wrap"
       onPress={() => {
         onUse(localTextOf(ms, zone))
       }}
@@ -51,7 +42,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
-function FrameData({ plan, heatmap }: { plan: PlanResponse; heatmap: HeatmapResponse | undefined }) {
+export function FrameData({ plan, heatmap }: { plan: PlanResponse; heatmap: HeatmapResponse | undefined }) {
   const hour = useHour()
   const zone = plan.inputs.origin.timezone
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
@@ -95,7 +86,7 @@ export function FrameDetails({ plan, heatmap, display }: Props) {
           'shrink-0 px-0',
           display === 'label' && 'h-9 gap-1 px-2 text-small',
           display === 'icon' && 'h-9 w-9',
-          display === 'tall-icon' && 'h-11 w-10',
+          display === 'tall-icon' && 'size-11',
         )}
       >
         {display !== 'label' ? (

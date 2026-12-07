@@ -44,12 +44,10 @@ interface Props {
   playing: boolean
   onToggle: () => void
   onStep: () => void
-  /** 40 px wide instead of 44, so the phone's first row fits at 360 px; the height stays 44. */
-  narrow: boolean
 }
 
-export function Transport({ playing, onToggle, onStep, narrow }: Props) {
-  const stepButton = narrow ? 'h-11 w-10 px-0' : 'h-11 w-11 px-0'
+export function Transport({ playing, onToggle, onStep }: Props) {
+  const stepButton = 'h-11 w-11 px-0'
   const step = (delta: number) => {
     onStep()
     playback.setHour(playback.hour + delta)

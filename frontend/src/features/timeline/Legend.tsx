@@ -36,7 +36,7 @@ function RiskScale() {
           />
         ))}
       </div>
-      <ul className="mt-0.5 grid grid-cols-5 text-center text-caption text-ink-2">
+      <ul className="mt-0.5 grid grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] text-center text-caption text-ink-2">
         {RISK_LEVELS.map((level) => (
           <li key={level}>{LEVEL_LABEL[level]}</li>
         ))}
