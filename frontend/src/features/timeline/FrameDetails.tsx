@@ -70,7 +70,7 @@ export function FrameData({ plan, heatmap }: { plan: PlanResponse; heatmap: Heat
           <Row name="Highest corridor risk">
             <RiskLabel level={data.riskLevel} />, score {formatNumber(data.riskScore, 1)} of 4
           </Row>
-          <Row name="Maximum wind">{formatNumber(data.windMph, 0)} mph</Row>
+          <Row name="Maximum sustained wind">{formatNumber(data.windMph, 0)} mph</Row>
           <Row name="Maximum rain">{formatNumber(data.rainInHr, 2)} in/hr</Row>
           <Row name="Maximum snowfall rate">{formatNumber(data.snowInHr, 2)} in/hr</Row>
         </dl>

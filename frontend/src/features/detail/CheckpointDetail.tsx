@@ -1,7 +1,7 @@
 import { useRules } from '../../api/hooks'
 import type { Checkpoint, RiskCondition } from '../../api/types'
 import { RiskLabel } from '../../components/ui/RiskLabel'
-import { factorValue } from '../../lib/factors'
+import { FACTOR_ORDER, factorValue } from '../../lib/factors'
 import { formatNumber } from '../../lib/format'
 import { firedRuleSentence, loadRuleForWind } from '../../lib/rules'
 import { formatFullWhen, formatUtcOffset } from '../../lib/time'
@@ -21,6 +21,10 @@ const CONDITION_NAME: Record<RiskCondition, string> = {
 const DRIVER_NAME: Record<RiskCondition, string> = { wind: 'wind', rain: 'rain', snow: 'snow' }
 
 const CONDITION_NOTE: Partial<Record<RiskCondition, string>> = { wind: 'Used for classification' }
+
+type Factor = Checkpoint['risk']['factors'][number]
+
+const isWind = (factor: Factor) => factor.condition === 'wind'
 
 /** One factor. Wide, its name, value and level share a row; narrow, the level and note drop under name and value. */
 function Row({
@@ -56,7 +60,19 @@ function Row({
 export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Props) {
   const { risk, weather } = checkpoint
   const { data: rules } = useRules(loadWeightLb)
-  const windFactor = risk.factors.find((factor) => factor.condition === 'wind')
+  const factors = [...risk.factors].sort(
+    (a, b) => FACTOR_ORDER.indexOf(a.condition) - FACTOR_ORDER.indexOf(b.condition),
+  )
+  const windFactor = factors.find(isWind)
+  const factorRow = (factor: Factor) => (
+    <Row
+      key={factor.condition}
+      name={CONDITION_NAME[factor.condition]}
+      value={factorValue(factor.condition, factor.value, factor.unit)}
+      level={factor.level}
+      note={CONDITION_NOTE[factor.condition]}
+    />
+  )
   const rule = rules && windFactor?.load_rule_applied ? loadRuleForWind(rules, windFactor.value) : undefined
   const drivers = risk.drivers.map((condition) => DRIVER_NAME[condition])
   const eta = Date.parse(checkpoint.eta_utc)
@@ -81,16 +97,9 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
         aria-label="Weather factors at this checkpoint"
         className="grid grid-cols-[minmax(0,1fr)_auto_auto] @max-[22rem]:grid-cols-[minmax(0,1fr)_auto]"
       >
-        {risk.factors.map((factor) => (
-          <Row
-            key={factor.condition}
-            name={CONDITION_NAME[factor.condition]}
-            value={factorValue(factor.condition, factor.value, factor.unit)}
-            level={factor.level}
-            note={CONDITION_NOTE[factor.condition]}
-          />
-        ))}
+        {factors.filter(isWind).map(factorRow)}
         <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 1)} mph`} note="Context only" />
+        {factors.filter((factor) => !isWind(factor)).map(factorRow)}
         <Row name="Drivers" value={drivers.length ? drivers.join(' and ') : 'None'} />
       </div>
       {rule ? <p>{firedRuleSentence(rule, loadWeightLb)}</p> : null}

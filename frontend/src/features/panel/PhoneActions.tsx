@@ -34,19 +34,19 @@ export function PhoneActions({ trip, onCompare, onChangeDeparture, onUseAsDepart
   }
   const zone = plan.inputs.origin.timezone
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
+  const label = `Use ${formatWeekday(ms, zone)} ${formatTimeOfDay(ms, zone)} as departure`
   let second = null
   if (frameDiffers) {
     second = (
       <Button
         size="bar"
+        // The zone is left off the screen; the name starts with the visible label and ends with the zone.
+        aria-label={`${label}, ${zoneAbbr(ms, zone)}`}
         onPress={() => {
           onUseAsDeparture(localTextOf(ms, zone))
         }}
       >
-        <span>
-          Use {formatWeekday(ms, zone)} {formatTimeOfDay(ms, zone)} as departure
-          <span className="sr-only">, {zoneAbbr(ms, zone)}</span>
-        </span>
+        {label}
       </Button>
     )
   } else if (advisory) {

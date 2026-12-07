@@ -37,8 +37,13 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
 
   return (
     <div className="px-4 pb-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <p className="min-w-0 basis-40 flex-1 text-body font-semibold break-words lg:text-title">
+      <div className="group flex flex-wrap items-center justify-between gap-x-2">
+        {/* Two lines keep the answer high on a short screen. The text stays whole in the DOM, a keyboard user on
+            the buttons beside it gets all of it, and the Edit form holds the full names. */}
+        <p
+          title={`${inputs.origin.label} to ${inputs.destination.label}`}
+          className="line-clamp-2 min-w-0 basis-40 flex-1 text-body font-semibold break-words group-has-focus-visible:line-clamp-none lg:text-title"
+        >
           {shortPlace(inputs.origin.label)} to {shortPlace(inputs.destination.label)}
         </p>
         <div className="flex shrink-0 items-center gap-1">

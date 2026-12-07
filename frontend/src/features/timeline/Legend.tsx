@@ -120,7 +120,7 @@ export function Legend({ mode, rules, loadWeightLb, fallback }: Props) {
     <div className="max-w-[26rem] min-w-0">
       {scale}
       <div className="flex min-h-4 items-center gap-1">
-        <p className="min-w-0 text-caption text-ink-2">{CAPTION}</p>
+        <p className="min-w-0 text-caption text-pretty text-ink-2">{CAPTION}</p>
         <span className="-my-1 size-6 shrink-0">
           <Help mode={mode} />
         </span>
