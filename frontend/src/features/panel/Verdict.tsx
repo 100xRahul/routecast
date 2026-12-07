@@ -40,7 +40,7 @@ function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
   const zonesDiffer = plan.inputs.origin.timezone !== route.arrival_timezone
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-      <p className="text-body tabular-nums">
+      <p data-essential-end className="text-body tabular-nums">
         <span className="font-medium whitespace-nowrap">{formatDuration(route.trip_time_s)}</span>, arrives{' '}
         {formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
       </p>
@@ -135,7 +135,7 @@ function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
   )
 }
 
-/** The answer in the order a driver needs it; everything above the marker is what the phone's half snap shows. */
+/** The answer in the order a driver needs it; everything above the markers is what the phone's half snap shows: through the trip time always, through the first hazard when there is room. */
 export function Verdict({ plan, route, phone, onChangeDeparture, onInspect }: Props) {
   return (
     <section aria-labelledby="verdict-title" className="space-y-1 border-t border-line px-4 py-2 lg:py-3">

@@ -55,8 +55,12 @@ collapsed state is stored on the device and survives rotation and resizing acros
   between 40 % and 70 % of the screen height, and never so tall that less than a 96 px map strip
   stays visible above the dock, so the routes stay in view on a 320×568 screen. At 390×844 the
   No Travel storm answer needs 66 %; at 360×780 it needs about 77 %, so there the first-hazard
-  line sits under the action bar and scrolls into view. A calm result leaves more map; a No
-  Travel result gets the room its answer needs. This is what satisfies checklist item 1 at 390×844.
+  line sits under the action bar and scrolls into view. The exposure line and the trip time with
+  arrival outrank the strip: when they would sit under the action bar the half snap grows until they
+  end 8 px above it, and the strip shrinks to make room, down to 48 px (57 px at 320×844, 67 px at
+  360×780). Where even that cannot bring them into view (320×568) the strip stays 96 px and the
+  answer scrolls. A calm result leaves more map; a No Travel result gets the room its answer needs.
+  This is what satisfies checklist item 1 at 390×844.
 - A sticky action bar sits at the bottom of the sheet at half and full. With the form it holds
   **Plan routes** and the parked-use line, so checklist 27 and 40 hold however long the form
   grows; with results it holds **Compare routes**, plus **Change departure** when there is an
@@ -402,16 +406,20 @@ time for the current plan and is never labelled as a departure control.
   returned cells.
 
 **Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
-because the panel takes room from it. From 600 px: two rows, at most 100 px: (1) transport, time and
-scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
+because the panel takes room from it. From 600 px: two rows, 109 px at 1440×900 (the same at every
+hour; 133 px at 1024×768, where the row wraps): (1) transport, time and scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
 slot, wrapping when they do not fit. From 1000 px the heatmap switch and the "Frame data" label sit
 in row 2 too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
-"Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 133 px at
-390 px without the departure slot and 161 px with it (the slot is always there), plus the bottom
-safe area: (1) previous, play and next (44 × 44 px), the time, the two-line Layer button and the
-Frame data icon; (2) the full-width scrubber; (3) the legend with all five names visible from 360 px
-without sideways scrolling, then the caption, then the departure action. At 320 px the time keeps to
-one line so row 1 still holds every control; nothing wraps onto a row of its own. Where the viewport
+"Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 183 px from
+360 to 430 px and 193 px at 320 px, the same at every hour, plus the bottom safe area: (1) previous,
+play and next (44 × 44 px), the time, the two-line Layer button and the Frame data icon; (2) the
+full-width scrubber; (3) the legend with all five names visible from 360 px without sideways
+scrolling, then the caption, then the departure slot. The time readout is sized by an invisible copy
+of its widest reading (the last frame: "+48 h, end of forecast, UTC−7" takes three lines at 390 px),
+so it never changes size. Below 360 px the readout has no room for the zone name beside the three
+transport buttons, Layer and Frame data: it reads "Wed 6:00 AM" over "+8 h, MST", the rest
+("origin time", the UTC offset, "end of forecast") stays in the accessible text, and row 1 still holds
+every control; nothing wraps onto a row of its own. Where the viewport
 is under 480 px tall (200% zoom on a phone, landscape) a stacked dock keeps two rows: the scrubber,
 and one compact row with previous, play, next, the time and Layer, whose popover then opens with the
 legend, then the layers, then Frame data, and shows a fade at its bottom edge whenever it scrolls.

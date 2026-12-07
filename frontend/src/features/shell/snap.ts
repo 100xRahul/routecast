@@ -15,34 +15,45 @@ const HALF_MIN_SHARE = 0.4
 const HALF_MAX_SHARE = 0.7
 const HALF_DEFAULT_SHARE = 0.5
 // A phone's dock at 360 to 390 px, for places that have to anticipate it.
-const DOCK_TYPICAL_PX = 140
+const DOCK_TYPICAL_PX = 183
 // Map left visible above the dock at the half snap, enough to still see the route and pan it.
 const MAP_STRIP_PX = 96
+// What the strip may shrink to when the verdict's essentials would otherwise slide under the action bar.
+const MIN_MAP_STRIP_PX = 48
+// Air between the last essential line and the action bar.
+const ESSENTIAL_GAP_PX = 8
+
+/** Where the answer ends inside the sheet's content: through the first hazard, and through the trip time. */
+export interface AnswerEnds {
+  hazard: number
+  essential: number
+}
 
 export const NEXT_SNAP: Record<SnapName, SnapName> = { peek: 'half', half: 'full', full: 'peek' }
 
 /**
  * Visible sheet height in px at each snap. Half is measured: the handle, everything down to the end of the
  * answer, and the action bar, kept between 40 % and 70 % of the screen so a calm result leaves map and a
- * No Travel result gets the room its answer needs. The dock and a strip of map always stay above it; an answer
- * that does not fit scrolls inside the sheet.
+ * No Travel result gets the room its answer needs. The dock and a strip of map stay above it; an answer that
+ * does not fit scrolls inside the sheet, first hazard first. The exposure and the trip time are the exception:
+ * they outrank the 96 px strip, which gives up room down to a minimum so they never sit under the action bar.
  */
 export function snapHeights(
   { height, safeBottom }: Viewport,
-  answerBottomPx: number | null,
+  answer: AnswerEnds | null,
   barPx: number,
   dockPx: number,
 ): Record<SnapName, number> {
-  const needed = answerBottomPx === null ? height * HALF_DEFAULT_SHARE : HANDLE_PX + answerBottomPx + barPx
+  const chrome = HANDLE_PX + barPx
+  const wanted = answer === null ? height * HALF_DEFAULT_SHARE : chrome + answer.hazard
+  const essential = answer === null ? 0 : chrome + answer.essential + ESSENTIAL_GAP_PX
+  const roomy = Math.min(height * HALF_MAX_SHARE, height - dockPx - MAP_STRIP_PX)
+  // Squeezing the strip is only worth it when it brings the essentials into view; on a screen too short for that
+  // (320×568) the strip stays whole and the answer scrolls.
+  const reach = essential <= height - dockPx - MIN_MAP_STRIP_PX ? Math.max(roomy, essential) : roomy
   return {
     peek: PEEK_PX + safeBottom,
-    half: Math.round(
-      Math.min(
-        height * HALF_MAX_SHARE,
-        height - dockPx - MAP_STRIP_PX,
-        Math.max(height * HALF_MIN_SHARE, needed),
-      ),
-    ),
+    half: Math.round(Math.min(Math.max(height * HALF_MIN_SHARE, wanted), reach)),
     full: height - FULL_GAP_PX,
   }
 }

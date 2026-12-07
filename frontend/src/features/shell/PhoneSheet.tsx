@@ -7,7 +7,7 @@ import {
 } from 'motion/react'
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
-import { HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
+import { type AnswerEnds, HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
 import { useViewport } from './useViewport'
 
 interface Props {
@@ -33,8 +33,8 @@ const DRAG_START_PX = 6
 const SNAP_MS = 0.2
 // The action bar's own padding and button, before it has been measured.
 const BAR_ESTIMATE_PX = 61
-// The dock with its departure action on a 360 to 390 px phone.
-const DOCK_EXPANDED_PX = 161
+// The tallest phone dock (320 px wide), which the half snap returns to from the full one.
+const DOCK_EXPANDED_PX = 193
 
 interface Drag {
   startY: number
@@ -47,7 +47,7 @@ interface Drag {
 
 interface Measured {
   /** Where the answer ends inside the content, or null before there is one: that is what the half snap shows. */
-  answerBottom: number | null
+  answer: AnswerEnds | null
   barPx: number | null
 }
 
@@ -56,22 +56,28 @@ interface Measured {
  * the answer first shows rather than a frame later and again after each late change.
  */
 function readMeasured(content: HTMLElement | null, bar: HTMLElement | null): Measured {
-  const marker = content?.querySelector('[data-answer-end]')
+  const hazard = content?.querySelector('[data-answer-end]')
+  const essential = content?.querySelector('[data-essential-end]')
+  const from = content?.getBoundingClientRect().top ?? 0
   return {
-    answerBottom:
-      content && marker
-        ? Math.round(marker.getBoundingClientRect().bottom - content.getBoundingClientRect().top)
+    answer:
+      hazard && essential
+        ? {
+            hazard: Math.round(hazard.getBoundingClientRect().bottom - from),
+            essential: Math.round(essential.getBoundingClientRect().bottom - from),
+          }
         : null,
     barPx: bar ? Math.round(bar.getBoundingClientRect().height) : null,
   }
 }
 
-const sameMeasured = (a: Measured, b: Measured) => a.answerBottom === b.answerBottom && a.barPx === b.barPx
+const sameMeasured = (a: Measured, b: Measured) =>
+  a.answer?.hazard === b.answer?.hazard && a.answer?.essential === b.answer?.essential && a.barPx === b.barPx
 
 function useMeasured(children: ReactNode, bar: ReactNode) {
   const content = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
-  const [measured, setMeasured] = useState<Measured>({ answerBottom: null, barPx: null })
+  const [measured, setMeasured] = useState<Measured>({ answer: null, barPx: null })
   useLayoutEffect(() => {
     const apply = () => {
       const next = readMeasured(content.current, barRef.current)
@@ -114,10 +120,10 @@ function useMeasured(children: ReactNode, bar: ReactNode) {
 export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar, children }: Props) {
   const viewport = useViewport()
   const reducedMotion = useReducedMotion()
-  const { answerBottom, barPx, content, barRef } = useMeasured(children, bar)
+  const { answer, barPx, content, barRef } = useMeasured(children, bar)
   // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
   const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
-  const heights = snapHeights(viewport, answerBottom, barPx ?? BAR_ESTIMATE_PX, dockRoom)
+  const heights = snapHeights(viewport, answer, barPx ?? BAR_ESTIMATE_PX, dockRoom)
   const target = heights[snap]
   const height = useMotionValue(target)
   const playing = useRef<AnimationPlaybackControls | null>(null)
