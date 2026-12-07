@@ -7,7 +7,8 @@ import { type Extent, labelPadding } from './fitPadding'
 const FIT_MAX_ZOOM = 12
 // MapLibre's world is 512 px wide at zoom 0, so this is the scale of the deepest fit.
 const MAX_SCALE = 512 * 2 ** FIT_MAX_ZOOM
-const MIN_WINDOW_PX = 120
+// A window must stay positive or MapLibre computes a NaN camera; any larger minimum would push the routes under what covers the map.
+const MIN_WINDOW_PX = 24
 // Layout changes arrive in steps (answer measured, sheet snapped, dock sized); one fit follows the last of them.
 const SETTLE_MS = 120
 // The fit's own margin around the covered area: a side that moved by no more leaves the framed routes where they were
@@ -74,7 +75,7 @@ export class CameraFit {
     clearTimeout(this.timer)
   }
 
-  /** Padding that leaves no visible area makes MapLibre compute a NaN camera, so keep a minimum window. */
+  /** The window the routes are framed in: the visible map inside the padding, never smaller than the minimum. */
   private window(): Box {
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
     const { left = 0, right = 0, top = 0, bottom = 0 } = this.padding

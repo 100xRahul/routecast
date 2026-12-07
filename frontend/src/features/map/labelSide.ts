@@ -21,8 +21,8 @@ export const LABEL_HEIGHT_PX = 16
 const GAP_PX = 15
 // A label above or below the chevron may also hang off it to one side, which keeps it inside the map next to an edge.
 export const HANG_PX = 8
-// Less than this much of the label outside the area counts as inside, for rounding.
-const SLACK_PX2 = 0.5
+// A label with less than this much of its area outside counts as inside: projected positions are fractional.
+const ROUNDING_AREA_PX2 = 0.5
 
 /** The label's rectangle on each side of a chevron at `at`. */
 export function labelBoxes(at: { x: number; y: number }, width: number): Record<Side, Box> {
@@ -61,7 +61,10 @@ export function chooseSide(
   const cost = (side: Side): [number, number] => {
     const box = boxes[side]
     const outside = boxArea(box) - overlapArea(box, area)
-    return [outside > SLACK_PX2 ? outside : 0, avoid.reduce((sum, other) => sum + overlapArea(box, other), 0)]
+    return [
+      outside > ROUNDING_AREA_PX2 ? outside : 0,
+      avoid.reduce((sum, other) => sum + overlapArea(box, other), 0),
+    ]
   }
   const costs = SIDES.map((side) => ({ side, cost: cost(side) }))
   const best = costs.reduce((a, b) =>
