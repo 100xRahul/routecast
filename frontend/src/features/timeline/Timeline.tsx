@@ -68,8 +68,8 @@ function Progress({ active }: { active: boolean }) {
 /** One line with the cause in its help, so a failed forecast does not grow the dock. */
 function LoadError({ status }: { status: Status }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-2 text-small text-ink">
-      <span>
+    <div role="alert" className="flex items-center gap-x-2 text-small text-ink">
+      <span className="min-w-0">
         Corridor forecast unavailable<span className="sr-only">. {status.error}</span>
       </span>
       <span className="size-6">
