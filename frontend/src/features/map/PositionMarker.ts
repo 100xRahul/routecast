@@ -51,7 +51,8 @@ export class PositionMarker {
     theme: Theme,
   ) {
     const element = document.createElement('div')
-    element.className = 'pointer-events-none size-0'
+    // Over the route callouts, which are markers added later and so come later in the stacking order.
+    element.className = 'pointer-events-none z-10 size-0'
     element.setAttribute('role', 'img')
     element.setAttribute('aria-label', ESTIMATED_LABEL)
 
@@ -69,6 +70,7 @@ export class PositionMarker {
     this.label = document.createElement('span')
     this.label.textContent = ESTIMATED_LABEL
     this.label.setAttribute('aria-hidden', 'true')
+    this.label.style.visibility = 'hidden'
     element.append(this.arrow, this.label)
 
     this.marker = new Marker({ element, anchor: 'center' })
@@ -104,10 +106,14 @@ export class PositionMarker {
     }
   }
 
-  /** Picks the label's side again for a camera or layout that moved under the marker. */
+  /**
+   * Picks the label's side again for a camera or layout that has settled under the marker. The label stays
+   * hidden until the first time, so it is never painted for a camera that is still moving under the panel.
+   */
   refresh(placement: () => Placement): void {
     if (this.position) {
       this.place(placement())
+      this.label.style.visibility = ''
     }
   }
 
@@ -116,6 +122,7 @@ export class PositionMarker {
     this.attached = false
     this.position = null
     this.side = null
+    this.label.style.visibility = 'hidden'
   }
 
   dispose(): void {
