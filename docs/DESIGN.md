@@ -293,12 +293,12 @@ itinerary for miles and times, the timeline for the departure window.
 **Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
 routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, then the
 route callouts and the estimated-position marker: HTML markers above the canvas. The map places a
-marker on every frame of a move, and a new choice of callouts replaces the old one in the same task as
-the `moveend` that prompted it; a symbol layer would have shown the previous choice at the new camera
-until a worker had laid the new one out (measured: up to 2 s on this host, drawn clipped under the
-panel or absent). Moving the estimated position with the timeline is a DOM transform and never makes
-MapLibre lay out its symbols again. Heatmap opacity at
-most 0.55 in light and 0.45 in dark (saturated weather must not become glare in a dark cab), no
+marker on every frame of a move, and a new choice of callouts replaces the old one in the same
+task as the `moveend` that prompted it; a symbol layer would have shown the previous choice at the
+new camera until a worker had laid the new one out (measured: up to 2 s on this host, drawn
+clipped under the panel or absent). Moving the estimated position with the timeline is a DOM
+transform and never makes MapLibre lay out its symbols again. Heatmap opacity at most 0.55 in
+light and 0.45 in dark (saturated weather must not become glare in a dark cab), no
 blend modes; check No Travel dashes over the worst red and purple cells in both themes.
 
 - Basemap: OpenFreeMap Positron in light mode and Dark in dark mode.
