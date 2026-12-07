@@ -26,14 +26,13 @@ const SHIFT_STEPS: Record<string, number> = {
 const at = (hour: number) => `${((hour / SPAN_HOURS) * 100).toString()}%`
 
 /** Every checkpoint as text, since the runs drawn on the track are a summary of them. */
-function CheckpointList({ plan, route }: { plan: PlanResponse; route: Route }) {
-  const zone = plan.inputs.origin.timezone
+function CheckpointList({ route }: { route: Route }) {
   return (
     <ul className="sr-only" aria-label="Checkpoint times on the forecast timeline">
       {route.checkpoints.map((cp) => (
         <li key={cp.index}>
           Mile {formatNumber(cp.mile, 1)}, {LEVEL_LABEL[cp.risk.level]},{' '}
-          {formatWeekdayClock(cp.eta_utc, zone)}
+          {formatWeekdayClock(cp.eta_utc, cp.timezone)}
         </li>
       ))}
       <li>End of forecast at plus {SPAN_HOURS.toString()} hours</li>
@@ -167,7 +166,7 @@ export function Scrubber({
   return (
     <div className="relative h-11 px-2">
       <Marks plan={plan} route={route} />
-      <CheckpointList plan={plan} route={route} />
+      <CheckpointList route={route} />
       <HourSlider plan={plan} onScrub={onScrub} />
     </div>
   )

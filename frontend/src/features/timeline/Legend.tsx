@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 
 import type { RiskCondition, RulesResponse } from '../../api/types'
 import { InfoPopover } from '../../components/ui/InfoPopover'
-import { formatInt, formatNumber } from '../../lib/format'
+import { formatInt } from '../../lib/format'
 import { LEVEL_LABEL, RISK_LEVELS, riskVar } from '../../lib/risk'
-import { bandEdges } from '../../lib/rules'
+import { bandEdges, formatEdge } from '../../lib/rules'
 import { type HeatmapModeConfig, rampGradientCss } from '../heatmap/ramps'
 
 export const CAPTION = 'Corridor weather at this hour, not at checkpoint ETAs.'
@@ -62,6 +62,8 @@ function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
     condition === 'wind'
       ? `${CONDITION_NAME.wind}, levels for ${formatInt(loadWeightLb)} lb cargo`
       : CONDITION_NAME[condition]
+  // The last band edge can equal the ramp maximum, which would draw the same tick and label twice.
+  const ticks = [...new Set([ramp.min, ...edges, ramp.max])]
   const percent = (value: number) => `${(((value - ramp.min) / (ramp.max - ramp.min)) * 100).toString()}%`
   return (
     <div role="group" aria-label={`${name}, ${ramp.unit}`}>
@@ -72,11 +74,11 @@ function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
         className="relative mx-3 mb-4 h-2 rounded-full border border-line"
         style={{ backgroundImage: rampGradientCss(ramp) }}
       >
-        {[ramp.min, ...edges, ramp.max].map((value) => (
+        {ticks.map((value) => (
           <span key={value} className="absolute top-0 h-2" style={{ left: percent(value) }}>
             <span className="absolute -top-0.5 h-3 w-px bg-ink-3" />
             <span className="absolute top-3 -translate-x-1/2 text-caption text-ink-2 tabular-nums">
-              {formatNumber(value, condition === 'rain' ? 2 : 0)}
+              {formatEdge(value, condition)}
             </span>
           </span>
         ))}
