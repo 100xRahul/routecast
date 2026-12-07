@@ -41,7 +41,7 @@ export function restoreSession(): Restored {
   const link = decodePlanRequest(window.location.search)
   if (link) {
     // A shared link plans afresh, except when this tab already holds the plan for exactly that link.
-    return JSON.stringify(sameTab?.request) === JSON.stringify(link)
+    return JSON.stringify(sameTab?.request) === JSON.stringify(link.request)
       ? { session: sameTab ?? {}, offer: null }
       : { session: {}, offer: null }
   }

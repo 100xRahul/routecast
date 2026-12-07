@@ -26,7 +26,7 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
     if (!shareRequest) {
       return
     }
-    const link = `${window.location.origin}${window.location.pathname}?${encodePlanRequest(shareRequest)}`
+    const link = `${window.location.origin}${window.location.pathname}?${encodePlanRequest(shareRequest, inputs.origin.timezone)}`
     void navigator.clipboard.writeText(link).then(() => {
       setCopied(true)
       setTimeout(() => {

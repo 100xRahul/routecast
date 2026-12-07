@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 
 import { ApiError } from '../../api/client'
-import { useGeocode, usePlan } from '../../api/hooks'
-import type { PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
-import { decodePlanRequest, encodePlanRequest } from '../../lib/urlState'
+import { usePlan } from '../../api/hooks'
+import type { LabelledPoint, PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
+import { decodePlanRequest, encodePlanRequest, type TripLink } from '../../lib/urlState'
 import { playback } from '../heatmap/playback'
 import {
   type FieldErrors,
@@ -25,9 +25,9 @@ export interface PreviousDeparture {
   arrivalTimezone: string
 }
 
-function valuesFromRequest(request: PlanRequest): TripFormValues {
+function valuesFromRequest({ request, originZone }: TripLink): TripFormValues {
   return {
-    origin: request.origin,
+    origin: originZone ? { ...request.origin, timezone: originZone } : request.origin,
     destination: request.destination,
     departureLocal: request.departure_local,
     loadWeightLb: request.load_weight_lb,
@@ -47,12 +47,7 @@ function emptyValues(): TripFormValues {
   }
 }
 
-// A link's point and the geocoder's point for the same label can sit in different parts of one city (a few km),
-// but never in another time zone's city under the same label.
-const SAME_PLACE_DEGREES = 0.05
-
-const samePlace = (a: PlanResponse['inputs']['origin'], b: PlanResponse['inputs']['origin']) =>
-  a.lat === b.lat && a.lon === b.lon
+const samePlace = (a: LabelledPoint, b: LabelledPoint) => a.lat === b.lat && a.lon === b.lon
 
 /** Only the same trip at another time is comparable: other places, load or options make the figures unrelated. */
 function isSameTrip(before: PlanResponse, after: PlanResponse): boolean {
@@ -93,29 +88,6 @@ function nextPrevious(
     : null
 }
 
-/**
- * A link carries coordinates only. The departure field needs the origin's zone before any plan has come back (a
- * rejected departure never gets one), so it is read from the geocoder instead of asking for the origin again.
- */
-function useOriginZone(values: TripFormValues): TripFormValues {
-  const { origin } = values
-  const unzoned = origin && !origin.timezone ? origin : null
-  const lookup = useGeocode(unzoned?.label ?? '')
-  const match = unzoned
-    ? lookup.data?.results.find(
-        (result) =>
-          result.label === unzoned.label &&
-          Math.abs(result.lat - unzoned.lat) < SAME_PLACE_DEGREES &&
-          Math.abs(result.lon - unzoned.lon) < SAME_PLACE_DEGREES,
-      )
-    : undefined
-  const timezone = match?.timezone
-  return useMemo(
-    () => (origin && timezone ? { ...values, origin: { ...origin, timezone } } : values),
-    [values, origin, timezone],
-  )
-}
-
 /** A shared link plans itself after the first paint, so until it has answered, failed or been cancelled it is pending. */
 const waitsForLink = (linked: boolean, plan: PlanResponse | null, failed: boolean, cancelled: boolean) =>
   linked && plan === null && !failed && !cancelled
@@ -126,10 +98,10 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     return restored.session.plan ? null : link
   })
   const kept = restored.session
-  const [entered, setValues] = useState(() =>
+  const [values, setValues] = useState(() =>
     urlRequest ? valuesFromRequest(urlRequest) : (kept.values ?? emptyValues()),
   )
-  const values = useOriginZone(entered)
+  const { origin } = values
   const [plan, setPlan] = useState<PlanResponse | null>(kept.plan ?? null)
   const [planRequest, setPlanRequest] = useState<PlanRequest | null>(kept.request ?? null)
   const [offer, setOffer] = useState(restored.offer)
@@ -178,7 +150,9 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
       setUpdating(options.update ?? false)
       keyboardSubmit.current = options.keyboard ?? false
       setPlanRequest(request)
-      window.history.replaceState(null, '', `?${encodePlanRequest(request)}`)
+      // The zone is only known for the place the form holds; any other origin gives an incomplete link.
+      const zone = origin && samePlace(origin, request.origin) ? (origin.timezone ?? null) : null
+      window.history.replaceState(null, '', `?${encodePlanRequest(request, zone)}`)
       mutate(request, {
         onError: (error) => {
           setUpdating(false)
@@ -188,13 +162,13 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
         },
       })
     },
-    [mutate],
+    [mutate, origin],
   )
 
   useEffect(() => {
     if (urlRequest && !autoPlanned.current) {
       autoPlanned.current = true
-      submit(urlRequest)
+      submit(urlRequest.request)
     }
   }, [urlRequest, submit])
 
