@@ -17,7 +17,7 @@ export interface TripFormValues {
   applyHos: boolean
 }
 
-type FieldName = 'origin' | 'destination' | 'departure_local' | 'load_weight_lb' | 'interval_miles'
+export type FieldName = 'origin' | 'destination' | 'departure_local' | 'load_weight_lb' | 'interval_miles'
 export type FieldErrors = Partial<Record<FieldName, string>>
 
 export const MAX_LOAD_LB = 80_000
@@ -91,7 +91,7 @@ export function toPlanRequest(values: TripFormValues): PlanRequest | null {
   }
 }
 
-const FIELD_NAMES: readonly FieldName[] = [
+export const FIELD_NAMES: readonly FieldName[] = [
   'origin',
   'destination',
   'departure_local',
