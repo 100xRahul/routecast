@@ -244,6 +244,8 @@ criterion that separated it** from the winner with both values, e.g.
 
 **Time differences** in these sentences are the difference of the two trip times each rounded to
 the nearest minute, so subtracting the durations a client shows always gives the same number.
+When the two round to the same minute the sentence says "under 1 min faster" rather than a
+difference the shown durations do not have.
 
 **Headline.** It never claims a lead the comparison does not show: it names the criterion that
 separated the winner from the rank 2 route (that comparison's `decided_by`).
@@ -257,6 +259,11 @@ separated the winner from the rank 2 route (that comparison's `decided_by`).
 - Winner with Severe but no No Travel miles: the same two forms for Severe ("has the least Severe
   exposure (x mi) but still crosses Severe weather."; "ties Route C on Severe (x mi) and has less
   High exposure (y mi); it still crosses Severe weather.").
+- The remaining cases of the same rule: a tie decided only by the routing provider's order reads
+  "ties Route C on No Travel (x mi) and was listed first by the routing provider; it still
+  crosses No Travel conditions."; a Severe winner whose runner-up has No Travel miles reads
+  "avoids No Travel conditions but still crosses Severe weather (x mi)." (it cannot claim the
+  least Severe exposure then).
 - Otherwise the existing sentences: only route, same weather on all routes, or the least weather
   exposure with what it avoids.
 

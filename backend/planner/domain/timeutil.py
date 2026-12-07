@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 HALF_SECOND_US = 500_000
+SECONDS_PER_MINUTE = 60
 
 
 class NonexistentLocalTimeError(ValueError):
@@ -23,6 +24,11 @@ def local_to_utc(naive_local: datetime, zone_name: str) -> datetime:
 def round_seconds(seconds: float) -> int:
     """SPEC §5.1: the single rounding rule for serialised durations (half up)."""
     return math.floor(seconds + 0.5)
+
+
+def round_minutes(seconds: float) -> int:
+    """Whole minutes of the serialised `trip_time_s`, half up: the duration a client shows."""
+    return (round_seconds(seconds) + SECONDS_PER_MINUTE // 2) // SECONDS_PER_MINUTE
 
 
 def floor_hour(moment: datetime) -> datetime:
