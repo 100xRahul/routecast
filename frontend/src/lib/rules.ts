@@ -13,9 +13,16 @@ const DECIMALS: Record<RiskCondition, number> = { wind: 0, rain: 2, snow: 1 }
 export const formatEdge = (value: number, condition: RiskCondition) =>
   formatNumber(value, DECIMALS[condition])
 
-export function bandText(band: RuleBand, condition: RiskCondition): string {
+const previousBandIncludesEdge = (bands: readonly RuleBand[], band: RuleBand): boolean => {
+  const index = bands.indexOf(band)
+  return index > 0 && bands[index - 1]?.to_inclusive === true
+}
+
+export function bandText(band: RuleBand, condition: RiskCondition, bands: readonly RuleBand[]): string {
   if (band.to === null) {
-    return `${formatEdge(band.from, condition)} or more`
+    return previousBandIncludesEdge(bands, band)
+      ? `over ${formatEdge(band.from, condition)}`
+      : `${formatEdge(band.from, condition)} or more`
   }
   if (band.from === 0) {
     return band.to_inclusive
@@ -23,6 +30,16 @@ export function bandText(band: RuleBand, condition: RiskCondition): string {
       : `Under ${formatEdge(band.to, condition)}`
   }
   return `${formatEdge(band.from, condition)} ${band.to_inclusive ? 'to' : 'to under'} ${formatEdge(band.to, condition)}`
+}
+
+/** The open band's legend edge: `>` where the band below owns the number, `+` where this band does. */
+export function openEdgeLabel(bands: readonly RuleBand[], condition: RiskCondition): string | undefined {
+  const open = bands.find((band) => band.to === null)
+  if (!open) {
+    return undefined
+  }
+  const edge = formatEdge(open.from, condition)
+  return previousBandIncludesEdge(bands, open) ? `>${edge}` : `${edge}+`
 }
 
 export const appliedLoadRules = (rules: RulesResponse): LoadRule[] =>
