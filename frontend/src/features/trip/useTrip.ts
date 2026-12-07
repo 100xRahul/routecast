@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ApiError } from '../../api/client'
 import { useGeocode, usePlan } from '../../api/hooks'
@@ -88,15 +88,38 @@ function nextPrevious(
     : null
 }
 
+/**
+ * A link carries coordinates only. The departure field needs the origin's zone before any plan has come back (a
+ * rejected departure never gets one), so it is read from the geocoder instead of asking for the origin again.
+ */
+function useOriginZone(values: TripFormValues): TripFormValues {
+  const { origin } = values
+  const unzoned = origin && !origin.timezone ? origin : null
+  const lookup = useGeocode(unzoned?.label ?? '')
+  const match = unzoned
+    ? lookup.data?.results.find(
+        (result) =>
+          Math.abs(result.lat - unzoned.lat) < SAME_POINT_DEGREES &&
+          Math.abs(result.lon - unzoned.lon) < SAME_POINT_DEGREES,
+      )
+    : undefined
+  const timezone = match?.timezone
+  return useMemo(
+    () => (origin && timezone ? { ...values, origin: { ...origin, timezone } } : values),
+    [values, origin, timezone],
+  )
+}
+
 export function useTrip(onPlanned: () => void, restored: Restored) {
   const [urlRequest] = useState(() => {
     const link = decodePlanRequest(window.location.search)
     return restored.session.plan ? null : link
   })
   const kept = restored.session
-  const [values, setValues] = useState(() =>
+  const [entered, setValues] = useState(() =>
     urlRequest ? valuesFromRequest(urlRequest) : (kept.values ?? emptyValues()),
   )
+  const values = useOriginZone(entered)
   const [plan, setPlan] = useState<PlanResponse | null>(kept.plan ?? null)
   const [planRequest, setPlanRequest] = useState<PlanRequest | null>(kept.request ?? null)
   const [offer, setOffer] = useState(restored.offer)
@@ -132,28 +155,6 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     }))
   })
   const { mutate, cancel: cancelRequest } = mutation
-
-  // A link carries coordinates only. The departure field needs the origin's zone before any plan has come back
-  // (a rejected departure never gets one), so it is read from the geocoder instead of asking for the origin again.
-  const unzoned = values.origin && !values.origin.timezone ? values.origin : null
-  const zoneLookup = useGeocode(unzoned?.label ?? '')
-  useEffect(() => {
-    const match =
-      unzoned &&
-      zoneLookup.data?.results.find(
-        (result) =>
-          Math.abs(result.lat - unzoned.lat) < SAME_POINT_DEGREES &&
-          Math.abs(result.lon - unzoned.lon) < SAME_POINT_DEGREES,
-      )
-    if (match?.timezone) {
-      const { timezone } = match
-      setValues((current) =>
-        current.origin && !current.origin.timezone
-          ? { ...current, origin: { ...current.origin, timezone } }
-          : current,
-      )
-    }
-  }, [unzoned, zoneLookup.data])
 
   const submit = useCallback(
     (request: PlanRequest, options: { keyboard?: boolean; update?: boolean } = {}) => {
