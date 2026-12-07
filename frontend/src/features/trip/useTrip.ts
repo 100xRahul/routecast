@@ -92,6 +92,13 @@ function nextPrevious(
 const waitsForLink = (linked: boolean, plan: PlanResponse | null, failed: boolean, cancelled: boolean) =>
   linked && plan === null && !failed && !cancelled
 
+/** A refused submit's error stands until the next submit; otherwise the request's own. */
+const shownError = (refused: Error | null, failed: boolean, error: Error | null) =>
+  refused ?? (failed ? error : null)
+
+/** What a submit made while the browser reports no connection fails with, without sending anything that would hang. */
+const offlineError = () => new ApiError('network_error', 'The browser reports no connection.')
+
 export function useTrip(onPlanned: () => void, restored: Restored) {
   const [urlRequest] = useState(() => {
     const link = decodePlanRequest(window.location.search)
@@ -111,6 +118,7 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
   const [editing, setEditing] = useState(!kept.plan)
   const [updating, setUpdating] = useState(false)
   const [cancelled, setCancelled] = useState(false)
+  const [refused, setRefused] = useState<Error | null>(null)
   const [focusResults, setFocusResults] = useState(false)
   const autoPlanned = useRef(false)
   const keyboardSubmit = useRef(false)
@@ -147,12 +155,19 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     (request: PlanRequest, options: { keyboard?: boolean; update?: boolean } = {}) => {
       setFieldErrors({})
       setCancelled(false)
+      setRefused(null)
       setUpdating(options.update ?? false)
       keyboardSubmit.current = options.keyboard ?? false
       setPlanRequest(request)
       // The zone is only known for the place the form holds; any other origin gives an incomplete link.
       const zone = origin && samePlace(origin, request.origin) ? (origin.timezone ?? null) : null
       window.history.replaceState(null, '', `?${encodePlanRequest(request, zone)}`)
+      if (!navigator.onLine) {
+        cancelRequest()
+        setUpdating(false)
+        setRefused(offlineError())
+        return
+      }
       mutate(request, {
         onError: (error) => {
           setUpdating(false)
@@ -162,8 +177,25 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
         },
       })
     },
-    [mutate, origin],
+    [mutate, cancelRequest, origin],
   )
+
+  const { isPending } = mutation
+  useEffect(() => {
+    // A connection that drops under a running request can leave it hanging with no answer; the browser knows.
+    if (!isPending) {
+      return
+    }
+    const onOffline = () => {
+      cancelRequest()
+      setUpdating(false)
+      setRefused(offlineError())
+    }
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [isPending, cancelRequest])
 
   useEffect(() => {
     if (urlRequest && !autoPlanned.current) {
@@ -190,6 +222,9 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     setCancelled(true)
   }, [cancelRequest])
 
+  const error = shownError(refused, mutation.isError, mutation.error)
+  const planning = mutation.isPending || settling
+  const awaiting = waitsForLink(urlRequest !== null, plan, error !== null, cancelled)
   const current = toPlanRequest(values)
   const stale =
     plan !== null && planRequest !== null && JSON.stringify(current) !== JSON.stringify(planRequest)
@@ -219,9 +254,11 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     dismissOffer: () => {
       setOffer(null)
     },
-    planning: mutation.isPending || settling,
+    planning,
     // Until a shared link answers, the panel already lays out as a plan.
-    awaiting: waitsForLink(urlRequest !== null, plan, mutation.isError, cancelled),
+    awaiting,
+    /** A plan request is on screen as one: running, or a shared link about to run. A forecast update is not. */
+    busy: awaiting || (planning && !updating),
     updating,
     cancelled,
     focusResults,
@@ -231,7 +268,7 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
           submit(planRequest, { update: true })
         }
       : null,
-    error: mutation.isError ? mutation.error : null,
+    error,
     submit,
     cancel,
     retry: planRequest

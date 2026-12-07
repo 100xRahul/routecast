@@ -1,6 +1,6 @@
 import { Button } from '../../components/ui/Button'
 import type { useTrip } from '../trip/useTrip'
-import { PARKED_NOTE, TRIP_FORM_ID } from '../trip-form/form'
+import { SubmitArea } from './SubmitArea'
 
 interface Props {
   trip: ReturnType<typeof useTrip>
@@ -10,20 +10,13 @@ interface Props {
 }
 
 /**
- * What the sheet keeps in reach at the bottom, so the next step never scrolls away: Plan routes while the form is
- * open, otherwise Compare routes (and Change departure when there is an advisory) until the comparison shows.
+ * What the sheet keeps in reach at the bottom, so the next step never scrolls away: Plan routes (or the status of
+ * the request it started) while the form is open, otherwise Compare routes (and Change departure when there is an advisory) until the comparison shows.
  */
 export function PhoneActions({ trip, comparisonSeen, onCompare, onChangeDeparture }: Props) {
   const { plan, editing } = trip
   if (editing || !plan) {
-    return (
-      <div>
-        <Button type="submit" form={TRIP_FORM_ID} variant="primary" size="lg" className="w-full">
-          Plan routes
-        </Button>
-        <p className="mt-1.5 text-center text-caption text-ink-2">{PARKED_NOTE}</p>
-      </div>
-    )
+    return <SubmitArea busy={trip.busy} cancelled={trip.cancelled} onCancel={trip.cancel} bar />
   }
   if (comparisonSeen) {
     return null

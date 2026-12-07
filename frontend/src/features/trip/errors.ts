@@ -6,6 +6,8 @@ export interface PlanProblem {
   retryable: boolean
   /** Shown when the service says how long to wait. */
   waitSeconds: number | null
+  /** The message already says the inputs are kept, so the panel does not add its own line about it. */
+  saysInputsKept?: boolean
 }
 
 const TITLES: Record<string, { title: string; retryable: boolean }> = {
@@ -19,12 +21,17 @@ const TITLES: Record<string, { title: string; retryable: boolean }> = {
   invalid_response: { title: 'Unexpected response', retryable: true },
 }
 
-const NO_CONNECTION =
-  'No connection. Your inputs are kept on this device. Try again when you are back online.'
+const NO_CONNECTION = 'Your inputs are kept on this device. Try again when you are back online.'
 
 export function describeProblem(error: Error): PlanProblem {
   if (error instanceof ApiError && error.code === 'network_error') {
-    return { title: 'No connection', message: NO_CONNECTION, retryable: true, waitSeconds: null }
+    return {
+      title: 'No connection',
+      message: NO_CONNECTION,
+      retryable: true,
+      waitSeconds: null,
+      saysInputsKept: true,
+    }
   }
   if (error instanceof ApiError) {
     const known = TITLES[error.code]

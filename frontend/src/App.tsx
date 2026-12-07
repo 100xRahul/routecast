@@ -225,7 +225,13 @@ export function App() {
         )}
         renderDock={renderDock}
         strip={strip}
-        pending={trip.awaiting ? <PlanningStatus onCancel={trip.cancel} skeleton={false} /> : null}
+        pending={
+          trip.awaiting ? (
+            <section aria-label="Planning" aria-busy="true" className="border-t border-line px-4 py-4">
+              <PlanningStatus onCancel={trip.cancel} />
+            </section>
+          ) : null
+        }
         renderMap={(padding, covered) => (
           <Suspense fallback={null}>
             <MapView

@@ -1,5 +1,5 @@
 import { ArrowUpDown } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 
 import { useHealth } from '../../api/hooks'
 import type { PlanRequest } from '../../api/types'
@@ -9,7 +9,7 @@ import { formatInt } from '../../lib/format'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { currentLocalText } from './departure'
 import { DepartureField } from './DepartureField'
-import { PARKED_NOTE, TRIP_FORM_ID } from './form'
+import { TRIP_FORM_ID } from './form'
 import { OptionsSection } from './OptionsSection'
 import { PlaceField } from './PlaceField'
 import { type FieldErrors, toPlanRequest, type TripFormValues, validateTrip } from './validation'
@@ -22,8 +22,8 @@ interface Props {
   serverErrors: FieldErrors
   departureFocus: boolean
   onDepartureFocused: () => void
-  /** Phones keep Plan routes in the sheet's action bar, so the form leaves it out. */
-  submitInline: boolean
+  /** Where Plan routes goes: the form's own end on wide layouts, none on phones, whose action bar holds it. */
+  submit: ReactNode
 }
 
 export function TripForm({
@@ -33,7 +33,7 @@ export function TripForm({
   serverErrors,
   departureFocus,
   onDepartureFocused,
-  submitInline,
+  submit,
 }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const id = useId()
@@ -163,14 +163,7 @@ export function TripForm({
           set({ applyHos })
         }}
       />
-      {submitInline ? (
-        <div>
-          <Button type="submit" variant="primary" size="lg" className="w-full">
-            Plan routes
-          </Button>
-          <p className="mt-2 text-small text-ink-2">{PARKED_NOTE}</p>
-        </div>
-      ) : null}
+      {submit}
     </form>
   )
 }

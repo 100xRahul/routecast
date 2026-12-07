@@ -502,8 +502,10 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   cancelled". The status and Cancel always sit where the user is looking: on a phone the sticky
   action bar shows them in place of Plan routes while the request runs, and "Planning cancelled"
   appears in that same place, never after the form. A submit while the browser reports no connection
-  shows the No connection error at once instead of a request that hangs. After 8 s the status adds
-  "Long trips sample more weather points." No invented stage progress: `/plan` is one request. A new
+  shows the No connection error at once instead of a request that hangs, and so does a connection
+  that drops under a running request (the browser's `offline` event). On wide layouts the same
+  status, Cancel and "Planning cancelled" sit where Plan routes sits, at the end of the form. After
+  8 s the status adds "Long trips sample more weather points." No invented stage progress: `/plan` is one request. A new
   submit aborts any request still running.
 - **Errors:** inline, specific and actionable. The API message verbatim, the failed stage named
   from the error code (routing, weather, geocoding), all inputs kept, Retry where it can help,

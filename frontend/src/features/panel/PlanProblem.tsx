@@ -61,7 +61,9 @@ export function PlanProblem({ problem, onRetry }: Props) {
               Try again in {wait.toString()} {wait === 1 ? 'second' : 'seconds'}.
             </p>
           ) : null}
-          <p className="text-small text-ink-3">Your trip details are still in the form.</p>
+          {problem.saysInputsKept ? null : (
+            <p className="text-small text-ink-3">Your trip details are still in the form.</p>
+          )}
         </div>
       </div>
       {problem.retryable && onRetry ? (
