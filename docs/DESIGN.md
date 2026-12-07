@@ -84,8 +84,9 @@ resize) uses padding for the UI covering the map: desktop left = panel width + 3
 dock height + 24 px, top 56 px; phone bottom = visible sheet height + dock height + 16 px, top
 12 px (the strip above a half-open sheet is short), sides 24 px. A fit frames every route and
 the endpoint name boxes, not only the coordinates: each side's padding grows by the size of the
-endpoint label that extends towards it, and one `fitBounds` frames the route bounds in that
-window. Nothing measures and refits after the camera settles (such a loop also reacts to the
+endpoint label that reaches past the route bounds on it (computed from the scale the fit will
+have, so the labels end exactly inside the window), and one `fitBounds` frames the route bounds
+in that window. Nothing measures and refits after the camera settles (such a loop also reacts to the
 move that `map.resize()` emits). The routes span at least 85 % of the window in the constraining
 dimension, and on a phone the fit targets the visible strip above the sheet and dock. Fits run after the panel, sheet and dock
 have their final size; selecting another route does not move the camera, and a layout change
@@ -299,8 +300,9 @@ the timeline is a DOM transform and never makes MapLibre lay out its symbols aga
   clean), then trip time; "Recommended" on rank 1. Candidate anchors along each route where it
   is farthest from the others; `symbol-sort-key` favours rank 1 and the selected route, and
   lower-priority callouts drop out when space is short. A callout that would extend past the
-  visible map area is dropped, never clipped. Clicking selects the route; the rows are
-  the keyboard equivalent.
+  visible map area (past the panel edge, under the dock or sheet, under a map control, or past the
+  viewport) is dropped, never clipped; an endpoint name that would not fit is dropped the same way and
+  its pin stays. Clicking selects the route; the rows are the keyboard equivalent.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
   shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least
   24×24 px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse
@@ -314,8 +316,10 @@ the timeline is a DOM transform and never makes MapLibre lay out its symbols aga
 - Estimated position: a heading-aware chevron on the selected route at the timeline's time,
   interpolated along the route geometry between the API's 10-minute track samples, stationary
   during modelled stops, always labelled "Estimated position" beside the chevron, on whichever
-  side keeps the whole label inside the visible map area (never optional, never clipped), with
-  that text as its accessible name, parked at the destination after arrival.
+  side keeps the whole label inside the visible map area (never optional, never clipped; tried
+  right, left, below, above, preferring a side that covers no endpoint name or control), with
+  that text as its accessible name, parked at the destination after arrival. The map does not
+  rotate or tilt, because the chevron's heading assumes north is up.
 - Heatmap: smooth, with no visible cells at any zoom and soft corridor edges, drawn on the GPU
   as a MapLibre custom layer. All 49 frames are uploaded once as small textures at grid
   resolution (the grid is square in Web Mercator, so one quad covers it); the fragment shader
@@ -475,7 +479,9 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   keyboard submit, focus moves to the results heading.
 - **Focus order:** the panel or sheet comes before the map in the DOM, and map attribution is
   the compact "i" control at every width, so the first Tab stops are the product's own. Map
-  controls sit inside the visible map area; when the sheet covers the map they are inert.
+  controls sit inside the visible map area; when the sheet covers the map they are inert. The zoom
+  buttons need 96 px of visible map and the credit 140 px (it sits above whatever covers the map);
+  with less, that control is hidden and inert, and the panel footer repeats the credit.
 - **Stability:** the dock, the action bar and the forecast basis strip reserve their final size
   before data arrives, so cumulative layout shift stays under 0.1 on phone and desktop. The sheet
   scroller keeps bottom padding equal to the action bar, so nothing (an error and its Try again
