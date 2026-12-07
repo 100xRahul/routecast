@@ -9,7 +9,6 @@ import { formatDuration, formatNumber, milesText } from '../../lib/format'
 import { LEVEL_LABEL } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock } from '../../lib/time'
-import { useMediaQuery } from '../../lib/useMediaQuery'
 import { RiskStrip } from './RiskStrip'
 
 interface Props {
@@ -69,7 +68,6 @@ export function RouteRow({
     .filter(Boolean)
     .join(', ')
   const flags = FLAGS.filter(([key]) => route.flags[key]).map(([, label]) => label)
-  const compact = useMediaQuery('(max-width: 1023px)')
   const [open, setOpen] = useState(false)
   const detailsId = useId()
 
@@ -138,29 +136,27 @@ export function RouteRow({
             </span>
           </span>
         </span>
-        {compact ? (
-          <span className="relative z-10 block">
-            <Button
-              variant="quiet"
-              size="text"
-              aria-expanded={open}
-              aria-controls={detailsId}
-              className="-my-2 min-h-11 w-full justify-start px-0"
-              onPress={() => {
-                setOpen(!open)
-              }}
-            >
-              Route details
-              <ChevronDown
-                size={16}
-                strokeWidth={1.5}
-                aria-hidden="true"
-                className={open ? 'rotate-180' : undefined}
-              />
-            </Button>
-          </span>
-        ) : null}
-        {!compact || open ? (
+        <span className="relative z-10 block">
+          <Button
+            variant="quiet"
+            size="text"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            className="-my-1 w-full justify-start px-0 max-lg:-my-2 lg:h-6 lg:min-h-0 lg:py-0 lg:text-small"
+            onPress={() => {
+              setOpen(!open)
+            }}
+          >
+            Route details
+            <ChevronDown
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className={open ? 'rotate-180' : undefined}
+            />
+          </Button>
+        </span>
+        {open ? (
           <span id={detailsId} className="flex flex-wrap items-center gap-x-3 text-caption">
             <Detail label="Avg risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
             <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
