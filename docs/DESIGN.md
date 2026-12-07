@@ -52,10 +52,11 @@ collapsed state is stored on the device and survives rotation and resizing acros
 - Snap points: peek = 112 px plus the bottom safe area; full = `calc(100dvh - 62px)`; half is
   measured, not fixed: the height that shows the trip summary, the verdict essentials (headline,
   advisory box, exposure line, trip time and arrival, first hazard) and the action bar, clamped
-  between 40 % and 70 % of the screen height, and never taller than leaves the dock on screen
-  on a short one. At 390×844 the No Travel storm answer needs 66 %; at 360×780 it needs about 77 %,
-  so there the first-hazard line sits under the action bar and scrolls into view. A calm result leaves more map; a No Travel result gets the room its
-  answer needs. This is what satisfies checklist item 1 at 390×844.
+  between 40 % and 70 % of the screen height, and never so tall that less than a 96 px map strip
+  stays visible above the dock, so the routes stay in view on a 320×568 screen. At 390×844 the
+  No Travel storm answer needs 66 %; at 360×780 it needs about 77 %, so there the first-hazard
+  line sits under the action bar and scrolls into view. A calm result leaves more map; a No
+  Travel result gets the room its answer needs. This is what satisfies checklist item 1 at 390×844.
 - A sticky action bar sits at the bottom of the sheet at half and full. With the form it holds
   **Plan routes** and the parked-use line, so checklist 27 and 40 hold however long the form
   grows; with results it holds **Compare routes**, plus **Change departure** when there is an
@@ -82,10 +83,11 @@ collapsed state is stored on the device and survives rotation and resizing acros
 resize) uses padding for the UI covering the map: desktop left = panel width + 32 px, bottom =
 dock height + 24 px, top 56 px; phone bottom = visible sheet height + dock height + 16 px, top
 12 px (the strip above a half-open sheet is short), sides 24 px. A fit frames every route and
-the endpoint name boxes (and the estimated-position label at the origin), not only the
-coordinates: after the camera settles the camera measures that box and refits to it until it
-fills the padded window within 1.5 % and sits within 1.5 % of its centre, so the routes span at
-least 85 % of the window in the constraining dimension. Fits run after the panel, sheet and dock
+the endpoint name boxes, not only the coordinates: each side's padding grows by the size of the
+endpoint label that extends towards it, and one `fitBounds` frames the route bounds in that
+window. Nothing measures and refits after the camera settles (such a loop also reacts to the
+move that `map.resize()` emits). The routes span at least 85 % of the window in the constraining
+dimension, and on a phone the fit targets the visible strip above the sheet and dock. Fits run after the panel, sheet and dock
 have their final size; selecting another route does not move the camera, and a layout change
 refits the last fit.
 
@@ -93,8 +95,9 @@ refits the last fit.
 input snapshot, selected route and checkpoint, layer, frame and generation time) are stored on
 the device. A reload in the same tab restores them as they were; a later visit offers "Restore
 plan generated Tue 2:05 PM CST" instead of presenting it as current. Restored content always
-shows its generation time. Layouts are designed and tested at 320 px width and at 200% text zoom
-with no horizontal page scroll.
+shows its generation time. Layouts are designed and tested at 320 px width, in the 261 px phone-landscape panel and at 200%
+text zoom, with no horizontal scrolling of the page, the panel or the sheet: long lines wrap, flex
+and grid children take `min-width: 0`, and the checkpoint factor table stacks below 360 px.
 
 **Selection.** Every new plan selects the recommended route and clears the checkpoint selection;
 user selections persist only within that plan.
@@ -112,7 +115,8 @@ recent places for the session.
   shortcuts. The helper shows the resolved zone ("Central Time, CST") and the allowed window
   (1 hour ago to 7 days ahead). Changing the origin keeps the entered wall time, revalidates the
   window and announces the new zone; nothing is silently converted.
-- **Cargo weight (lb)**: numeric keyboard, helper "Cargo only, not gross vehicle weight. 1 to
+- **Cargo weight (lb)**: empty until the user enters it, with the placeholder "For example
+  42,000". There is no default, because the value changes the risk rules. Numeric keyboard, helper "Cargo only, not gross vehicle weight. 1 to
   80,000 lb." Below it, every load rule this cargo triggers, worded from `GET /api/rules` so the
   thresholds have one source. Above 40,000 lb: "Because cargo is above 40,000 lb, sustained wind
   from 35 to under 45 mph is Severe, and from 45 to under 55 mph is No Travel." Above 30,000 lb:
@@ -144,7 +148,9 @@ until resubmitted.
 5. The first decisive hazard: "First Severe at mile 214.0, Tue 9:20 AM MST"; if nothing Severe or
    worse, "First High at mile 148.0, …"; if none, "No High or worse checkpoints on this route."
 6. Why it won: the API comparison sentence for the rank 2 route, verbatim (omitted with one
-   route), so the defensible reason sits with the answer.
+   route), so the defensible reason sits with the answer. When the fastest route is neither the
+   winner nor rank 2, one more line answers "why not the faster route": its trip-time difference
+   from the winner ("Route A is 15 min faster.") followed by its API comparison sentence verbatim.
 
 The limits line ("Forecast weather only. No road surface, visibility, closures, traffic or
 official advisories.") lives in the forecast basis strip, which stays on screen on desktop and
@@ -160,7 +166,9 @@ requires that helper because the advisory mentions the forecast timeline.
 **Departure comparison.** Shown only when the previous plan had identical inputs except
 departure. It lists both plans, current marked, with full date and zone: departure, the
 recommended route's No Travel, Severe and High miles (always "0.0 mi", never "none"), trip time
-and arrival. Old geometry and weather are never drawn.
+and arrival. Its first row names each plan's recommended route (letter and via name), because the
+winner can change between departures. It sits after the route comparison, so it never pushes the
+rows out of the first viewport. Old geometry and weather are never drawn.
 
 **3. Route comparison.** The "Routes" heading carries an info button that explains the ranking
 (No Travel, Severe and High miles, then average risk, then trip time). Below it, a radio group of rows
@@ -212,7 +220,9 @@ metrics wrap a second time and the rows are 161, 179 and 178, so the first row i
 visible; that width is reported, not a rule.
 
 **4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
-Depart, then **stretches**, HOS stops inline at their real position, then Arrive.
+Depart, then **stretches**, HOS stops inline at their real position, then Arrive. A stop splits
+the stretch that contains its mile into two rows at that mile (same level and cause), so the list
+stays in road order.
 
 - A stretch merges consecutive checkpoints with the same level *and* the same driver set; a
   change in either starts a new stretch.
@@ -270,13 +280,15 @@ itinerary for miles and times, the timeline for the departure window.
 
 **Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
 routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, route
-callouts, the estimated-position marker (topmost, so a callout or place name that would cover its label
-yields to it). Heatmap opacity at most 0.55 in light and 0.45 in dark
+callouts, then the estimated-position marker: an HTML marker above the canvas, so moving it with
+the timeline is a DOM transform and never makes MapLibre lay out its symbols again. Heatmap opacity at most 0.55 in light and 0.45 in dark
 (saturated weather must not become glare in a dark cab), no blend modes; check No Travel dashes over the worst red and purple cells in both themes.
 
 - Basemap: OpenFreeMap Positron in light mode and Dark in dark mode.
 - Unselected routes: risk-coloured like the selected route but 3 px at about 65% opacity with a
   neutral casing, so a dispatcher sees where each corridor's hazards are without selecting it.
+  Their No Travel segments are dashed like the selected route's, so that hazard never depends on
+  colour alone.
   Where routes share road, the selected route draws on top; the rows' strips remain the exact
   comparison. Invisible hit stroke 24 px wide (32 px on coarse pointers).
 - Selected route: 6 px, coloured by risk per checkpoint window, with a thin dark casing so every
@@ -286,22 +298,24 @@ yields to it). Heatmap opacity at most 0.55 in light and 0.45 in dark
   Two lines: the route letter beside its maximum-level exposure ("Severe 12 mi", or "Low" when
   clean), then trip time; "Recommended" on rank 1. Candidate anchors along each route where it
   is farthest from the others; `symbol-sort-key` favours rank 1 and the selected route, and
-  lower-priority callouts drop out when space is short. Clicking selects the route; the rows are
+  lower-priority callouts drop out when space is short. A callout that would extend past the
+  visible map area is dropped, never clipped. Clicking selects the route; the rows are
   the keyboard equivalent.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
   shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least
   24×24 px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse
   checkpoint, any No Travel checkpoint, HOS stops or endpoints. Overlapping Severe or worse
   markers cluster instead of dropping: a cluster takes the shape and colour of its worst member
-  with a small count, and tapping it zooms to its members. Glyphs are 10 px on phones and 12 px
+  with a count from three members up (12 px with a halo), and tapping it zooms to its members. Glyphs are 10 px on phones and 12 px
   on larger screens.
 - HOS stops: one neutral shape with a "30m" or "10h" text badge, never a weather shape. Origin is
   a solid dot and the destination a pin, each with its place name. Letters are reserved for
   routes.
 - Estimated position: a heading-aware chevron on the selected route at the timeline's time,
   interpolated along the route geometry between the API's 10-minute track samples, stationary
-  during modelled stops, always labelled "Estimated position" beside the chevron (the label is
-  never optional; endpoint names yield to it), parked at the destination after arrival.
+  during modelled stops, always labelled "Estimated position" beside the chevron, on whichever
+  side keeps the whole label inside the visible map area (never optional, never clipped), with
+  that text as its accessible name, parked at the destination after arrival.
 - Heatmap: smooth, with no visible cells at any zoom and soft corridor edges, drawn on the GPU
   as a MapLibre custom layer. All 49 frames are uploaded once as small textures at grid
   resolution (the grid is square in Web Mercator, so one quad covers it); the fragment shader
@@ -369,13 +383,15 @@ departure action shows). From 1000 px the heatmap switch and the "Frame data" la
 too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
 "Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 133 px
 at 390 px and 161 px with the departure action, plus the bottom safe area: (1) previous, play and
-next (40 px wide, 44 px tall, so row 1 fits at 360 px), the time, the two-line Layer button and
+next (44 × 44 px), the time, the two-line Layer button and
 the Frame data icon; (2) the full-width scrubber; (3) the legend with all five names visible from
 360 px without sideways scrolling, then the caption, then the departure action. At 320 px a row
 wraps and the dock is 193 px (221 px with the action). Where the viewport is under 480 px tall
-(200% zoom on a phone, landscape) a stacked dock condenses to the scrubber alone so the map keeps
-its room; Layer, legend and Frame data return when there is height. At the full sheet snap the
-dock condenses the same way. Ramp layers (Wind, Rain, Snow) add a name and unit line above the
+(200% zoom on a phone, landscape) a stacked dock keeps two rows: the scrubber, and one compact row
+with previous, play, next, the time and Layer, whose popover also holds the legend and Frame data.
+It never drops to the scrubber alone, because the time and hour stepping are content. At the full
+sheet snap, where the sheet covers the map, the dock condenses to the scrubber. The departure
+action is 44 px tall on phones. Ramp layers (Wind, Rain, Snow) add a name and unit line above the
 bar, so those docks are a line taller. No numeric score ticks sit under the risk gradient; the
 band names carry it.
 
@@ -458,7 +474,12 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   announced. On a failed submit, focus moves to the first invalid field; on success from a
   keyboard submit, focus moves to the results heading.
 - **Focus order:** the panel or sheet comes before the map in the DOM, and map attribution is
-  the compact "i" control at every width, so the first Tab stops are the product's own.
+  the compact "i" control at every width, so the first Tab stops are the product's own. Map
+  controls sit inside the visible map area; when the sheet covers the map they are inert.
+- **Stability:** the dock, the action bar and the forecast basis strip reserve their final size
+  before data arrives, so cumulative layout shift stays under 0.1 on phone and desktop. The sheet
+  scroller keeps bottom padding equal to the action bar, so nothing (an error and its Try again
+  included) ends up under it.
 - **Long content:** every row and callout has `min-width: 0`, wraps names to two lines, and
   truncates only with the full text available on focus or tap.
 
