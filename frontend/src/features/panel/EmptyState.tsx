@@ -15,7 +15,7 @@ export function EmptyState({ compact, onFillExample }: Props) {
       <p className="text-body text-ink-2">
         {compact
           ? 'Compares weather exposure across three truck routes.'
-          : 'RouteCast plans three truck routes, forecasts the weather at each checkpoint for the hour you reach it, and recommends the route with the least exposure to High, Severe and No Travel conditions.'}
+          : 'RouteCast compares three truck routes by the weather at the hour you reach each checkpoint.'}
       </p>
       {onFillExample ? (
         <Button variant="quiet" className="-ml-3 text-small" onPress={onFillExample}>
