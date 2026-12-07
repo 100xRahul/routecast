@@ -37,8 +37,12 @@ npm run lint && npm run build && npm run test
   hour changes from touching GL while it is hidden. Ramps and their opacity caps live in
   `heatmap/ramps.ts`, separate from the line and marker risk colours.
 - The estimated position is a `maplibregl.Marker` (`map/PositionMarker.ts`), not a symbol layer: an
-  hour change then moves a DOM transform and MapLibre never lays out symbols again. The camera is
-  one `fitBounds` (`map/CameraFit.ts`); `map/fitPadding.ts` adds the room the place names need.
+  hour change then moves a DOM transform and MapLibre never lays out symbols again. So are the route
+  callouts (`map/CalloutMarkers.ts`): a symbol layer's data reaches the screen through a worker, so
+  after a camera move it shows the previous choice at the new camera. `map/Labels.ts` chooses names,
+  callouts and the estimated-position label's room against the visible map area after each
+  `moveend` and swaps them in that task. The camera is one `fitBounds` (`map/CameraFit.ts`);
+  `map/fitPadding.ts` adds the room the place names need, up to the 85 % route span.
 - Anything opaque that covers the map canvas (panel, sheet, dock) carries `rc-over-map`. Chromium
   without a GPU crops the WebGL canvas against an opaque layer above it and paints the uncovered
   strip blank.

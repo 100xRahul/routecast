@@ -119,21 +119,15 @@ export function bindInteractions(
 
   map.on('mousemove', (event) => {
     const marker = hits(event, LAYER.checkpointMarkers)[0]
-    const callout = hits(event, [LAYER.calloutLabels], 0)[0]
     const line = hits(event, [LAYER.routesHit], 0)[0]
     const stop = hits(event, [LAYER.stops])[0]
-    map.getCanvas().style.cursor = marker || callout || line || stop ? 'pointer' : ''
+    map.getCanvas().style.cursor = marker || line || stop ? 'pointer' : ''
     handlers.onHoverCheckpoint(indexOf(marker))
-    handlers.onHoverRoute(routeIdOf(callout) ?? routeIdOf(line))
+    handlers.onHoverRoute(routeIdOf(line))
   })
 
   map.on('click', (event) => {
     clearPopup()
-    const callout = hits(event, [LAYER.calloutLabels], 0)[0]
-    if (callout) {
-      handlers.onSelectRoute(callout.properties.route_id as string)
-      return
-    }
     const marker = hits(event, LAYER.checkpointMarkers)[0]
     if (marker) {
       handlers.onInspectCheckpoint(marker.properties.index as number)

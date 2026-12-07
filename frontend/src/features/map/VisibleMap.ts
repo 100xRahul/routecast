@@ -1,7 +1,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 
 import type { CoveredArea } from '../shell/layout'
-import type { Box } from './camera'
+import type { Box } from './boxes'
 
 // Air kept between a label and the edge of the visible map, so a label never sits flush against the panel or the dock.
 const LABEL_EDGE_PX = 8

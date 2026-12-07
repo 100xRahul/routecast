@@ -2,34 +2,17 @@ import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
 
 import type { Position } from '../../api/types'
 import type { Theme } from '../../lib/theme'
-import { textWidth } from './calloutImage'
-import type { Box } from './camera'
+import type { Box } from './boxes'
+import { chooseSide, type Side } from './labelSide'
 import { MAP_COLORS } from './mapTheme'
+import { textWidth } from './textWidth'
 
 export const ESTIMATED_LABEL = 'Estimated position'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const TEXT_PX = 12
-const LINE_PX = 16
 // Halo room around the text, so a label next to an edge is judged with its halo.
 const HALO_PX = 2
-// From the chevron's centre to the nearest edge of the label.
-const GAP_PX = 15
 
-// A label above or below the chevron may also hang off it to one side, which keeps it inside the map next to an edge.
-const HANG_PX = 8
-
-type Side =
-  'right' | 'left' | 'below' | 'above' | 'belowStart' | 'aboveStart' | 'belowEnd' | 'aboveEnd' | 'none'
-const SIDES: readonly Exclude<Side, 'none'>[] = [
-  'right',
-  'left',
-  'below',
-  'above',
-  'belowStart',
-  'aboveStart',
-  'belowEnd',
-  'aboveEnd',
-]
 const SIDE_CLASS: Record<Side, string> = {
   right: 'left-[15px] top-0 -translate-y-1/2',
   left: 'right-[15px] top-0 -translate-y-1/2',
@@ -39,34 +22,25 @@ const SIDE_CLASS: Record<Side, string> = {
   aboveStart: 'bottom-[15px] -left-2',
   belowEnd: 'top-[15px] -right-2',
   aboveEnd: 'bottom-[15px] -right-2',
-  none: 'hidden',
 }
 
 export interface Placement {
   /** The part of the map the UI leaves visible; the label stays whole inside it. */
   area: Box
-  /** Boxes the label must not cover, such as the endpoint names. */
+  /** Boxes the label keeps off: place names, callouts, stop badges, checkpoint and cluster glyphs and controls. */
   avoid: Box[]
 }
 
-const overlap = (a: Box, b: Box): number =>
-  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
-
-const areaOf = (box: Box): number => (box.right - box.left) * (box.bottom - box.top)
-
 /**
  * The heading-aware chevron and its "Estimated position" label as an HTML marker over the canvas: moving it with
- * the timeline is a DOM transform, so MapLibre never lays its symbols out again. The label sits on the side that
- * keeps all of it in the visible map and off the endpoint names; with no such side the label is dropped and the
- * chevron stays, named for assistive technology by the marker itself.
+ * the timeline is a DOM transform, so MapLibre never lays its symbols out again. The label is always drawn, on the
+ * side `chooseSide` picks; the marker is also named for assistive technology.
  */
 export class PositionMarker {
   private readonly marker: Marker
   private readonly arrow: SVGSVGElement
   private readonly outline: SVGPathElement
   private readonly label: HTMLSpanElement
-  private readonly labelWidth = Math.ceil(textWidth(ESTIMATED_LABEL, 400, TEXT_PX)) + 2 * HALO_PX
   private position: Position | null = null
   private bearing = Number.NaN
   private side: Side | null = null
@@ -148,35 +122,16 @@ export class PositionMarker {
     this.clear()
   }
 
+  // Measured each time: the web font may arrive after the marker is built, and the fallback font is wider.
+  private get labelWidth(): number {
+    return Math.ceil(textWidth(ESTIMATED_LABEL, 400, TEXT_PX)) + 2 * HALO_PX
+  }
+
   private place({ area, avoid }: Placement): void {
     if (!this.position) {
       return
     }
-    const { x, y } = this.map.project(this.position)
-    const w = this.labelWidth
-    const boxes: Record<(typeof SIDES)[number], Box> = {
-      right: { left: x + GAP_PX, right: x + GAP_PX + w, top: y - LINE_PX / 2, bottom: y + LINE_PX / 2 },
-      left: { left: x - GAP_PX - w, right: x - GAP_PX, top: y - LINE_PX / 2, bottom: y + LINE_PX / 2 },
-      below: { left: x - w / 2, right: x + w / 2, top: y + GAP_PX, bottom: y + GAP_PX + LINE_PX },
-      above: { left: x - w / 2, right: x + w / 2, top: y - GAP_PX - LINE_PX, bottom: y - GAP_PX },
-      belowStart: {
-        left: x - HANG_PX,
-        right: x - HANG_PX + w,
-        top: y + GAP_PX,
-        bottom: y + GAP_PX + LINE_PX,
-      },
-      aboveStart: {
-        left: x - HANG_PX,
-        right: x - HANG_PX + w,
-        top: y - GAP_PX - LINE_PX,
-        bottom: y - GAP_PX,
-      },
-      belowEnd: { left: x + HANG_PX - w, right: x + HANG_PX, top: y + GAP_PX, bottom: y + GAP_PX + LINE_PX },
-      aboveEnd: { left: x + HANG_PX - w, right: x + HANG_PX, top: y - GAP_PX - LINE_PX, bottom: y - GAP_PX },
-    }
-    const fits = (s: (typeof SIDES)[number]) =>
-      overlap(boxes[s], area) >= areaOf(boxes[s]) - 0.5 && !avoid.some((box) => overlap(boxes[s], box) > 0)
-    const side: Side = SIDES.find(fits) ?? 'none'
+    const side = chooseSide(this.map.project(this.position), this.labelWidth, area, avoid)
     if (side !== this.side) {
       this.side = side
       this.label.className = `absolute whitespace-nowrap text-caption ${SIDE_CLASS[side]}`

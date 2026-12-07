@@ -8,9 +8,8 @@ import type {
 } from 'maplibre-gl'
 
 import type { Theme } from '../../lib/theme'
-import { LIFT_PX } from './callouts'
 import { addCheckpointLayers, hoverState } from './checkpointLayers'
-import { ICON } from './icons'
+import { ICON, SPRITE_PX } from './icons'
 import { LAYER, SRC } from './layerIds'
 import { MAP_COLORS } from './mapTheme'
 
@@ -19,12 +18,20 @@ const zoomSize = (low: number, high: number): DataDrivenPropertyValueSpecificati
   'interpolate',
   ['linear'],
   ['zoom'],
-  4,
+  ZOOM_RANGE.low,
   low,
-  12,
+  ZOOM_RANGE.high,
   high,
 ]
+
+/** Side of a rest stop's icon on screen at `zoom`, in px. */
+export function stopIconPx(zoom: number): number {
+  const along = Math.min(1, Math.max(0, (zoom - ZOOM_RANGE.low) / (ZOOM_RANGE.high - ZOOM_RANGE.low)))
+  return SPRITE_PX * (STOP_ICON_SCALE.low + (STOP_ICON_SCALE.high - STOP_ICON_SCALE.low) * along)
+}
 const FONT_BOLD = ['Noto Sans Bold']
+const STOP_ICON_SCALE = { low: 0.65, high: 0.85 }
+const ZOOM_RANGE = { low: 4, high: 12 }
 const CLUSTER_RADIUS_PX = 28
 const CLUSTER_MAX_ZOOM = 11
 
@@ -130,7 +137,7 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
     source: SRC.restStops,
     layout: {
       'icon-image': ICON.stop,
-      'icon-size': zoomSize(0.65, 0.85),
+      'icon-size': zoomSize(STOP_ICON_SCALE.low, STOP_ICON_SCALE.high),
       'icon-allow-overlap': true,
       'text-field': ['get', 'badge'],
       'text-font': FONT_BOLD,
@@ -159,28 +166,6 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
       'text-optional': true,
     },
     paint: halo,
-  })
-  map.addLayer({
-    id: LAYER.calloutLabels,
-    type: 'symbol',
-    source: SRC.callouts,
-    layout: {
-      'icon-image': ['get', 'icon'],
-      'icon-anchor': ['get', 'anchor'],
-      'icon-offset': [
-        'match',
-        ['get', 'anchor'],
-        'bottom',
-        ['literal', [0, -LIFT_PX]],
-        'top',
-        ['literal', [0, LIFT_PX]],
-        'left',
-        ['literal', [LIFT_PX, 0]],
-        ['literal', [-LIFT_PX, 0]],
-      ],
-      'icon-padding': 4,
-      'symbol-sort-key': ['get', 'sort_key'],
-    },
   })
 }
 

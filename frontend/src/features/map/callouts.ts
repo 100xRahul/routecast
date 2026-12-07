@@ -2,6 +2,7 @@ import type { Position, Route } from '../../api/types'
 import { formatDuration, milesText } from '../../lib/format'
 import { cumulativeMiles, haversineMiles } from '../../lib/geo'
 import { LEVEL_LABEL } from '../../lib/risk'
+import { type Box, intersects, isInside } from './boxes'
 
 /** Which edge of the label sits on the route point, so the label lies on the opposite side of it. */
 export type Anchor = 'bottom' | 'top' | 'left' | 'right'
@@ -12,15 +13,13 @@ export interface Callout {
   anchor: Anchor
   headline: string
   detail: string
-  /** Lower sorts first, so the engine keeps this label when two collide. */
-  sortKey: number
   selected: boolean
 }
 
 const CANDIDATE_FRACTIONS = Array.from({ length: 17 }, (_, i) => 0.1 + i * 0.05)
 const ANCHORS: readonly Anchor[] = ['bottom', 'top', 'left', 'right']
 /** The label sits this far off its point, and labels keep this much air between them. */
-export const LIFT_PX = 2
+export const CALLOUT_GAP_PX = 10
 const AIR_PX = 9
 /** A line this close to a label's face counts as under it. */
 const COVER_PX = 3
@@ -52,23 +51,16 @@ const LABEL_CLEARANCE_MILES = 60
 
 export interface ScreenView {
   project: (position: Position) => { x: number; y: number }
-  /** Image size in px, including the soft margin around the visible face. */
-  size: (text: Pick<Callout, 'headline' | 'detail'>) => { width: number; height: number; margin: number }
+  /** Size of the label in px. */
+  size: (text: Pick<Callout, 'headline' | 'detail'>) => { width: number; height: number }
   /** The endpoint pins: a label that sits on one hides the place the route starts or ends. */
   pins: Position[]
   /** The selected route's High and worse checkpoint markers, which are evidence a label must not hide. */
   markers: Position[]
   /** The part of the map the UI leaves visible; a label that would leave it is dropped. */
-  area: { left: number; top: number; right: number; bottom: number }
-  /** Map controls inside the area, which a label must not sit under either. */
-  blocked: { left: number; top: number; right: number; bottom: number }[]
-}
-
-interface Box {
-  left: number
-  top: number
-  right: number
-  bottom: number
+  area: Box
+  /** Map controls and drawn place names inside the area, which a label must not sit over either. */
+  blocked: Box[]
 }
 
 function boxAt(
@@ -81,25 +73,43 @@ function boxAt(
   const { width, height } = view.size(text)
   switch (anchor) {
     case 'bottom':
-      return { left: x - width / 2, right: x + width / 2, bottom: y - LIFT_PX, top: y - LIFT_PX - height }
+      return {
+        left: x - width / 2,
+        right: x + width / 2,
+        bottom: y - CALLOUT_GAP_PX,
+        top: y - CALLOUT_GAP_PX - height,
+      }
     case 'top':
-      return { left: x - width / 2, right: x + width / 2, top: y + LIFT_PX, bottom: y + LIFT_PX + height }
+      return {
+        left: x - width / 2,
+        right: x + width / 2,
+        top: y + CALLOUT_GAP_PX,
+        bottom: y + CALLOUT_GAP_PX + height,
+      }
     case 'left':
-      return { left: x + LIFT_PX, right: x + LIFT_PX + width, top: y - height / 2, bottom: y + height / 2 }
+      return {
+        left: x + CALLOUT_GAP_PX,
+        right: x + CALLOUT_GAP_PX + width,
+        top: y - height / 2,
+        bottom: y + height / 2,
+      }
     case 'right':
-      return { left: x - LIFT_PX - width, right: x - LIFT_PX, top: y - height / 2, bottom: y + height / 2 }
+      return {
+        left: x - CALLOUT_GAP_PX - width,
+        right: x - CALLOUT_GAP_PX,
+        top: y - height / 2,
+        bottom: y + height / 2,
+      }
   }
 }
 
-/** The visible face of a label, without the shadow margin, grown by `grow` px. */
-function faceOf(box: Box, margin: number, grow: number): Box {
-  return {
-    left: box.left + margin - grow,
-    right: box.right - margin + grow,
-    top: box.top + margin - grow,
-    bottom: box.bottom - margin + grow,
-  }
-}
+/** The label on screen, grown by `grow` px. */
+const grown = (box: Box, grow: number): Box => ({
+  left: box.left - grow,
+  right: box.right + grow,
+  top: box.top - grow,
+  bottom: box.bottom + grow,
+})
 
 /** Points about every SAMPLE_PX along a route as drawn on screen, so a line crossing a label is found. */
 function screenSamples(view: ScreenView, coords: readonly Position[]): { x: number; y: number }[] {
@@ -125,11 +135,8 @@ function screenSamples(view: ScreenView, coords: readonly Position[]): { x: numb
 const hasPoint = (box: Box, point: { x: number; y: number }): boolean =>
   point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom
 
-const inside = (box: Box, area: Box): boolean =>
-  box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom
-
-const crosses = (a: Box, b: Box): boolean =>
-  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+const leaves = (box: Box, view: ScreenView): boolean =>
+  !isInside(box, view.area) || view.blocked.some((other) => intersects(box, other))
 
 const overlaps = (a: Box, b: Box): boolean =>
   a.left < b.right + AIR_PX &&
@@ -213,10 +220,10 @@ function judge(spots: Spot[]): Choice {
 /**
  * One label per route, each on the spot where it is farthest from the other routes and from the other
  * labels, so a label sits on its own line. With a screen view, the choice first avoids labels that leave
- * the visible map or cover one another, because the map engine hides the lower-priority one of a
- * colliding pair; then labels that sit on a route line, their own above all; and each label may lie on
- * any side of its point. The selected route comes first, then rank, as the engine's priority. A label that
- * still has no place inside the visible map is left out rather than drawn partly off it.
+ * the visible map, cover a map control or a place name, or cover one another; then labels that sit on a
+ * route line, their own above all; and each label may lie on any side of its point. The selected route
+ * comes first, then rank. A label that still has no place inside the visible map is left out rather than
+ * drawn partly off it.
  */
 export function calloutAnchors(
   routes: readonly Route[],
@@ -259,8 +266,7 @@ export function calloutAnchors(
         if (!view || !box) {
           return { position, anchor, alone, box, covered: 0, outside: false }
         }
-        const { margin } = view.size(text)
-        const face = faceOf(box, margin, COVER_PX)
+        const face = grown(box, COVER_PX)
         const covered =
           lines.reduce(
             (sum, samples, other) =>
@@ -269,9 +275,7 @@ export function calloutAnchors(
             0,
           ) +
           [...pins, ...markers].filter((point) => hasPoint(face, point)).length * EVIDENCE_WEIGHT
-        const shown = faceOf(box, margin, 0)
-        const outside = !inside(shown, view.area) || view.blocked.some((control) => crosses(shown, control))
-        return { position, anchor, alone, box, covered, outside }
+        return { position, anchor, alone, box, covered, outside: leaves(box, view) }
       })
     })
     return view
@@ -309,10 +313,21 @@ export function calloutAnchors(
             position: spot.position,
             anchor: spot.anchor,
             ...text,
-            sortKey: order,
             selected: route.id === selectedId,
           },
         ]
       : []
   })
+}
+
+/** The label on screen under `view`. */
+export const calloutBox = (view: ScreenView, callout: Callout): Box =>
+  boxAt(view, callout.position, callout.anchor, callout)
+
+/** Whether labels already placed still sit whole in the visible map, clear of what is blocked and of each other. */
+export function calloutsStillFit(callouts: readonly Callout[], view: ScreenView): boolean {
+  const boxes = callouts.map((callout) => calloutBox(view, callout))
+  return boxes.every(
+    (box, i) => !leaves(box, view) && boxes.slice(i + 1).every((other) => !overlaps(box, other)),
+  )
 }

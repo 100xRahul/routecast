@@ -145,10 +145,29 @@ button {
   opacity: 0.999;
 }
 
+/* MapLibre sets its own Helvetica on the map, but the callouts and the estimated-position label are measured in the app's font. */
+.maplibregl-map {
+  font-family: var(--font-sans);
+}
+
 .maplibregl-ctrl-bottom-right {
   /* A transform rather than a margin: the credit follows the sheet and dock without reflowing the map. */
   transform: translateY(calc(-1 * var(--map-covered-bottom, 0px)));
   max-width: calc(100% - var(--map-covered-left, 0px));
+}
+/*
+ * The canvas runs under the panel, the sheet and the dock, so an outline on it is hidden along those edges. The
+ * ring is drawn inset on the part of the map that shows instead.
+ */
+.maplibregl-canvas:focus-visible {
+  outline: none;
+}
+.maplibregl-map:has(.maplibregl-canvas:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--map-covered-bottom, 0px) var(--map-covered-left, 0px);
+  box-shadow: inset 0 0 0 2px var(--focus);
+  pointer-events: none;
 }
 .maplibregl-ctrl-group {
   background: var(--surface);
