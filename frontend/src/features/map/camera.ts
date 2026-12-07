@@ -178,15 +178,6 @@ export function chooseNameSides(
   })
 }
 
-export function endpointPositions(plan: PlanResponse | null): Position[] {
-  return plan
-    ? [
-        [plan.inputs.origin.lon, plan.inputs.origin.lat],
-        [plan.inputs.destination.lon, plan.inputs.destination.lat],
-      ]
-    : []
-}
-
 const HIGH_INDEX = 2
 
 /** The High and worse checkpoints of a route: evidence that nothing drawn over the map should hide. */

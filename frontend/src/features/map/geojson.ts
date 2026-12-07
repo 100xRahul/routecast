@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection as Collection, GeoJsonProperties } from 'geojson'
 
-import type { PlanResponse, Position, Route } from '../../api/types'
+import type { PlanResponse, Position, RestStop, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
 import { riskColor } from '../../lib/risk'
 import { splitRouteByWindows } from '../../lib/segments'
@@ -85,10 +85,13 @@ export function selectedCheckpointCollection(route: Route | null, index: number 
   return collection(checkpoint ? [point(0, [checkpoint.lon, checkpoint.lat], {})] : [])
 }
 
+/** The duration a stop's badge shows: the 10-hour rest or the 30-minute break. */
+export const stopBadge = (stop: RestStop): string => (stop.type === 'rest' ? '10h' : '30m')
+
 export function restStopsCollection(route: Route): Collection {
   return collection(
     route.rest_stops.map((stop, index) =>
-      point(index, [stop.lon, stop.lat], { index, badge: stop.type === 'rest' ? '10h' : '30m' }),
+      point(index, [stop.lon, stop.lat], { index, badge: stopBadge(stop) }),
     ),
   )
 }

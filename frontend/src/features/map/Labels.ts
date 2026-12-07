@@ -6,9 +6,9 @@ import { type Box, grow } from './boxes'
 import { type Callout, calloutBox, calloutsStillFit, type ScreenView } from './calloutBoxes'
 import { CalloutMarkers, calloutSize } from './CalloutMarkers'
 import { calloutAnchors } from './callouts'
-import { chooseNameSides, endpointBoxes, endpointPositions, hazardPositions, type NameSide } from './camera'
+import { chooseNameSides, endpointBoxes, type NameSide } from './camera'
 import { emptyCollection, endpointsCollection } from './geojson'
-import { glyphBoxes } from './glyphBoxes'
+import { glyphBoxes, routeEvidenceBoxes } from './glyphBoxes'
 import type { MapHandlers } from './interactions'
 import { SRC } from './layerIds'
 import { setGeoJson } from './layers'
@@ -17,6 +17,9 @@ import type { VisibleMap } from './VisibleMap'
 
 // MapLibre puts an HTML marker on a whole pixel, up to this far from where the callout was worked out.
 const MARKER_ROUNDING_PX = 1
+// Air a callout keeps from the evidence it must not hide: a stop's badge and a glyph are drawn a pixel or two past
+// the box worked out for them.
+const EVIDENCE_AIR_PX = 2
 
 interface Subject {
   plan: PlanResponse | null
@@ -58,6 +61,11 @@ export class Labels {
 
   clearCallouts(): void {
     this.setCallouts([])
+  }
+
+  /** The estimated-position label is drawn over these routes' callouts: they stay chosen but are not drawn. */
+  hideCallouts(routeIds: ReadonlySet<string>): void {
+    this.callouts.hide(routeIds)
   }
 
   /** A place name is drawn on the first side of its pin where all of it fits in the visible map; the pin always is. */
@@ -109,10 +117,14 @@ export class Labels {
       area: view.area,
       avoid: [
         ...(endpoints ? [...endpoints.pins, ...this.drawn(endpoints.names)] : []),
-        ...this.shown.map((callout) => grow(calloutBox(view, callout), MARKER_ROUNDING_PX)),
         ...glyphBoxes(this.map),
         ...this.visible.controls(),
       ],
+      callouts: this.shown.map((callout) => ({
+        routeId: callout.routeId,
+        selected: callout.selected,
+        box: grow(calloutBox(view, callout), MARKER_ROUNDING_PX),
+      })),
     }
     return this.placement
   }
@@ -142,14 +154,17 @@ export class Labels {
 
   private screenView(): ScreenView {
     const { plan, route } = this.subject()
-    const names = plan ? this.drawn(endpointBoxes(plan, (position) => this.map.project(position)).names) : []
+    const endpoints = plan ? endpointBoxes(plan, (position) => this.map.project(position)) : null
+    const evidence = [
+      ...(endpoints?.pins ?? []),
+      ...glyphBoxes(this.map, true),
+      ...routeEvidenceBoxes(this.map, route),
+    ].map((box) => grow(box, EVIDENCE_AIR_PX))
     return {
       project: ([lon, lat]) => this.map.project([lon, lat]),
-      pins: endpointPositions(plan),
-      markers: hazardPositions(route),
       size: calloutSize,
       area: this.visible.area(),
-      blocked: [...this.visible.controls(), ...names],
+      blocked: [...this.visible.controls(), ...(endpoints ? this.drawn(endpoints.names) : []), ...evidence],
     }
   }
 }
