@@ -41,6 +41,8 @@ export class CameraFit {
   private fitted: PaddingOptions = this.padding
   private last: Request | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
+  /** A fit's camera move is under way. An interrupted fit still ends with its own `moveend`. */
+  private running = false
 
   constructor(private readonly map: MapLibreMap) {}
 
@@ -52,8 +54,19 @@ export class CameraFit {
       return
     }
     this.timer = setTimeout(() => {
+      this.timer = undefined
       this.apply({ bounds, extents }, duration)
     }, SETTLE_MS)
+  }
+
+  /** Whether a fit is waiting to start or moving the camera, so the camera is not where the labels should be judged. */
+  get fitting(): boolean {
+    return this.timer !== undefined || this.running
+  }
+
+  /** The `moveend` of a fit arrived. */
+  ended(): void {
+    this.running = false
   }
 
   /** Fits the most recent request again, for a layout that changed under it. */
@@ -112,5 +125,6 @@ export class CameraFit {
       },
       FITTED,
     )
+    this.running = this.map.isMoving()
   }
 }

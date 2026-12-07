@@ -41,12 +41,20 @@ npm run lint && npm run build && npm run test
   callouts (`map/CalloutMarkers.ts`): a symbol layer's data reaches the screen through a worker, so
   after a camera move it shows the previous choice at the new camera. `map/Labels.ts` chooses names,
   callouts and the estimated-position label's room against the visible map area after each
-  `moveend` and swaps them in that task. The camera is one `fitBounds` (`map/CameraFit.ts`);
-  `map/fitPadding.ts` adds the room the place names need, up to the 85 % route span.
+  `moveend` and swaps them in that task, except while a fit is waiting or moving the camera
+  (`CameraFit.fitting`): callouts stay on their routes through the move and the fit's own `moveend`
+  chooses them, and the estimated-position label stays hidden until that first choice. Callouts are
+  chosen in strict priority (selected, rank 1, the rest; the selected one has a compact form) in
+  `map/callouts.ts`, and a place name takes the first side of its pin that fits (`map/camera.ts`).
+  The camera is one `fitBounds` (`map/CameraFit.ts`); `map/fitPadding.ts` adds the room the place
+  names need, up to the 85 % route span.
 - Anything opaque that covers the map canvas (panel, sheet, dock) carries `rc-over-map`. Chromium
   without a GPU crops the WebGL canvas against an opaque layer above it and paints the uncovered
   strip blank.
 - Exact cell values come from the API cells on the CPU (`heatmap/cellValue.ts`), never from pixels.
+  `map/CellReadout.ts` is the popup; `map/CellCursor.ts` is its keyboard side (a crosshair at the
+  centre of the visible map while the map has focus, Enter or Space to read, Escape to close, one
+  polite live region).
 - A theme switch is one `setStyle` with `transformStyle: carryOverlay`; `MapController.restyle`
   re-themes our layers and re-adds the heatmap layer inside the same `style.load`.
 - A new plan removes the previous plan's heatmap query (`useHeatmap`) and frees its textures.
