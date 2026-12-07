@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useRules } from '../../api/hooks'
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
+import { InfoPopover } from '../../components/ui/InfoPopover'
 import { Toggle } from '../../components/ui/Toggle'
 import { useElementWidth } from '../../lib/useElementWidth'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
@@ -64,14 +65,18 @@ function Progress({ active }: { active: boolean }) {
   ) : null
 }
 
+/** One line with the cause in its help, so a failed forecast does not grow the dock. */
 function LoadError({ status }: { status: Status }) {
   return (
-    <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
-      <span>Corridor forecast unavailable. {status.error}</span>
-      <Button className="h-11 px-3" onPress={status.onRetry}>
-        Retry
-      </Button>
-    </p>
+    <div role="alert" className="flex flex-wrap items-center gap-x-2 text-small text-ink">
+      <span>
+        Corridor forecast unavailable<span className="sr-only">. {status.error}</span>
+      </span>
+      <span className="size-6">
+        <InfoPopover label="About this error">{status.error}</InfoPopover>
+      </span>
+      <Button onPress={status.onRetry}>Retry</Button>
+    </div>
   )
 }
 
@@ -161,13 +166,16 @@ export function Timeline(props: Props) {
 
   const scrubber = <Scrubber plan={plan} route={route} onScrub={play.pause} />
   const transport = <Transport playing={play.playing} onToggle={play.toggle} onStep={play.pause} />
-  const legend = (
-    <Legend
-      mode={mode}
-      rules={rules.data}
-      loadWeightLb={load}
-      fallback={status.error ? <LoadError status={status} /> : undefined}
-    />
+  const legend = <Legend mode={mode} rules={rules.data} loadWeightLb={load} />
+  // The legend stays laid out, unseen, under the error: whatever its height at this width and text size, the dock keeps it.
+  const failed = status.error ? <LoadError status={status} /> : null
+  const legendSlot = failed ? (
+    <div className="relative">
+      <div className="invisible">{legend}</div>
+      <div className="absolute inset-0 flex items-center">{failed}</div>
+    </div>
+  ) : (
+    legend
   )
   const layer = (
     <LayerControl
@@ -192,10 +200,10 @@ export function Timeline(props: Props) {
     scrubber,
     transport,
     layer,
-    legend,
+    legend: legendSlot,
     details,
     departure,
-    compactError: compact && status.error ? <LoadError status={status} /> : null,
+    compactError: compact ? failed : null,
   }
   let body
   if (props.condensed) {
