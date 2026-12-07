@@ -1,8 +1,20 @@
-import type { PlanRequest, PlanResponse } from '../../api/types'
+import type { PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
 import { decodePlanRequest } from '../../lib/urlState'
 import type { HeatmapMode } from '../heatmap/ramps'
 import type { TripFormValues } from '../trip-form/validation'
 import type { Inspection } from './inspection'
+
+/** What a replaced plan said about its recommended route, kept so two departures can be compared. */
+export interface PreviousDeparture {
+  routeId: string
+  routeName: string
+  departureUtc: string
+  timezone: string
+  summary: RiskSummary
+  tripTimeS: number
+  arrivalUtc: string
+  arrivalTimezone: string
+}
 
 /** Everything a driver would hate to retype: the draft, the last plan and where they were looking in it. */
 export interface Session {
@@ -10,6 +22,7 @@ export interface Session {
   request: PlanRequest | null
   plan: PlanResponse | null
   selectedRouteId: string | null
+  previousDeparture: PreviousDeparture | null
   inspection: Inspection | null
   detailOpen: boolean
   mode: HeatmapMode
@@ -32,7 +45,7 @@ export interface Restored {
   /** The form draft and, when this is a reload of the same tab, the plan exactly as it was. */
   session: Partial<Session>
   /** A plan from an earlier visit, offered rather than shown as if it were current. */
-  offer: Pick<Session, 'plan' | 'request' | 'selectedRouteId'> | null
+  offer: Pick<Session, 'plan' | 'request' | 'selectedRouteId' | 'previousDeparture'> | null
 }
 
 /** A reload in the same tab restores everything; a later visit keeps the draft and offers the plan. */
@@ -52,10 +65,17 @@ export function restoreSession(): Restored {
   if (!earlier) {
     return { session: {}, offer: null }
   }
-  const { plan, request, selectedRouteId, ...draft } = earlier
+  const { plan, request, selectedRouteId, previousDeparture, ...draft } = earlier
   return {
     session: { values: draft.values },
-    offer: plan ? { plan, request: request ?? null, selectedRouteId: selectedRouteId ?? null } : null,
+    offer: plan
+      ? {
+          plan,
+          request: request ?? null,
+          selectedRouteId: selectedRouteId ?? null,
+          previousDeparture: previousDeparture ?? null,
+        }
+      : null,
   }
 }
 
