@@ -9,7 +9,6 @@ import { SubmitArea } from './SubmitArea'
 
 interface Props {
   trip: ReturnType<typeof useTrip>
-  comparisonSeen: boolean
   onCompare: () => void
   onChangeDeparture: () => void
   onUseAsDeparture: (localText: string) => void
@@ -17,24 +16,15 @@ interface Props {
 
 /**
  * What the sheet keeps in reach at the bottom, so the next step never scrolls away: Plan routes (or the status of
- * the request it started) while the form is open, otherwise Compare routes and a second action until the comparison
- * shows. The second is Use <time> as departure while the timeline is on another hour, else Change departure when
- * there is an advisory; the phone's dock has no slot for it.
+ * the request it started) while the form is open, otherwise Compare routes and a second action. The second is
+ * Use <time> as departure while the timeline is on another hour, else Change departure when there is an advisory;
+ * the phone's dock has no slot for it.
  */
-export function PhoneActions({
-  trip,
-  comparisonSeen,
-  onCompare,
-  onChangeDeparture,
-  onUseAsDeparture,
-}: Props) {
+export function PhoneActions({ trip, onCompare, onChangeDeparture, onUseAsDeparture }: Props) {
   const hour = useHour()
   const { plan, editing } = trip
   if (editing || !plan) {
     return <SubmitArea busy={trip.busy} cancelled={trip.cancelled} onCancel={trip.cancel} bar />
-  }
-  if (comparisonSeen) {
-    return null
   }
   const compare = plan.routes.length > 1
   const advisory = plan.recommendation.advisory !== null
@@ -66,16 +56,10 @@ export function PhoneActions({
       </Button>
     )
   }
-  // Buttons take their font from their parent, so the line height that lets a two-line label fit 44 px is set here.
   return (
-    <div className="flex flex-wrap gap-2 leading-[18px]">
+    <div className="flex flex-wrap gap-2">
       {compare ? (
-        <Button
-          variant="primary"
-          size="wrap"
-          className="min-h-11 min-w-0 flex-1 justify-center text-center text-title"
-          onPress={onCompare}
-        >
+        <Button variant="primary" size="bar" onPress={onCompare}>
           Compare routes
         </Button>
       ) : null}

@@ -33,6 +33,11 @@ function startingSnap(restored: Restored): SnapName {
   return restored.session.plan || decodePlanRequest(window.location.search) ? 'half' : 'full'
 }
 
+/** With results (not the form) showing, the comparison on screen is the next step, so the action bar steps aside. */
+function comparisonRulesBar(comparisonSeen: boolean, { editing, plan }: ReturnType<typeof useTrip>) {
+  return comparisonSeen && !editing && plan !== null
+}
+
 export function App() {
   const [restored] = useState(restoreSession)
   const [snap, setSnap] = useState<SnapName>(() => startingSnap(restored))
@@ -219,12 +224,12 @@ export function App() {
         renderBar={() => (
           <PhoneActions
             trip={trip}
-            comparisonSeen={comparisonSeen}
             onCompare={compare}
             onChangeDeparture={changeDeparture}
             onUseAsDeparture={useAsDeparture}
           />
         )}
+        barHidden={comparisonRulesBar(comparisonSeen, trip)}
         renderDock={renderDock}
         strip={strip}
         pending={

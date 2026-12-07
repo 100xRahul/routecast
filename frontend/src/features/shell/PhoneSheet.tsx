@@ -16,6 +16,8 @@ interface Props {
   dockPx: number
   /** Sticky actions at the bottom of the visible sheet at every snap; the bar takes no room while it renders nothing. */
   bar: ReactNode
+  /** The bar steps aside while its next step is already on screen; the sheet keeps the height it measured for it. */
+  barHidden: boolean
   children: ReactNode
 }
 
@@ -43,6 +45,7 @@ interface Drag {
 interface Measured {
   /** Where the answer ends inside the content, or null before there is one: that is what the half snap shows. */
   answer: AnswerEnds | null
+  /** The bar's height; null before it is measured, and while it is hidden, when the last one stands. */
   barPx: number | null
 }
 
@@ -62,24 +65,29 @@ function readMeasured(content: HTMLElement | null, bar: HTMLElement | null): Mea
             essential: Math.round(essential.getBoundingClientRect().bottom - from),
           }
         : null,
-    barPx: bar ? Math.round(bar.getBoundingClientRect().height) : null,
+    barPx: bar && !bar.hidden ? Math.round(bar.getBoundingClientRect().height) : null,
   }
 }
 
 const sameMeasured = (a: Measured, b: Measured) =>
   a.answer?.hazard === b.answer?.hazard && a.answer?.essential === b.answer?.essential && a.barPx === b.barPx
 
-function useMeasured(children: ReactNode, bar: ReactNode) {
+const keepBarPx = (current: Measured, next: Measured): Measured =>
+  sameMeasured(current, { ...next, barPx: next.barPx ?? current.barPx })
+    ? current
+    : { ...next, barPx: next.barPx ?? current.barPx }
+
+function useMeasured(children: ReactNode, bar: ReactNode, barHidden: boolean) {
   const content = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const [measured, setMeasured] = useState<Measured>({ answer: null, barPx: null })
   useLayoutEffect(() => {
     const apply = () => {
       const next = readMeasured(content.current, barRef.current)
-      setMeasured((current) => (sameMeasured(current, next) ? current : next))
+      setMeasured((current) => keepBarPx(current, next))
     }
     apply()
-  }, [children, bar])
+  }, [children, bar, barHidden])
   useLayoutEffect(() => {
     const element = content.current
     if (!element) {
@@ -88,7 +96,7 @@ function useMeasured(children: ReactNode, bar: ReactNode) {
     let frame = 0
     const apply = () => {
       const next = readMeasured(element, barRef.current)
-      setMeasured((current) => (sameMeasured(current, next) ? current : next))
+      setMeasured((current) => keepBarPx(current, next))
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -116,12 +124,22 @@ function useMeasured(children: ReactNode, bar: ReactNode) {
  * the scroller and the action bar end where the screen ends, and nothing is translated out of an ancestor that
  * a focus call or a restored scroll position could move.
  */
-export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar, children }: Props) {
+export function PhoneSheet({
+  snap,
+  onSnap,
+  onHeight,
+  dock,
+  dockRef,
+  dockPx,
+  bar,
+  barHidden,
+  children,
+}: Props) {
   const viewport = useViewport()
   // motion's own hook keeps the preference it saw at first render, so a setting changed while the page is open
   // (or an emulated one) would still animate.
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const { answer, barPx, content, barRef } = useMeasured(children, bar)
+  const { answer, barPx, content, barRef } = useMeasured(children, bar, barHidden)
   // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
   const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
   const heights = snapHeights(viewport, answer, barPx ?? BAR_ESTIMATE_PX, dockRoom)
@@ -225,6 +243,7 @@ export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar,
         </div>
         <div
           ref={barRef}
+          hidden={barHidden}
           className="shrink-0 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] empty:hidden"
         >
           {bar}
