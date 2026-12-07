@@ -374,8 +374,11 @@ time for the current plan and is never labelled as a departure control.
 - Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
   "+8 h, origin time, UTC−6".
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
-  Labels are placed only where they fit without touching: at larger text sizes the majors thin
-  to +0 h, +24 h and +48 h with the day names, and no label ever overlaps another.
+  Labels are placed only where they fit without touching, measured at the real text size: day names
+  first, then the majors by importance (+0 h and +48 h, then every 24 h, every 12 h, every 6 h), so
+  at larger text sizes the majors thin towards +0 h, +24 h and +48 h. A day name that collides with a
+  major wins it (at 200 % on a phone that can cost +24 h and +48 h), and no label ever overlaps
+  another.
   On the track, for the selected route: the actual departure marker (frame 0 is the floored
   hour), shaded HOS stops, an arrival flag, and **checkpoint runs**: one thin bar per run of
   consecutive checkpoints with the same level, from the first to the last `eta_utc` in the run,

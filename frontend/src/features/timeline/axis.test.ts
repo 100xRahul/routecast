@@ -13,21 +13,28 @@ describe('axisLabels', () => {
     ])
   })
 
-  it('never lets labels touch or leave the track, at any width or departure hour', () => {
+  it('never lets labels touch or leave the track, at any width, text size or departure hour', () => {
     for (const trackPx of [200, 262, 290, 340, 650, 900]) {
-      for (let hour = 0; hour < 24; hour++) {
-        const start = `2026-12-07T${hour.toString().padStart(2, '0')}:00:00Z`
-        const labels = axisLabels(start, 'America/Denver', trackPx)
-        for (const [i, label] of labels.entries()) {
-          expect(label.left).toBeGreaterThanOrEqual(0)
-          expect(label.left + label.width).toBeLessThanOrEqual(trackPx)
-          const next = labels[i + 1]
-          if (next) {
-            expect(next.left).toBeGreaterThan(label.left + label.width)
+      for (const remPx of [16, 24, 32]) {
+        for (let hour = 0; hour < 24; hour++) {
+          const start = `2026-12-07T${hour.toString().padStart(2, '0')}:00:00Z`
+          const labels = axisLabels(start, 'America/Denver', trackPx, remPx)
+          for (const [i, label] of labels.entries()) {
+            expect(label.left).toBeGreaterThanOrEqual(0)
+            expect(label.left + label.width).toBeLessThanOrEqual(trackPx)
+            const next = labels[i + 1]
+            if (next) {
+              expect(next.left).toBeGreaterThan(label.left + label.width)
+            }
           }
         }
       }
     }
+  })
+
+  it('thins the majors to +0 h, +24 h and +48 h beside the weekdays at twice the text size', () => {
+    const labels = axisLabels('2026-12-07T18:00:00Z', 'America/Chicago', 420, 32)
+    expect(labels.map((l) => l.text)).toEqual(['+0 h', 'Tue', '+24 h', 'Wed', '+48 h'])
   })
 
   it('keeps the weekdays and both ends of the track when room is short', () => {
