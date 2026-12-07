@@ -242,6 +242,24 @@ criterion that separated it** from the winner with both values, e.g.
 `"Route A: 25.0 Severe miles vs 0.0 on Route B"`. If all criteria tie except time:
 `"Same weather exposure; Route B is 42 min faster"`.
 
+**Time differences** in these sentences are the difference of the two trip times each rounded to
+the nearest minute, so subtracting the durations a client shows always gives the same number.
+
+**Headline.** It never claims a lead the comparison does not show: it names the criterion that
+separated the winner from the rank 2 route (that comparison's `decided_by`).
+
+- Winner with No Travel miles, decided by No Travel miles: "Route C (via …) has the least No
+  Travel exposure (75.0 mi) but still crosses No Travel conditions."
+- Winner with No Travel miles, decided by a later criterion: "Route A (via …) ties Route C on No
+  Travel (100.0 mi) and has less Severe exposure (250.0 mi); it still crosses No Travel
+  conditions." The second clause names the deciding criterion: "less Severe exposure (x mi)",
+  "less High exposure (x mi)", "a lower average risk (0.412)" or "a shorter trip (8 h 51 m)".
+- Winner with Severe but no No Travel miles: the same two forms for Severe ("has the least Severe
+  exposure (x mi) but still crosses Severe weather."; "ties Route C on Severe (x mi) and has less
+  High exposure (y mi); it still crosses Severe weather.").
+- Otherwise the existing sentences: only route, same weather on all routes, or the least weather
+  exposure with what it avoids.
+
 **Advisory** on the plan:
 - `no_travel` — the recommended route still has No Travel miles ("Every route crosses No Travel
   conditions at this departure time. The forecast timeline shows when conditions ease; plan
