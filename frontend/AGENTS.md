@@ -31,7 +31,8 @@ npm run lint && npm run build && npm run test
   never re-create a source on render.
 - The heatmap is a MapLibre custom layer (`features/heatmap/HeatmapLayer.ts`). `packHeatmap`
   turns a response into one texture array (every frame, all four layers) plus a corridor mask,
-  uploaded once per response; the fragment shader smooths with a cubic B-spline normalised by the
+  uploaded once per response. Packing pre-filters the scalar field and mask with one small
+  separable Gaussian; the fragment shader smooths with a cubic B-spline normalised by the
   mask and colours from a ramp texture. Scrubbing sets a frame uniform: no network requests, no
   CPU painting and no re-render of the map tree. A hidden layer is skipped by MapLibre, so keep
   hour changes from touching GL while it is hidden. Ramps and their opacity caps live in

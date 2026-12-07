@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { RiskCondition, RulesResponse } from '../../api/types'
 import { InfoPopover } from '../../components/ui/InfoPopover'
 import { formatInt } from '../../lib/format'
-import { LEVEL_LABEL, RISK_LEVELS, riskVar } from '../../lib/risk'
+import { LEVEL_LABEL, RISK_LEVELS } from '../../lib/risk'
 import { bandEdges, formatEdge } from '../../lib/rules'
 import { type HeatmapModeConfig, rampGradientCss } from '../heatmap/ramps'
 
@@ -18,16 +18,13 @@ interface Props {
 }
 
 const SEGMENT_PERCENT = 100 / RISK_LEVELS.length
-const RISK_BAR = `linear-gradient(to right, ${RISK_LEVELS.map(
-  (level, i) => `${riskVar(level)} ${((i + 0.5) * SEGMENT_PERCENT).toString()}%`,
-).join(', ')})`
 const SCORE_TICKS = [1, 2, 3, 4]
 
 /** One segment per level; ticks at the scores where a level hands over to the next. */
-function RiskScale() {
+function RiskScale({ mode }: { mode: HeatmapModeConfig }) {
   return (
     <div role="group" aria-label="Risk levels by score">
-      <div className="relative h-1.5 rounded-full" style={{ backgroundImage: RISK_BAR }}>
+      <div className="relative h-1.5 rounded-full" style={{ backgroundImage: rampGradientCss(mode.ramp) }}>
         {SCORE_TICKS.map((score) => (
           <span
             key={score}
@@ -114,7 +111,11 @@ export function Legend({ mode, rules, loadWeightLb, fallback }: Props) {
   let scale: ReactNode = fallback
   if (!fallback) {
     scale =
-      mode.id === 'risk' ? <RiskScale /> : <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
+      mode.id === 'risk' ? (
+        <RiskScale mode={mode} />
+      ) : (
+        <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
+      )
   }
   return (
     <div className="max-w-[26rem] min-w-0">

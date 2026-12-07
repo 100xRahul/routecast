@@ -47,23 +47,38 @@ describe('packHeatmap', () => {
     return [...packed.values.slice(at, at + 4)]
   }
 
-  it('pads the grid and marks only corridor cells in the mask', () => {
+  it('pads the grid and softens the corridor mask instead of leaving binary cells', () => {
     expect([packed.width, packed.height, packed.frames]).toEqual([
       3 + 2 * EDGE_PAD_CELLS,
       2 + 2 * EDGE_PAD_CELLS,
       2,
     ])
-    const inside = [...packed.mask].filter((byte) => byte === 255).length
-    expect(inside).toBe(2)
+    const tones = new Set(packed.mask)
+    expect(tones.has(0)).toBe(true)
+    expect([...tones].some((byte) => byte > 0 && byte < 255)).toBe(true)
   })
 
-  it('puts cell k at its row-major position and scales each layer over its own range', () => {
-    expect(texel(0, 0, 0)).toEqual([255, 128, 255, 0])
-    expect(texel(0, 1, 1)).toEqual([128, 255, 102, 0])
+  it('keeps a uniform cell value proportional to the mask and smooths it into its neighbours', () => {
+    const ratio = (frame: number, col: number, row: number, channel: number) => {
+      const at = (row + EDGE_PAD_CELLS) * packed.width + col + EDGE_PAD_CELLS
+      return (texel(frame, col, row)[channel] ?? 0) / (packed.mask[at] ?? 1)
+    }
+    expect(ratio(0, 0, 0, 0)).toBeGreaterThan(0.8)
+    expect(ratio(0, 0, 0, 0)).toBeLessThan(0.92)
+    expect(ratio(0, 1, 1, 0)).toBeGreaterThan(0.55)
+    expect(ratio(0, 1, 1, 0)).toBeLessThan(0.72)
+
+    const besideFirst = (2 * packed.width + 3) * 4
+    expect(packed.values[besideFirst]).toBeGreaterThan(0)
+    expect(packed.values[besideFirst]).toBeLessThan(255)
   })
 
-  it('clamps values beyond a layer range', () => {
-    expect(texel(1, 0, 0)).toEqual([0, 255, 0, 255])
+  it('clamps values beyond a layer range before smoothing', () => {
+    const centre = (2 * packed.width + 2) * 4
+    const mask = packed.mask[2 * packed.width + 2] ?? 1
+    const windRatio = (packed.values[packed.width * packed.height * 4 + centre + 1] ?? 0) / mask
+    expect(windRatio).toBeGreaterThan(0.65)
+    expect(windRatio).toBeLessThan(0.82)
   })
 })
 
