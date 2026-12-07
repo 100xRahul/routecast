@@ -87,7 +87,10 @@ function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
       <StatTile
         label="Arrival"
         icon={<Flag size={12} strokeWidth={1.5} aria-hidden="true" />}
-        value={formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
+        value={formatWhen(route.arrival_utc, route.arrival_timezone, {
+          withOffset: zonesDiffer,
+          withZone: zonesDiffer,
+        })}
         className="basis-[8rem]"
       />
     </div>
