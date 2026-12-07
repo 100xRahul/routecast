@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 
 import type { PlanResponse, Route } from '../../api/types'
 import { InlineDetail } from '../detail/InlineDetail'
@@ -107,13 +107,18 @@ export function Results({
   const detailOpen = inspect.detailOpen && inspect.inspection !== null
   const itinerary = useReturnToItinerary(detailOpen, inspect)
   useFocusResults(trip)
-  useLayoutEffect(() => {
-    // A new answer starts at the top: editing the departure left the panel scrolled to the form's field.
+  const startAtTop = useEffectEvent(() => {
+    // An open detail (restored after a rotation or reload) already scrolled itself into view, and this parent
+    // effect runs after its child's, so resetting here would hide it.
     const scroller = scrollParent(itinerary.current)
-    if (scroller) {
+    if (scroller && !detailOpen) {
       scroller.scrollTop = 0
     }
-  }, [plan, itinerary])
+  })
+  useLayoutEffect(() => {
+    // A new answer starts at the top: editing the departure left the panel scrolled to the form's field.
+    startAtTop()
+  }, [plan])
   return (
     <>
       {trip.stale ? <StaleNotice /> : null}
