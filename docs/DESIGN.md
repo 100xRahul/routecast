@@ -66,7 +66,9 @@ collapsed state is stored on the device and survives rotation and resizing acros
   **Plan routes** and the parked-use line, so checklist 27 and 40 hold however long the form
   grows; with results it holds **Compare routes**, plus **Change departure** when there is an
   advisory and, when the timeline frame differs from departure, Use <time> as departure (the dock's
-  departure slot on wider layouts) in the second place, and it hides while the comparison is on screen.
+  departure slot on wider layouts) in the second place, and it steps aside while the comparison is on
+  screen: the sheet keeps the height it has for the snap and the scroller takes the bar's place inside it,
+  so neither the map strip nor the dock moves as the comparison scrolls in.
   Its buttons are 44 px high; the second one's label may wrap to two lines inside that height, so the bar
   is 61 px at every hour.
 - Before the first plan the form opens at full. When a plan arrives the sheet moves to half. The
@@ -459,7 +461,10 @@ size scales text, rails and swap controls together instead of letting them colli
 "Itinerary") take a quiet label role, 13/18 weight 600 in the secondary text colour, so the verdict
 and route titles carry the hierarchy. Weights 400, 500, 600. Units may be one step smaller than
 their number but never below 12 px, and never in the lightest text colour when they disambiguate a
-safety value.
+safety value. A button's label takes the role of its size: 14/20 at weight 500 (600 when primary) by
+default, 13/18 for the compact ones (Layer, Frame data, Theme, the departure presets, the example
+trip), 16/22 for Plan routes and Back to itinerary. The phone action bar's buttons are 14/18 so a label
+may wrap to two lines inside 44 px; at 16/22 the second button could not.
 
 **Spacing tokens.** 4 (number to unit, icon to label), 8 (related metrics), 12 (row padding on
 phones), 16 (panel and row padding on desktop), 24 (between panel sections), 32 (only before a
