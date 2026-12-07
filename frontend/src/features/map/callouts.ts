@@ -58,8 +58,10 @@ export interface ScreenView {
   pins: Position[]
   /** The selected route's High and worse checkpoint markers, which are evidence a label must not hide. */
   markers: Position[]
-  /** The part of the map the UI leaves visible. */
+  /** The part of the map the UI leaves visible; a label that would leave it is dropped. */
   area: { left: number; top: number; right: number; bottom: number }
+  /** Map controls inside the area, which a label must not sit under either. */
+  blocked: { left: number; top: number; right: number; bottom: number }[]
 }
 
 interface Box {
@@ -89,13 +91,13 @@ function boxAt(
   }
 }
 
-/** The visible face of a label, without the shadow margin. */
-function faceOf(box: Box, margin: number): Box {
+/** The visible face of a label, without the shadow margin, grown by `grow` px. */
+function faceOf(box: Box, margin: number, grow: number): Box {
   return {
-    left: box.left + margin - COVER_PX,
-    right: box.right - margin + COVER_PX,
-    top: box.top + margin - COVER_PX,
-    bottom: box.bottom - margin + COVER_PX,
+    left: box.left + margin - grow,
+    right: box.right - margin + grow,
+    top: box.top + margin - grow,
+    bottom: box.bottom - margin + grow,
   }
 }
 
@@ -125,6 +127,9 @@ const hasPoint = (box: Box, point: { x: number; y: number }): boolean =>
 
 const inside = (box: Box, area: Box): boolean =>
   box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom
+
+const crosses = (a: Box, b: Box): boolean =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 const overlaps = (a: Box, b: Box): boolean =>
   a.left < b.right + AIR_PX &&
@@ -210,7 +215,8 @@ function judge(spots: Spot[]): Choice {
  * labels, so a label sits on its own line. With a screen view, the choice first avoids labels that leave
  * the visible map or cover one another, because the map engine hides the lower-priority one of a
  * colliding pair; then labels that sit on a route line, their own above all; and each label may lie on
- * any side of its point. The selected route comes first, then rank, as the engine's priority.
+ * any side of its point. The selected route comes first, then rank, as the engine's priority. A label that
+ * still has no place inside the visible map is left out rather than drawn partly off it.
  */
 export function calloutAnchors(
   routes: readonly Route[],
@@ -253,7 +259,8 @@ export function calloutAnchors(
         if (!view || !box) {
           return { position, anchor, alone, box, covered: 0, outside: false }
         }
-        const face = faceOf(box, view.size(text).margin)
+        const { margin } = view.size(text)
+        const face = faceOf(box, margin, COVER_PX)
         const covered =
           lines.reduce(
             (sum, samples, other) =>
@@ -262,7 +269,9 @@ export function calloutAnchors(
             0,
           ) +
           [...pins, ...markers].filter((point) => hasPoint(face, point)).length * EVIDENCE_WEIGHT
-        return { position, anchor, alone, box, covered, outside: !inside(box, view.area) }
+        const shown = faceOf(box, margin, 0)
+        const outside = !inside(shown, view.area) || view.blocked.some((control) => crosses(shown, control))
+        return { position, anchor, alone, box, covered, outside }
       })
     })
     return view
@@ -293,7 +302,7 @@ export function calloutAnchors(
   return ordered.flatMap((route, order) => {
     const spot = picked.spots[order]
     const text = texts[order]
-    return spot && text
+    return spot && text && !spot.outside
       ? [
           {
             routeId: route.id,

@@ -7,6 +7,12 @@ export interface CameraPadding {
   left: number
 }
 
+/** The part of the map the panel, the sheet and the dock cover, without the camera's margins. */
+export interface CoveredArea {
+  left: number
+  bottom: number
+}
+
 export type LayoutMode = 'phone' | 'tablet' | 'desktop'
 
 const DESKTOP_MIN_WIDTH = 1024

@@ -1,6 +1,7 @@
 import type { Feature, FeatureCollection as Collection, GeoJsonProperties } from 'geojson'
 
-import type { Position, Route } from '../../api/types'
+import type { PlanResponse, Position, Route } from '../../api/types'
+import { shortPlace } from '../../lib/place'
 import { riskColor } from '../../lib/risk'
 import { splitRouteByWindows } from '../../lib/segments'
 import type { Theme } from '../../lib/theme'
@@ -93,15 +94,19 @@ export function restStopsCollection(route: Route): Collection {
   )
 }
 
-export function endpointsCollection(
-  origin: { position: Position; name: string },
-  destination: { position: Position; name: string },
-): Collection {
+/** The two pins; a name whose entry in `named` is false is left off, because it would not fit in the visible map. */
+export function endpointsCollection(plan: PlanResponse, named: readonly boolean[]): Collection {
+  const { origin, destination } = plan.inputs
   return collection([
-    point(0, origin.position, { icon: ICON.origin, name: origin.name, anchor: 'center', side: 'origin' }),
-    point(1, destination.position, {
+    point(0, [origin.lon, origin.lat], {
+      icon: ICON.origin,
+      name: named[0] ? shortPlace(origin.label) : '',
+      anchor: 'center',
+      side: 'origin',
+    }),
+    point(1, [destination.lon, destination.lat], {
       icon: ICON.destination,
-      name: destination.name,
+      name: named[1] ? shortPlace(destination.label) : '',
       anchor: 'bottom',
       side: 'destination',
     }),
@@ -119,8 +124,4 @@ export function calloutsCollection(callouts: readonly Callout[], theme: Theme): 
       }),
     ),
   )
-}
-
-export function truckCollection(position: Position, bearing: number): Collection {
-  return collection([point(0, position, { bearing })])
 }

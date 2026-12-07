@@ -58,6 +58,7 @@ describe('calloutAnchors', () => {
       markers: [],
       size: () => ({ width: 160, height: 40, margin: 8 }),
       area: { left: 0, top: 0, right: 400, bottom: 600 },
+      blocked: [],
     }
     /** The label's rectangle `inset` px inside its image, which is 160×40 with the face 8 px in. */
     const boxOf = (anchor: Anchor, position: Position, inset: number) => {
@@ -88,6 +89,23 @@ describe('calloutAnchors', () => {
           first.bottom <= second.top ||
           second.bottom <= first.top)
       expect(apart).toBe(true)
+    })
+
+    it('drops a label that has no place inside the visible area instead of clipping it', () => {
+      const narrow: ScreenView = { ...view, area: { left: 0, top: 0, right: 120, bottom: 600 } }
+      expect(calloutAnchors([route('A', 1, straight(40))], 'A', narrow)).toEqual([])
+    })
+
+    it('does not put a label under a map control', () => {
+      const controlled: ScreenView = {
+        ...view,
+        blocked: [{ left: 0, top: 0, right: 400, bottom: 500 }],
+        area: { left: 0, top: 0, right: 400, bottom: 600 },
+      }
+      for (const anchor of calloutAnchors([route('A', 1, straight(40))], 'A', controlled)) {
+        const { y } = view.project(anchor.position)
+        expect(anchor.anchor === 'top' ? y : y - 40).toBeGreaterThanOrEqual(500 - 40)
+      }
     })
 
     it('does not sit on its own route, whichever way the route runs', () => {

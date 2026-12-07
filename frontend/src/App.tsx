@@ -218,7 +218,7 @@ export function App() {
       )}
       renderDock={renderDock}
       strip={strip}
-      renderMap={(padding) => (
+      renderMap={(padding, covered) => (
         <Suspense fallback={null}>
           <MapView
             plan={plan}
@@ -228,6 +228,7 @@ export function App() {
             selectedCheckpoint={inspectedCheckpoint}
             revealRequest={revealRequest}
             padding={padding}
+            covered={covered}
             heatmap={heatmap.data}
             mode={mode}
             heatmapVisible={heatmapVisible}
