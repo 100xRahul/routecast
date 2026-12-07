@@ -1,11 +1,7 @@
-import {
-  animate,
-  type AnimationPlaybackControls,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-} from 'motion/react'
+import { animate, type AnimationPlaybackControls, motion, useMotionValue } from 'motion/react'
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+
+import { useMediaQuery } from '../../lib/useMediaQuery'
 
 import { type AnswerEnds, HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
 import { useViewport } from './useViewport'
@@ -119,7 +115,9 @@ function useMeasured(children: ReactNode, bar: ReactNode) {
  */
 export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar, children }: Props) {
   const viewport = useViewport()
-  const reducedMotion = useReducedMotion()
+  // motion's own hook keeps the preference it saw at first render, so a setting changed while the page is open
+  // (or an emulated one) would still animate.
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const { answer, barPx, content, barRef } = useMeasured(children, bar)
   // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
   const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
