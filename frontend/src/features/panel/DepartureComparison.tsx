@@ -3,6 +3,8 @@ import { formatDuration, milesText } from '../../lib/format'
 import { formatFullWhen } from '../../lib/time'
 import type { PreviousDeparture } from '../trip/useTrip'
 
+export const DEPARTURE_COMPARISON_ID = 'departure-comparison'
+
 interface Column {
   title: string
   route: string
@@ -64,8 +66,16 @@ export function DepartureComparison({
 }) {
   const columns = [currentColumn(plan, route), previousColumn(previous)]
   return (
-    <section aria-labelledby="departure-comparison-title" className="border-t border-line px-4 py-3">
-      <h2 id="departure-comparison-title" className="mb-1 text-title font-semibold">
+    <section
+      id={DEPARTURE_COMPARISON_ID}
+      aria-labelledby="departure-comparison-title"
+      className="border-t border-line px-4 py-3"
+    >
+      <h2
+        id="departure-comparison-title"
+        tabIndex={-1}
+        className="mb-1 text-title font-semibold outline-none"
+      >
         Departure comparison
       </h2>
       <table className="w-full text-small">

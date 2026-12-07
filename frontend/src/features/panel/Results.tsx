@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 
 import type { PlanResponse, Route } from '../../api/types'
+import { formatTimeOfDay, formatWeekday, localDay } from '../../lib/time'
 import { InlineDetail } from '../detail/InlineDetail'
-import { scrollParent } from '../shell/scroll'
+import { scrollParent, scrollToTop } from '../shell/scroll'
 import type { useInspection } from '../trip/useInspection'
-import type { useTrip } from '../trip/useTrip'
+import type { PreviousDeparture, useTrip } from '../trip/useTrip'
 import { Comparison } from './Comparison'
-import { DepartureComparison } from './DepartureComparison'
+import { DEPARTURE_COMPARISON_ID, DepartureComparison } from './DepartureComparison'
 import { Itinerary } from './Itinerary'
 import { StaleNotice } from './StaleNotice'
 import { Verdict } from './Verdict'
@@ -37,6 +38,22 @@ function useFocusResults({ focusResults, clearFocusRequest }: Trip) {
 }
 
 const FOCUS_ATTEMPTS = 6
+
+/** The previous departure as origin time of day; the weekday comes with it only when it was another day. */
+function departureLinkLabel(plan: PlanResponse, previous: PreviousDeparture): string {
+  const zone = previous.timezone
+  const ms = Date.parse(previous.departureUtc)
+  const sameDay = localDay(previous.departureUtc, zone) === localDay(plan.inputs.departure_utc, zone)
+  return `Compare with ${sameDay ? '' : `${formatWeekday(ms, zone)} `}${formatTimeOfDay(ms, zone)} departure`
+}
+
+function showDepartureComparison() {
+  const section = document.getElementById(DEPARTURE_COMPARISON_ID)
+  if (section) {
+    scrollToTop(section)
+    document.getElementById('departure-comparison-title')?.focus({ preventScroll: true })
+  }
+}
 
 /** Back from a detail: the itinerary returns to where it was, and focus to the row that was open. */
 function useReturnToItinerary(detailOpen: boolean, inspect: Inspect) {
@@ -147,6 +164,11 @@ export function Results({
           }
         }}
         onChoose={onChoose}
+        departureLink={
+          trip.previous
+            ? { label: departureLinkLabel(plan, trip.previous), onPress: showDepartureComparison }
+            : null
+        }
       />
       {trip.previous ? <DepartureComparison plan={plan} route={winner} previous={trip.previous} /> : null}
       {detailOpen && inspect.inspection ? (
