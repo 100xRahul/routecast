@@ -44,7 +44,7 @@ interface Props {
 const WINDOW_TEXT = 'Allowed from 1 hour ago to 7 days ahead.'
 const SHORTCUTS = [
   { label: 'Now', name: 'Set departure to now', hours: 0 },
-  { label: '+1 h', name: 'Set departure one hour later', hours: 1 },
+  { label: '+1 h', name: 'Set departure +1 h later', hours: 1 },
 ]
 
 export function DepartureField({
