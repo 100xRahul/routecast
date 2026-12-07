@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from django.conf import settings
 
 from planner.providers import open_meteo, photon, valhalla
 from planner.providers.errors import (
@@ -65,6 +66,48 @@ def test_photon_fixture_keeps_us_places_and_drops_duplicate_labels() -> None:
     assert photon.build_label(
         {"name": "Cafe", "street": "Main St", "housenumber": "12", "city": "Austin"}
     ) == ("Cafe, 12 Main St, Austin")
+
+
+def _photon_feature(
+    name: str, key: str, value: str, state: str, country_code: str = "US"
+) -> dict[str, Any]:
+    return {
+        "geometry": {"coordinates": [-111.9, 40.8]},
+        "properties": {
+            "name": name,
+            "osm_key": key,
+            "osm_value": value,
+            "state": state,
+            "country": "United States" if country_code == "US" else "Elsewhere",
+            "countrycode": country_code,
+        },
+    }
+
+
+@respx.mock
+def test_photon_search_lists_cities_towns_and_villages_first_in_photons_order() -> None:
+    features = [
+        _photon_feature("Salt Creek", "waterway", "stream", "Kansas"),
+        _photon_feature("Salto", "place", "city", "Elsewhere", country_code="UY"),
+        _photon_feature("Salt Hamlet", "place", "hamlet", "Utah"),
+        _photon_feature("Salt Lake City", "place", "city", "Utah"),
+        _photon_feature("Salt Creek", "waterway", "stream", "Kansas"),
+        _photon_feature("Salt Dam", "waterway", "dam", "Kansas"),
+        _photon_feature("Saltville", "place", "town", "Virginia"),
+        _photon_feature("Salt Fork", "place", "village", "Ohio"),
+    ]
+    route = respx.get(f"{settings.PHOTON_URL}/api/").mock(
+        return_value=httpx.Response(200, json={"features": features})
+    )
+    places = photon.search("Salt", 5)
+    assert [p.name for p in places] == [
+        "Salt Lake City",
+        "Saltville",
+        "Salt Fork",
+        "Salt Creek",
+        "Salt Hamlet",
+    ]
+    assert route.calls.last.request.url.params["limit"] == str(photon.PHOTON_MAX_LIMIT)
 
 
 def _mutate_trip(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:

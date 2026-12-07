@@ -12,8 +12,9 @@ from .http import request_json
 CACHE_TTL_S = 24 * 3600
 US_BIAS = {"lat": 39.5, "lon": -98.35}
 US_COUNTRY_CODE = "US"
-OVERFETCH_FACTOR = 3
 PHOTON_MAX_LIMIT = 50
+SETTLEMENT_KEY = "place"
+SETTLEMENT_VALUES = frozenset({"city", "town", "village"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +23,7 @@ class Place:
     name: str
     lat: float
     lon: float
+    is_settlement: bool = False
 
 
 def build_label(props: dict[str, Any]) -> str:
@@ -41,7 +43,11 @@ def parse_places(payload: Any) -> list[Place]:
             label = build_label(props)
             if label:
                 name = props.get("name") or props.get("street") or label.split(",")[0]
-                places.append(Place(label, str(name), float(lat), float(lon)))
+                settlement = (
+                    props.get("osm_key") == SETTLEMENT_KEY
+                    and props.get("osm_value") in SETTLEMENT_VALUES
+                )
+                places.append(Place(label, str(name), float(lat), float(lon), settlement))
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         raise UnexpectedPayloadError("geocoding", repr(exc)) from exc
     return places
@@ -55,7 +61,12 @@ def unique_by_label(places: list[Place]) -> list[Place]:
 
 
 def search(query: str, limit: int) -> list[Place]:
-    """SPEC §1, §2, §11: US places only; over-fetch, filter, de-duplicate, then cut to limit."""
+    """
+    SPEC §2: US places only, de-duplicated, cities, towns and villages first, then cut to limit.
+
+    Photon is always asked for its maximum: a short prefix like "Salt" fills a smaller page with
+    creeks and foreign places, so the city that belongs first would never be fetched.
+    """
     key = f"photon:{limit}:{' '.join(query.lower().split())}"
     cached: list[Place] | None = cache.get(key)
     if cached is not None:
@@ -66,11 +77,15 @@ def search(query: str, limit: int) -> list[Place]:
         f"{settings.PHOTON_URL}/api/",
         params={
             "q": query,
-            "limit": min(limit * OVERFETCH_FACTOR, PHOTON_MAX_LIMIT),
+            "limit": PHOTON_MAX_LIMIT,
             "lang": "en",
             **US_BIAS,
         },
     )
-    places = unique_by_label(parse_places(payload))[:limit]
+    # A stable sort on one flag: each group keeps Photon's own order.
+    ranked = sorted(
+        unique_by_label(parse_places(payload)), key=lambda place: not place.is_settlement
+    )
+    places = ranked[:limit]
     cache.set(key, places, CACHE_TTL_S)
     return places

@@ -60,9 +60,11 @@ line.", before any upstream call. If Valhalla still returns 154 (limit changed u
 the same error. `GET /api/health` reports the limit as `limits.max_trip_miles`.
 
 Place search returns **US places only**: the hours-of-service rules, US units and routing data
-are US-specific. The server asks Photon for `limit × 3` results (capped at Photon's maximum),
-keeps features with `countrycode == "US"`, drops later duplicates of the same label, then cuts
-to `limit`.
+are US-specific. The server always asks Photon for its maximum, 50 results: a short prefix such as
+"Salt" fills a smaller page with creeks and foreign places, and Salt Lake City is only in the
+larger one. It keeps features with `countrycode == "US"`, drops later duplicates of the same
+label, puts cities, towns and villages (`osm_key` `place`, `osm_value` `city`, `town` or `village`)
+before every other match with each group in Photon's order, then cuts to `limit`.
 
 Gross vehicle weight sent to Valhalla = `TRUCK_TARE_LB` (env, default 35,000 lb) + load,
 converted to metric tons (÷ 2204.62, rounded to 2 dp) as `costing_options.truck.weight`.
