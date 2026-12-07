@@ -33,9 +33,10 @@ const majorRank = (hour: number) => MAJOR_PRIORITY_HOURS.findIndex((step) => hou
 
 /**
  * Elapsed-hour majors and a weekday at each local midnight, placed on a track `trackPx` wide with text
- * `remPx` to the rem. Weekdays are placed first, then both ends, then the other majors from the coarsest
- * step down, so a track that is short for its text thins to +0 h, +24 h and +48 h; a label that would
- * touch one already placed, or leave the track, is dropped. Edge labels slide inwards instead of clipping.
+ * `remPx` to the rem. The ends come first, +0 h and then the forecast's end ("+48 h", or "End" where only
+ * that fits), so the track never stops unlabelled; then the weekdays, then the other majors from the
+ * coarsest step down, so a track that is short for its text thins towards +24 h. A label that would touch
+ * one already placed, or leave the track, is dropped. Edge labels slide inwards instead of clipping.
  */
 export function axisLabels(startUtc: string, timeZone: string, trackPx: number, remPx = 16): AxisLabel[] {
   const day = (hour: number) => localDay(new Date(frameTimeMs(startUtc, hour)).toISOString(), timeZone)
@@ -45,20 +46,17 @@ export function axisLabels(startUtc: string, timeZone: string, trackPx: number, 
       midnights.push({ hour, text: formatWeekday(frameTimeMs(startUtc, hour), timeZone) })
     }
   }
-  const majors: Candidate[] = []
-  for (let hour = 0; hour <= SPAN_HOURS; hour += MAJOR_EVERY_HOURS) {
-    majors.push({ hour, text: `+${hour.toString()} h` })
+  const inner: Candidate[] = []
+  for (let hour = MAJOR_EVERY_HOURS; hour < SPAN_HOURS; hour += MAJOR_EVERY_HOURS) {
+    inner.push({ hour, text: `+${hour.toString()} h` })
   }
-  const ends = majors.filter((m) => m.hour === 0 || m.hour === SPAN_HOURS)
-  const inner = majors
-    .filter((m) => m.hour !== 0 && m.hour !== SPAN_HOURS)
-    .sort((a, b) => majorRank(a.hour) - majorRank(b.hour) || a.hour - b.hour)
+  inner.sort((a, b) => majorRank(a.hour) - majorRank(b.hour) || a.hour - b.hour)
 
   const placed: AxisLabel[] = []
-  for (const candidate of [...midnights, ...ends, ...inner]) {
+  const place = (candidate: Candidate) => {
     const width = candidate.text.length * LABEL_CHAR_REM * remPx
     if (width > trackPx) {
-      continue
+      return false
     }
     const centre = (candidate.hour / SPAN_HOURS) * trackPx
     const left = Math.min(Math.max(centre - width / 2, 0), trackPx - width)
@@ -68,6 +66,14 @@ export function axisLabels(startUtc: string, timeZone: string, trackPx: number, 
     if (clear) {
       placed.push({ ...candidate, left, width })
     }
+    return clear
+  }
+  place({ hour: 0, text: '+0 h' })
+  if (!place({ hour: SPAN_HOURS, text: `+${SPAN_HOURS.toString()} h` })) {
+    place({ hour: SPAN_HOURS, text: 'End' })
+  }
+  for (const candidate of [...midnights, ...inner]) {
+    place(candidate)
   }
   return placed.sort((a, b) => a.hour - b.hour)
 }

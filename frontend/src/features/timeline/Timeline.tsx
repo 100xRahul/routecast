@@ -15,12 +15,16 @@ import { Scrubber } from './Scrubber'
 import { TimeReadout, Transport } from './Transport'
 import { usePlayLoop } from './usePlayLoop'
 
-/** Wide enough for transport, time and scrubber on one row; narrower docks give the scrubber its own row. */
+/**
+ * Wide enough for transport, time and scrubber on one row; narrower docks give the scrubber its own row. The
+ * widths are for 16 px text and grow with the text size, since the time readout and the labels do.
+ */
 const INLINE_MIN_PX = 600
 /** At this width and below a phone row has no room for the zone name beside the transport, Layer and Frame data. */
 const NARROW_MAX_PX = 360
 /** Wide enough for the heatmap switch and the "Frame data" label beside the legend and the departure action. */
 const ROOMY_MIN_PX = 1000
+const BASE_REM_PX = 16
 
 interface Status {
   loading: boolean
@@ -124,14 +128,18 @@ function StackedBody({ parts, compact, narrow }: { parts: Parts; compact: boolea
 /** The dock picks its arrangement from its own width, since the panel takes room from it, and from the viewport height. */
 function useArrangement() {
   const [width, sectionRef] = useElementWidth()
-  const inline = width >= INLINE_MIN_PX
-  const roomy = width >= ROOMY_MIN_PX
+  // An element one rem wide reports a change of text size, which no resize of the dock would.
+  const [remPx, remRef] = useElementWidth()
+  const textScale = (remPx || BASE_REM_PX) / BASE_REM_PX
+  const inline = width >= INLINE_MIN_PX * textScale
+  const roomy = width >= ROOMY_MIN_PX * textScale
   // Three stacked rows plus a sheet cannot fit a viewport this short (200% zoom, a phone on its side): the legend
   // and the frame data move into the layer menu, and the time and hour stepping stay.
   const short = useMediaQuery('(max-height: 479px)')
   const frameDisplay = roomy ? 'label' : (inline && 'icon') || 'tall-icon'
   return {
     sectionRef,
+    remRef,
     inline,
     roomy,
     narrow: width <= NARROW_MAX_PX,
@@ -144,7 +152,7 @@ export function Timeline(props: Props) {
   const { plan, route, mode, modes, status, heatmap } = props
   const rules = useRules(plan.inputs.load_weight_lb)
   const play = usePlayLoop()
-  const { sectionRef, inline, roomy, narrow, compact, frameDisplay } = useArrangement()
+  const { sectionRef, remRef, inline, roomy, narrow, compact, frameDisplay } = useArrangement()
   const load = plan.inputs.load_weight_lb
 
   const scrubber = <Scrubber plan={plan} route={route} onScrub={play.pause} />
@@ -209,6 +217,7 @@ export function Timeline(props: Props) {
       className={clsx('relative py-0.5', inline ? 'px-4' : 'px-3')}
     >
       <Progress active={status.loading} />
+      <span ref={remRef} aria-hidden="true" className="absolute top-0 left-0 h-0 w-4" />
       {body}
     </section>
   )
