@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 import { Button } from '../../components/ui/Button'
-import { scrollIntoScroller } from '../shell/scroll'
+import { scrollIntoScroller, scrollParent } from '../shell/scroll'
 import type { PlanProblem as Problem } from '../trip/errors'
 
 interface Props {
@@ -14,8 +14,34 @@ export function PlanProblem({ problem, onRetry }: Props) {
   const wait = problem.waitSeconds
   const root = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (root.current) {
-      scrollIntoScroller(root.current)
+    const element = root.current
+    const scroller = scrollParent(element)
+    if (!element || !scroller) {
+      return
+    }
+    // The sheet is still settling to its snap height and the form above is still laying out when the error
+    // appears, so one scroll on mount measures a layout that is gone a frame later. Keep the error in view
+    // through that, until the reader scrolls.
+    const reveal = () => {
+      scrollIntoScroller(element)
+    }
+    const resize = new ResizeObserver(reveal)
+    resize.observe(scroller)
+    if (scroller.firstElementChild) {
+      resize.observe(scroller.firstElementChild)
+    }
+    const release = () => {
+      resize.disconnect()
+    }
+    scroller.addEventListener('wheel', release, { once: true, passive: true })
+    scroller.addEventListener('touchstart', release, { once: true, passive: true })
+    scroller.addEventListener('keydown', release, { once: true })
+    reveal()
+    return () => {
+      release()
+      scroller.removeEventListener('wheel', release)
+      scroller.removeEventListener('touchstart', release)
+      scroller.removeEventListener('keydown', release)
     }
   }, [])
   return (
