@@ -8,7 +8,7 @@ import { Toggle } from '../../components/ui/Toggle'
 import { useElementWidth } from '../../lib/useElementWidth'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
-import { FrameData, FrameDetails, UseAsDeparture } from './FrameDetails'
+import { DepartureSlot, FrameData, FrameDetails } from './FrameDetails'
 import { LayerControl } from './LayerControl'
 import { Legend } from './Legend'
 import { Scrubber } from './Scrubber'
@@ -17,6 +17,8 @@ import { usePlayLoop } from './usePlayLoop'
 
 /** Wide enough for transport, time and scrubber on one row; narrower docks give the scrubber its own row. */
 const INLINE_MIN_PX = 600
+/** Below this a phone row has no room for the zone name beside the transport, Layer and Frame data. */
+const NARROW_MAX_PX = 360
 /** Wide enough for the heatmap switch and the "Frame data" label beside the legend and the departure action. */
 const ROOMY_MIN_PX = 1000
 
@@ -83,11 +85,11 @@ function InlineBody({ parts, children }: { parts: Parts; children: ReactNode }) 
       <div className="flex items-center gap-4">
         {parts.transport}
         <div className="w-44 shrink-0">
-          <TimeReadout plan={parts.plan} compact={false} />
+          <TimeReadout plan={parts.plan} layout="inline" />
         </div>
         <div className="min-w-0 flex-1">{parts.scrubber}</div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {parts.layer}
         {children}
         <div className="min-w-0 flex-1 basis-72">{parts.legend}</div>
@@ -98,14 +100,14 @@ function InlineBody({ parts, children }: { parts: Parts; children: ReactNode }) 
   )
 }
 
-function StackedBody({ parts, compact }: { parts: Parts; compact: boolean }) {
+function StackedBody({ parts, compact, narrow }: { parts: Parts; compact: boolean; narrow: boolean }) {
   return (
     <div>
-      {/* Wider than the dock's padding, so transport, time, layer and frame data share a row from 360 px. */}
-      <div className="-mx-2 flex flex-wrap items-center">
+      {/* Wider than the dock's padding, so transport, time, layer and frame data share one row at every width. */}
+      <div className={clsx('flex flex-wrap items-center', narrow ? '-mx-3' : '-mx-2')}>
         {parts.transport}
         <div className="min-w-min flex-1">
-          <TimeReadout plan={parts.plan} compact />
+          <TimeReadout plan={parts.plan} layout={narrow ? 'narrow' : 'stacked'} />
         </div>
         {parts.layer}
         {compact ? null : parts.details}
@@ -126,14 +128,21 @@ function useArrangement() {
   // and the frame data move into the layer menu, and the time and hour stepping stay.
   const short = useMediaQuery('(max-height: 479px)')
   const frameDisplay = roomy ? 'label' : (inline && 'icon') || 'tall-icon'
-  return { sectionRef, inline, roomy, compact: short && !inline, frameDisplay } as const
+  return {
+    sectionRef,
+    inline,
+    roomy,
+    narrow: width < NARROW_MAX_PX,
+    compact: short && !inline,
+    frameDisplay,
+  } as const
 }
 
 export function Timeline(props: Props) {
   const { plan, route, mode, modes, status, heatmap } = props
   const rules = useRules(plan.inputs.load_weight_lb)
   const play = usePlayLoop()
-  const { sectionRef, inline, roomy, compact, frameDisplay } = useArrangement()
+  const { sectionRef, inline, roomy, narrow, compact, frameDisplay } = useArrangement()
   const load = plan.inputs.load_weight_lb
 
   const scrubber = <Scrubber plan={plan} route={route} onScrub={play.pause} />
@@ -168,7 +177,7 @@ export function Timeline(props: Props) {
     />
   )
   const details = <FrameDetails plan={plan} heatmap={heatmap} display={frameDisplay} />
-  const departure = <UseAsDeparture plan={plan} onUse={props.onUseAsDeparture} />
+  const departure = <DepartureSlot plan={plan} onUse={props.onUseAsDeparture} />
 
   const parts: Parts = {
     plan,
@@ -194,7 +203,7 @@ export function Timeline(props: Props) {
       </InlineBody>
     )
   } else {
-    body = <StackedBody parts={parts} compact={compact} />
+    body = <StackedBody parts={parts} compact={compact} narrow={narrow} />
   }
 
   return (

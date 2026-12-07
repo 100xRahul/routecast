@@ -5,29 +5,51 @@ import { Fragment } from 'react'
 import type { PlanResponse } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { frameTimeMs } from '../../lib/frames'
-import { formatUtcOffset, formatWeekdayClock } from '../../lib/time'
+import { formatTimeOfDay, formatUtcOffset, formatWeekday, formatWeekdayClock } from '../../lib/time'
+import { zoneAbbr } from '../../lib/tz'
 import { LAST_HOUR, playback, useHour } from '../heatmap/playback'
 
-export function TimeReadout({ plan, compact }: { plan: PlanResponse; compact: boolean }) {
-  const hour = useHour()
-  const zone = plan.inputs.origin.timezone
-  const ms = frameTimeMs(plan.heatmap_start_utc, hour)
-  const parts = [
-    `+${hour.toString()} h`,
-    hour === LAST_HOUR ? 'end of forecast' : 'origin time',
-    formatUtcOffset(zone, ms),
-  ]
+/** `inline` is the wide dock, `stacked` a phone row, `narrow` a 320 px row that has no room for the zone name. */
+export type ReadoutLayout = 'inline' | 'stacked' | 'narrow'
+
+interface Reading {
+  clock: string
+  /** What shows under the clock; a part never splits, so a row wraps between parts and keeps "origin time" whole. */
+  parts: string[]
+  /** What a narrow row leaves out of sight but a screen reader still needs. */
+  spoken: string
+}
+
+function reading(zone: string, ms: number, hour: number, layout: ReadoutLayout): Reading {
+  const hourText = `+${hour.toString()} h`
+  const kind = hour === LAST_HOUR ? 'end of forecast' : 'origin time'
+  const offset = formatUtcOffset(zone, ms)
+  const abbr = zoneAbbr(ms, zone)
+  if (layout === 'narrow') {
+    return {
+      clock: `${formatWeekday(ms, zone)} ${formatTimeOfDay(ms, zone)}`,
+      parts: [hourText, abbr],
+      spoken: `, ${kind}, ${offset}`,
+    }
+  }
+  return {
+    clock: formatWeekdayClock(new Date(ms).toISOString(), zone),
+    parts: [hourText, kind, offset],
+    spoken: '',
+  }
+}
+
+function Lines({ clock, parts, spoken, layout }: Reading & { layout: ReadoutLayout }) {
   return (
-    <output className="block min-w-0 leading-tight tabular-nums">
+    <>
       <span
         className={clsx(
           'block font-semibold whitespace-nowrap text-ink',
-          compact ? 'text-small' : 'text-body',
+          layout === 'inline' ? 'text-body' : 'text-small',
         )}
       >
-        {formatWeekdayClock(new Date(ms).toISOString(), zone)}
+        {clock}
       </span>
-      {/* A part never splits, so a narrow phone row wraps between parts and keeps "origin time" whole. */}
       <span className="block text-caption text-ink-2">
         {parts.map((part, index) => (
           <Fragment key={part}>
@@ -35,6 +57,29 @@ export function TimeReadout({ plan, compact }: { plan: PlanResponse; compact: bo
             {index < parts.length - 1 ? ', ' : null}
           </Fragment>
         ))}
+        {spoken ? <span className="sr-only">{spoken}</span> : null}
+      </span>
+    </>
+  )
+}
+
+/**
+ * The frame's time. An invisible copy of the widest reading (Wednesday, 12:00, the last frame) sits in the same
+ * grid cell, so the readout has one size at every hour and scrubbing never moves what is around it.
+ */
+export function TimeReadout({ plan, layout }: { plan: PlanResponse; layout: ReadoutLayout }) {
+  const hour = useHour()
+  const zone = plan.inputs.origin.timezone
+  const ms = frameTimeMs(plan.heatmap_start_utc, hour)
+  const widest = reading(zone, ms, LAST_HOUR, layout)
+  widest.clock = layout === 'narrow' ? 'Wed 12:00 AM' : `Wed 12:00 AM ${zoneAbbr(ms, zone)}`
+  return (
+    <output className="grid min-w-0 leading-tight tabular-nums">
+      <span className="invisible col-start-1 row-start-1" aria-hidden="true">
+        <Lines {...widest} layout={layout} />
+      </span>
+      <span className="col-start-1 row-start-1">
+        <Lines {...reading(zone, ms, hour, layout)} layout={layout} />
       </span>
     </output>
   )
