@@ -1,5 +1,5 @@
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Button as AriaButton,
   Calendar,
@@ -47,6 +47,13 @@ const SHORTCUTS = [
   { label: '+1 h', name: 'Set departure +1 h later', hours: 1 },
 ]
 
+function helperText(zoneName: string | null, focused: boolean, hasOrigin: boolean): string {
+  if (zoneName) {
+    return `Wall-clock time at the origin: ${zoneName}.${focused ? ` ${WINDOW_TEXT}` : ''}`
+  }
+  return `${hasOrigin ? '' : 'Choose an origin first. '}Departure uses the origin's local time.`
+}
+
 export function DepartureField({
   value,
   timeZone,
@@ -57,13 +64,12 @@ export function DepartureField({
   onFocused,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
+  const [focused, setFocused] = useState(false)
   const picked = toDepartureValue(value, timeZone)
   const window = timeZone ? departureWindow(timeZone) : null
   const zoneName =
     timeZone && picked && 'offset' in picked ? formatZoneName(timeZone, picked.toDate().getTime()) : null
-  const helper = zoneName
-    ? `Wall-clock time at the origin: ${zoneName}. ${WINDOW_TEXT}`
-    : `${hasOrigin ? '' : 'Choose an origin first. '}Departure uses the origin's local time.`
+  const helper = helperText(zoneName, focused, hasOrigin)
 
   useEffect(() => {
     if (wantsFocus) {
@@ -73,7 +79,18 @@ export function DepartureField({
   }, [wantsFocus, onFocused])
 
   return (
-    <div data-field="departure_local" className="relative">
+    <div
+      data-field="departure_local"
+      className="relative"
+      onFocus={() => {
+        setFocused(true)
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setFocused(false)
+        }
+      }}
+    >
       <DatePicker
         ref={root}
         value={picked}

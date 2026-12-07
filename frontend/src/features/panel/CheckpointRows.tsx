@@ -47,10 +47,18 @@ interface Props {
   hover: CheckpointHover
   hoveredCheckpoint: number | null
   inspectedIndex: number | null
+  referenceZone: string
   onInspect: (index: number) => void
 }
 
-export function CheckpointRows({ checkpoints, hover, hoveredCheckpoint, inspectedIndex, onInspect }: Props) {
+export function CheckpointRows({
+  checkpoints,
+  hover,
+  hoveredCheckpoint,
+  inspectedIndex,
+  referenceZone,
+  onInspect,
+}: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const [width, widthRef] = useElementWidth()
   const rowPx = rowHeight(width)
@@ -119,7 +127,7 @@ export function CheckpointRows({ checkpoints, hover, hoveredCheckpoint, inspecte
                     {formatNumber(cp.mile, 1)} <span className="text-caption text-ink-2">mi</span>
                   </span>
                   <span className="whitespace-nowrap tabular-nums text-ink-2">
-                    {formatClock(cp.eta_utc, cp.timezone)}
+                    {formatClock(cp.eta_utc, cp.timezone, { withZone: cp.timezone !== referenceZone })}
                   </span>
                   <span className="flex items-center gap-1.5 @max-[17rem]:basis-full">
                     <Shape level={cp.risk.level} size={12} />

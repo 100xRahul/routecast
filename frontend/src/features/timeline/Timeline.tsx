@@ -166,7 +166,9 @@ export function Timeline(props: Props) {
 
   const scrubber = <Scrubber plan={plan} route={route} onScrub={play.pause} />
   const transport = <Transport playing={play.playing} onToggle={play.toggle} onStep={play.pause} />
-  const legend = <Legend mode={mode} rules={rules.data} loadWeightLb={load} />
+  const legend = (
+    <Legend mode={mode} rules={rules.data} loadWeightLb={load} plan={plan} compactCaption={!inline} />
+  )
   // The legend stays laid out, unseen, under the error: whatever its height at this width and text size, the dock keeps it.
   const failed = status.error ? <LoadError status={status} /> : null
   const legendSlot = failed ? (

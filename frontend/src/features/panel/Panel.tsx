@@ -42,15 +42,15 @@ function Attribution() {
       <a className={link} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
         OpenStreetMap
       </a>{' '}
-      contributors. Basemap by{' '}
+      contributors. Basemap{' '}
       <a className={link} href="https://openfreemap.org" target="_blank" rel="noreferrer">
         OpenFreeMap
       </a>
-      . Routing by{' '}
+      . Routing{' '}
       <a className={link} href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">
         Valhalla
       </a>
-      . Weather by{' '}
+      . Weather{' '}
       <a className={link} href="https://open-meteo.com/" target="_blank" rel="noreferrer">
         Open-Meteo
       </a>

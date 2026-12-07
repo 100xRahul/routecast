@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FieldError, Input, Label, NumberField, Text } from 'react-aria-components'
 
 import { useRules } from '../../api/hooks'
@@ -19,6 +20,7 @@ export function WeightField({ value, onChange, error }: Props) {
   const settled = useDebouncedValue(valid ? value : null, RULES_DEBOUNCE_MS)
   const { data } = useRules(settled)
   const rules = data && valid && data.load_weight_lb === value ? appliedLoadRules(data) : []
+  const [focused, setFocused] = useState(false)
   return (
     <NumberField
       value={value ?? Number.NaN}
@@ -27,6 +29,14 @@ export function WeightField({ value, onChange, error }: Props) {
       }}
       formatOptions={{ maximumFractionDigits: 0 }}
       isInvalid={Boolean(error)}
+      onFocus={() => {
+        setFocused(true)
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setFocused(false)
+        }
+      }}
     >
       <Label className={LABEL}>Cargo weight (lb)</Label>
       <Input className={`${INPUT} tabular-nums`} placeholder="For example 42,000" />
@@ -36,7 +46,7 @@ export function WeightField({ value, onChange, error }: Props) {
         </FieldError>
       ) : (
         <Text slot="description" className={HELP}>
-          {`Cargo only, not gross vehicle weight. 1 to ${MAX_LOAD_LB.toLocaleString('en-US')} lb.`}
+          {`Cargo only, not gross vehicle weight.${focused ? ` 1 to ${MAX_LOAD_LB.toLocaleString('en-US')} lb.` : ''}`}
         </Text>
       )}
       {rules.map((rule) => (

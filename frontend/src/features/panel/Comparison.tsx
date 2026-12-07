@@ -74,6 +74,7 @@ export function Comparison({
           <RouteRow
             key={route.id}
             route={route}
+            referenceZone={plan.inputs.origin.timezone}
             detail={details.get(route.id)}
             selected={route.id === selectedRouteId}
             highlightedCheckpoint={highlightedCheckpoint}

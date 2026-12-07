@@ -26,7 +26,9 @@ function currentColumn(plan: PlanResponse, route: Route): Column {
     severe: milesText(miles.severe),
     high: milesText(miles.high),
     tripTime: formatDuration(route.trip_time_s),
-    arrival: formatFullWhen(route.arrival_utc, route.arrival_timezone),
+    arrival: formatFullWhen(route.arrival_utc, route.arrival_timezone, {
+      withZone: route.arrival_timezone !== plan.inputs.origin.timezone,
+    }),
   }
 }
 
@@ -40,7 +42,9 @@ function previousColumn(previous: PreviousDeparture): Column {
     severe: milesText(miles.severe),
     high: milesText(miles.high),
     tripTime: formatDuration(previous.tripTimeS),
-    arrival: formatFullWhen(previous.arrivalUtc, previous.arrivalTimezone),
+    arrival: formatFullWhen(previous.arrivalUtc, previous.arrivalTimezone, {
+      withZone: previous.arrivalTimezone !== previous.timezone,
+    }),
   }
 }
 

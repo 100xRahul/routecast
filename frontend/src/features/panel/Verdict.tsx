@@ -1,14 +1,19 @@
-import { OctagonAlert, TriangleAlert } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { ChevronDown, Clock3, Flag } from 'lucide-react'
+import { useId, useState } from 'react'
 import { Button as AriaButton } from 'react-aria-components'
 
 import type { PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { InfoPopover } from '../../components/ui/InfoPopover'
+import { LevelChip } from '../../components/ui/LevelChip'
+import { Shape } from '../../components/ui/Shape'
+import { StatTile } from '../../components/ui/StatTile'
 import { formatDuration, formatDurationGap, formatNumber, milesText } from '../../lib/format'
-import { LEVEL_LABEL, riskVar } from '../../lib/risk'
+import { LEVEL_LABEL } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock, formatWhen } from '../../lib/time'
+import { useMediaQuery } from '../../lib/useMediaQuery'
+import { AdvisoryBanner } from './AdvisoryBanner'
 
 interface Props {
   plan: PlanResponse
@@ -18,92 +23,100 @@ interface Props {
   onInspect: (checkpointIndex: number) => void
 }
 
-function advisoryStyle(advisory: 'severe' | 'no_travel'): CSSProperties {
-  const color = riskVar(advisory)
-  const noTravel = advisory === 'no_travel'
-  return {
-    backgroundColor: `color-mix(in srgb, ${color} ${noTravel ? 16 : 9}%, var(--surface))`,
-    border: `${noTravel ? '2px dashed' : '1px solid'} ${color}`,
-  }
+function RouteHeading({ route }: { route: Route }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-inverse text-small font-semibold text-on-inverse"
+      >
+        {route.id}
+      </span>
+      <h2 id="verdict-title" tabIndex={-1} className="min-w-0 flex-1 basis-36 outline-none">
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-title font-semibold">Route {route.id}</span>
+          <span className="text-small font-medium text-ink-2">Recommended</span>
+        </span>
+        <span className="block truncate text-small font-normal text-ink-2" title={route.name}>
+          {route.name}
+        </span>
+      </h2>
+      <span className="shrink-0">
+        <LevelChip level={route.risk_summary.max_level} />
+      </span>
+    </div>
+  )
 }
 
 function Exposure({ route }: { route: Route }) {
   const { no_travel, severe, high } = route.risk_summary.miles_by_level
+  const tiles = [
+    { level: 'no_travel', label: 'No Travel', miles: no_travel },
+    { level: 'severe', label: 'Severe', miles: severe },
+    { level: 'high', label: 'High', miles: high },
+  ] as const
   return (
-    <p className="text-body tabular-nums">
-      {milesText(no_travel)} mi No Travel, {milesText(severe)} mi Severe, {milesText(high)} mi High
-    </p>
+    <div className="flex flex-wrap gap-2">
+      {tiles.map((tile) => (
+        <StatTile
+          key={tile.level}
+          label={tile.label}
+          tone={tile.level}
+          icon={<Shape level={tile.level} size={10} />}
+          value={`${milesText(tile.miles)} mi`}
+        />
+      ))}
+    </div>
   )
 }
 
 function TripTime({ plan, route }: { plan: PlanResponse; route: Route }) {
   const zonesDiffer = plan.inputs.origin.timezone !== route.arrival_timezone
+  const hosNote = plan.inputs.apply_hos
+    ? 'Simplified fresh-driver estimate, not compliance proof. The 14-hour window, weekly limits, fuel stops and parking availability are not modelled.'
+    : 'Driving time only. No breaks modelled.'
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-      <p data-essential-end className="text-body tabular-nums">
-        <span className="font-medium whitespace-nowrap">{formatDuration(route.trip_time_s)}</span>, arrives{' '}
-        {formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
-      </p>
-      {plan.inputs.apply_hos ? (
-        <InfoPopover label="Includes modelled HOS stops">
-          Simplified fresh-driver estimate, not compliance proof. The 14-hour window, weekly limits, fuel
-          stops and parking availability are not modelled.
-        </InfoPopover>
-      ) : (
-        <span className="text-small text-ink-2">Driving time only. No breaks modelled.</span>
-      )}
+    <div className="flex flex-wrap gap-2">
+      <StatTile
+        label="Trip time"
+        icon={<Clock3 size={12} strokeWidth={1.5} aria-hidden="true" />}
+        value={formatDuration(route.trip_time_s)}
+        action={<InfoPopover label="About trip time">{hosNote}</InfoPopover>}
+        className="basis-[8rem]"
+      />
+      <StatTile
+        label="Arrival"
+        icon={<Flag size={12} strokeWidth={1.5} aria-hidden="true" />}
+        value={formatWhen(route.arrival_utc, route.arrival_timezone, { withOffset: zonesDiffer })}
+        className="basis-[8rem]"
+      />
     </div>
   )
 }
 
-function FirstHazard({ route, onInspect }: Pick<Props, 'route' | 'onInspect'>) {
+function FirstHazard({
+  route,
+  referenceZone,
+  onInspect,
+}: Pick<Props, 'route' | 'onInspect'> & { referenceZone: string }) {
   const found = firstAtOrAbove(route, 3) ?? firstAtOrAbove(route, 2)
   if (!found) {
     return <p className="text-body">No High or worse checkpoints on this route.</p>
   }
   return (
     <AriaButton
-      className="flex min-h-6 w-full items-center text-left max-lg:min-h-11 pointer-coarse:min-h-11 underline decoration-ink-3 underline-offset-4 outline-none hovered:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-control px-2 py-1 text-left outline-none hovered:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       onPress={() => {
         onInspect(found.index)
       }}
     >
-      First {LEVEL_LABEL[found.risk.level]} at mile {formatNumber(found.mile, 1)},{' '}
-      {formatWeekdayClock(found.eta_utc, found.timezone)}
+      <Shape level={found.risk.level} size={14} />
+      <span className="font-medium">First {LEVEL_LABEL[found.risk.level]}</span>
+      <span className="ml-auto tabular-nums">
+        mile {formatNumber(found.mile, 1)},{' '}
+        {formatWeekdayClock(found.eta_utc, found.timezone, { withZone: found.timezone !== referenceZone })}
+      </span>
     </AriaButton>
-  )
-}
-
-function Advisory({ plan, phone, onChangeDeparture }: Pick<Props, 'plan' | 'phone' | 'onChangeDeparture'>) {
-  const { advisory, advisory_message } = plan.recommendation
-  if (!advisory) {
-    return null
-  }
-  const Icon = advisory === 'no_travel' ? OctagonAlert : TriangleAlert
-  return (
-    <div className="space-y-1 rounded-control p-2.5 lg:px-3 lg:py-2" style={advisoryStyle(advisory)}>
-      <p className="flex items-start gap-2 text-body">
-        <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
-        <span>
-          {advisory_message}
-          {advisory === 'no_travel' ? (
-            <span className="mt-1 block text-small">
-              No Travel is modelled weather risk, not a legal prohibition or official closure.
-            </span>
-          ) : null}
-        </span>
-      </p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {phone ? null : (
-          <Button className="max-w-full shrink-0" onPress={onChangeDeparture}>
-            Change departure
-          </Button>
-        )}
-        <p className="min-w-0 flex-1 basis-40 text-caption text-ink-2 lg:text-small">
-          Scrubbing inspects this plan. It never changes departure.
-        </p>
-      </div>
-    </div>
   )
 }
 
@@ -112,7 +125,7 @@ function Advisory({ plan, phone, onChangeDeparture }: Pick<Props, 'plan' | 'phon
  * fastest route is neither the winner nor the runner-up, the question is "why not the faster one", so that route's
  * time gain and its own sentence follow.
  */
-function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
+function RationaleText({ plan, route }: { plan: PlanResponse; route: Route }) {
   const sentence = (routeId: string) =>
     plan.recommendation.comparisons.find((item) => item.route_id === routeId)?.detail
   const second = plan.routes.find((candidate) => candidate.rank === 2)
@@ -123,35 +136,80 @@ function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
   const secondSentence = second && sentence(second.id)
   const challengerSentence = challenger && sentence(challenger.id)
   return (
-    <>
-      {secondSentence ? <p className="text-body">{secondSentence}</p> : null}
+    <div className="space-y-1 px-2 text-small">
+      {secondSentence ? <p>{secondSentence}</p> : null}
       {challenger && challengerSentence ? (
-        <p className="text-body">
+        <p>
           Route {challenger.id} is {formatDurationGap(route.trip_time_s, challenger.trip_time_s)} faster.{' '}
           {challengerSentence}
         </p>
       ) : null}
-    </>
+    </div>
   )
 }
 
-/** The answer in the order a driver needs it; everything above the markers is what the phone's half snap shows: through the trip time always, through the first hazard when there is room. */
-export function Verdict({ plan, route, phone, onChangeDeparture, onInspect }: Props) {
+function Rationale({ plan, route }: { plan: PlanResponse; route: Route }) {
+  const compact = useMediaQuery('(max-width: 1023px)')
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  if (!compact) {
+    return <RationaleText plan={plan} route={route} />
+  }
   return (
-    <section aria-labelledby="verdict-title" className="space-y-1 border-t border-line px-4 py-2">
-      <h2
-        id="verdict-title"
-        tabIndex={-1}
-        className="pb-1 text-heading font-semibold text-pretty outline-none lg:text-verdict"
+    <div>
+      <Button
+        variant="quiet"
+        size="text"
+        aria-expanded={open}
+        aria-controls={id}
+        className="w-full justify-start px-2"
+        onPress={() => {
+          setOpen(!open)
+        }}
       >
-        {plan.recommendation.headline}
-      </h2>
-      <Advisory plan={plan} phone={phone} onChangeDeparture={onChangeDeparture} />
+        Why Route {route.id} won
+        <ChevronDown
+          size={16}
+          strokeWidth={1.5}
+          aria-hidden="true"
+          className={open ? 'rotate-180' : undefined}
+        />
+      </Button>
+      {open ? (
+        <div id={id}>
+          <RationaleText plan={plan} route={route} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** The answer as structured evidence first, with the API headline verbatim as its supporting sentence. */
+export function Verdict({ plan, route, phone, onChangeDeparture, onInspect }: Props) {
+  const { advisory, advisory_message: advisoryMessage, headline } = plan.recommendation
+  return (
+    <section aria-labelledby="verdict-title" className="space-y-2 border-t border-line px-4 py-2">
+      <RouteHeading route={route} />
+      <p className="text-small text-pretty text-ink-2">{headline}</p>
+      {advisory && advisoryMessage ? (
+        <AdvisoryBanner
+          advisory={advisory}
+          message={advisoryMessage}
+          action={
+            phone ? null : (
+              <Button className="max-w-full shrink-0" onPress={onChangeDeparture}>
+                Change departure
+              </Button>
+            )
+          }
+        />
+      ) : null}
       <Exposure route={route} />
       <TripTime plan={plan} route={route} />
-      <FirstHazard route={route} onInspect={onInspect} />
+      <div data-essential-end className="h-0" />
+      <FirstHazard route={route} referenceZone={plan.inputs.origin.timezone} onInspect={onInspect} />
       <div data-answer-end className="h-0" />
-      <WhyItWon plan={plan} route={route} />
+      <Rationale plan={plan} route={route} />
     </section>
   )
 }

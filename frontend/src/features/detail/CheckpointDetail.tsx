@@ -15,7 +15,7 @@ interface Props {
 const CONDITION_NAME: Record<RiskCondition, string> = {
   wind: 'Sustained wind',
   rain: 'Rain',
-  snow: 'Snowfall rate, not accumulation',
+  snow: 'Snowfall rate',
 }
 
 const DRIVER_NAME: Record<RiskCondition, string> = { wind: 'sustained wind', rain: 'rain', snow: 'snowfall' }
@@ -33,7 +33,10 @@ function driverText(drivers: RiskCondition[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
 }
 
-const CONDITION_NOTE: Partial<Record<RiskCondition, string>> = { wind: 'Used for classification' }
+const CONDITION_NOTE: Partial<Record<RiskCondition, string>> = {
+  wind: 'Used for classification',
+  snow: 'Rate, not accumulation',
+}
 
 type Factor = Checkpoint['risk']['factors'][number]
 
@@ -59,13 +62,18 @@ function Row({
       <div role="rowheader" className="min-w-0 pr-3 text-small text-ink-2">
         {name}
       </div>
-      <div role="cell" className="pr-3 text-body font-medium whitespace-nowrap tabular-nums">
+      <div
+        role="cell"
+        className={`min-w-0 pr-3 text-body font-medium tabular-nums ${level || note ? '' : '@min-[22rem]:col-span-2'}`}
+      >
         {value}
       </div>
-      <div role="cell" className="text-small @max-[22rem]:col-span-2 @max-[22rem]:pt-0.5">
-        {level ? <RiskLabel level={level} className="font-normal" /> : null}
-        {note ? <span className="block text-ink-2">{note}</span> : null}
-      </div>
+      {level || note ? (
+        <div role="cell" className="min-w-0 text-small @max-[22rem]:col-span-2 @max-[22rem]:pt-0.5">
+          {level ? <RiskLabel level={level} className="font-normal" /> : null}
+          {note ? <span className="block text-ink-2">{note}</span> : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -108,7 +116,7 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
       <div
         role="table"
         aria-label="Weather factors at this checkpoint"
-        className="grid grid-cols-[minmax(0,1fr)_auto_auto] @max-[22rem]:grid-cols-[minmax(0,1fr)_auto]"
+        className="grid grid-cols-[minmax(5rem,32%)_minmax(4.5rem,30%)_minmax(5rem,1fr)] @max-[22rem]:grid-cols-2"
       >
         {factors.filter(isWind).map(factorRow)}
         <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 1)} mph`} note="Context only" />
