@@ -201,8 +201,10 @@ rows out of the first viewport. Old geometry and weather are never drawn.
 **3. Route comparison.** The "Routes" heading carries an info button that explains the ranking (No
 Travel, Severe and High miles, then average risk, then trip time). When a departure comparison
 exists, the heading row also carries a link at its end, "Compare with 6:00 AM departure", that
-scrolls to the comparison below the rows, so the comparison is discoverable in the first viewport
-without pushing the rows down. Below it, a radio group of rows
+scrolls to the comparison below the rows and moves focus to its heading, so the comparison is
+discoverable in the first viewport without pushing the rows down. The link names the previous plan's
+departure as origin time of day, with its weekday when that was another day, and truncates with an
+ellipsis at 320 px; the heading row keeps its height. Below it, a radio group of rows
 sorted by `rank` (arrow keys move, visible focus):
 
 - Header on one line: route letter, `via …` name (truncates with an ellipsis; the full name is in
@@ -411,11 +413,11 @@ time for the current plan and is never labelled as a departure control.
 - Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
   "+8 h, origin time, UTC−6".
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
-  Labels are placed only where they fit without touching, measured at the real text size: day names
-  first, then the majors by importance (+0 h and +48 h, then every 24 h, every 12 h, every 6 h), so
-  at larger text sizes the majors thin towards +0 h, +24 h and +48 h. A day name that collides with
-  a major wins it (at 200 % on a phone that can cost +24 h and +48 h), and no label ever overlaps
-  another. On the track, for the selected route: the actual departure marker (frame 0 is the floored
+  Labels are placed only where they fit without touching, measured at the real text size: +0 h, then
+  the end of the track ("+48 h", or "End" where only that fits beside +0 h), then day names, then the
+  other majors by importance (every 24 h, every 12 h, every 6 h), so at larger text sizes the majors
+  thin towards +24 h. A day name that collides with an inner major wins it (at 200 % on a phone that
+  can cost +24 h), and no label ever overlaps another. On the track, for the selected route: the actual departure marker (frame 0 is the floored
   hour), shaded HOS stops, an arrival flag, and **checkpoint runs**: one thin bar per run of
   consecutive checkpoints with the same level, from the first to the last `eta_utc` in the run,
   coloured by that level (Low included, so every trip shows when it is sampled); a run of one
@@ -423,10 +425,9 @@ time for the current plan and is never labelled as a departure control.
   different levels. High, Severe and No Travel runs carry their shape at the run start, thinned by a
   minimum spacing that never drops the first Severe or worse. Per-checkpoint ticks overplot: a
   9-hour trip at 25-mile spacing puts 23 checkpoints in under 80 px of a phone scrubber. Past +48 h
-  the track ends with a labelled "End of forecast" boundary and nothing is extrapolated. The track's
-  end always carries a label ("+48 h", or "End" where that is all that fits), placed right after +0
-  h in label priority. The label row grows with the text size, so at 200 % its labels sit below the
-  track and above the legend and never draw over it.
+  the track ends with a labelled "End of forecast" boundary and nothing is extrapolated. The label
+  row is one rem tall under a 32 px track, so it grows with the text size: at 200 % its labels sit
+  below the track and above the legend and never draw over it (the scrubber is 44 px at 100 %).
 - Layer control (Risk for 42,000 lb, Wind, Rain, Snow) and a show/hide heatmap control.
 - Legend: Risk is a five-segment gradient with ticks at scores 1, 2, 3 and 4 and the five band
   names, plus the No Travel caveat in its help. Wind, Rain and Snow are single-hue continuous ramps
@@ -452,8 +453,9 @@ time for the current plan and is never labelled as a departure control.
   returned cells.
 
 **Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
-because the panel takes room from it. From 600 px: two rows, 109 px at 1440×900 (the same at every
-hour; 133 px at 1024×768, where the row wraps): (1) transport, time and scrubber; (2) the "Layer:
+because the panel takes room from it, and in rems, so the widths below are for 16 px text and grow
+with the text size (at 200 % a 1024 px viewport stacks the dock). From 600 px: two rows, 109 px at
+1440×900 (the same at every hour; 133 px at 1024×768, where the row wraps): (1) transport, time and scrubber; (2) the "Layer:
 Risk" dropdown, legend with caption and help, Frame data and the departure slot, wrapping when they
 do not fit. From 1000 px the heatmap switch and the "Frame data" label sit in row 2 too; narrower,
 the switch lives in the Layer popover and Frame data is an icon button named "Frame data". Below 600
