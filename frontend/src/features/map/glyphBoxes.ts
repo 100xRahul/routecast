@@ -43,7 +43,9 @@ export function glyphBoxes(map: MapLibreMap): Box[] {
     }
     const half = glyphBoxPx(id) / 2
     const glyph = { left: x - half, right: x + half, top: y - half, bottom: y + half }
-    const count = feature.properties.point_count_abbreviated as string | undefined
+    // MapLibre hands a small cluster's abbreviated count back as a number, a larger one as text.
+    const abbreviated = feature.properties.point_count_abbreviated as string | number | undefined
+    const count = abbreviated === undefined ? '' : String(abbreviated)
     return id === LAYER.clusters && Number(feature.properties.point_count) >= 3 && count
       ? [
           glyph,
