@@ -57,15 +57,18 @@ function Exposure({ route }: { route: Route }) {
   ] as const
   return (
     <div className="flex flex-wrap gap-2">
-      {tiles.map((tile) => (
-        <StatTile
-          key={tile.level}
-          label={tile.label}
-          tone={tile.level}
-          icon={<Shape level={tile.level} size={10} />}
-          value={`${milesText(tile.miles)} mi`}
-        />
-      ))}
+      {tiles.map((tile) => {
+        const miles = milesText(tile.miles)
+        return (
+          <StatTile
+            key={tile.level}
+            label={tile.label}
+            tone={miles === '0.0' ? undefined : tile.level}
+            icon={<Shape level={tile.level} size={10} />}
+            value={`${miles} mi`}
+          />
+        )
+      })}
     </div>
   )
 }
