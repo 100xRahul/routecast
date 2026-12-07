@@ -90,8 +90,8 @@ export function DepartureField({
         shouldCloseOnSelect={false}
         isDisabled={!timeZone}
       >
-        {/* The shortcuts sit over the label's right end, so the label leaves their width free. */}
-        <Label className={`${LABEL} pr-24`}>Departure time at origin</Label>
+        {/* The shortcuts fill the label row's right end: the row is as tall as they are and leaves their width free. */}
+        <Label className={`${LABEL} pr-24 leading-7`}>Departure time at origin</Label>
         <Group className="flex min-h-11 items-center rounded-control border border-control bg-surface py-0.5 pr-1 pl-3 max-lg:py-0 pointer-coarse:py-0 focus-within:border-focus focus-within:outline-2 focus-within:outline-focus invalid:border-danger">
           <DateInput className="flex min-w-0 flex-1 flex-wrap items-center text-body">
             {(segment) => (
@@ -161,7 +161,7 @@ export function DepartureField({
       </DatePicker>
       {timeZone ? (
         // Outside the picker, whose button context would rename these "Calendar" and give them its ids.
-        <div className="absolute -top-1 right-0 flex gap-1">
+        <div className="absolute top-0 right-0 flex gap-1">
           {SHORTCUTS.map((shortcut) => (
             <Button
               key={shortcut.label}
