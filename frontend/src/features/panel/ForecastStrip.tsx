@@ -46,7 +46,7 @@ function Snapshot({ plan }: { plan: PlanResponse }) {
         <Item label="Weather">{provider(meta.weather_provider)}</Item>
       </dl>
       <p className="text-small text-ink-2">
-        Forecast weather only. No observed road surface, closures, traffic or official advisories.
+        Forecast weather only. No observed road surface, visibility, closures, traffic or official advisories.
       </p>
     </>
   )
