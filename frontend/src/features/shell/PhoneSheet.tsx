@@ -159,7 +159,7 @@ export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar,
   }
 
   return (
-    <motion.div className="absolute inset-x-0 bottom-0 z-10" style={{ height }}>
+    <motion.div className="rc-over-map absolute inset-x-0 bottom-0 z-10" style={{ height }}>
       <div ref={dockRef} className="absolute inset-x-0 bottom-full border-t border-line bg-surface">
         {dock(snap)}
       </div>

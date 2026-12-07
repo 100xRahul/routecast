@@ -7,7 +7,6 @@ export const SRC = {
   restStops: 'rest-stops',
   endpoints: 'endpoints',
   callouts: 'callouts',
-  truck: 'truck',
 } as const
 
 export const LAYER = {
@@ -17,5 +16,4 @@ export const LAYER = {
   checkpointHover: ['checkpoints-hover', 'hot-hover'],
   clusters: 'hot-clusters',
   stops: 'rest-stops',
-  truck: 'truck',
 } as const

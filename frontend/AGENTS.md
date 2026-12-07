@@ -36,6 +36,11 @@ npm run lint && npm run build && npm run test
   CPU painting and no re-render of the map tree. A hidden layer is skipped by MapLibre, so keep
   hour changes from touching GL while it is hidden. Ramps and their opacity caps live in
   `heatmap/ramps.ts`, separate from the line and marker risk colours.
+- The estimated position is a `maplibregl.Marker` (`map/PositionMarker.ts`), not a symbol layer: an hour
+  change then moves a DOM transform and MapLibre never lays out symbols again. The camera is one
+  `fitBounds` (`map/CameraFit.ts`); `map/fitPadding.ts` adds the room the place names need.
+- Anything opaque that covers the map canvas (panel, sheet, dock) carries `rc-over-map`. Chromium without
+  a GPU crops the WebGL canvas against an opaque layer above it and paints the uncovered strip blank.
 - Exact cell values come from the API cells on the CPU (`heatmap/cellValue.ts`), never from pixels.
 - A theme switch is one `setStyle` with `transformStyle: carryOverlay`; `MapController.restyle`
   re-themes our layers and re-adds the heatmap layer inside the same `style.load`.
