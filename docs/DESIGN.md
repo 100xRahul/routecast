@@ -68,7 +68,8 @@ collapsed state is stored on the device and survives rotation and resizing acros
 - Before the first plan the form opens at full. When a plan arrives the sheet moves to half. The
   sheet scrolls as one column in this order: trip summary (two compact lines; the generation time is
   in the forecast basis strip; places in the short form "Salt Lake City, UT", with a postcode and
-  the country dropped, and a street address kept to its street and city), verdict, comparison,
+  the country dropped, and a street address kept to its street, city and state: "2100 South 4501
+  West, Salt Lake City, UT"), verdict, comparison,
   itinerary, forecast basis strip. "Compare routes" scrolls the same sheet to the comparison.
 - Checkpoint detail replaces the itinerary part of the same sheet (never a second sheet), with
   "Back to itinerary" that restores the scroll position and returns focus to the row. Opening it
