@@ -8,6 +8,8 @@ export interface Viewport {
 }
 
 export const HANDLE_PX = 44
+// The sheet's own top border, which only the peek has no scroller to absorb.
+const SHEET_BORDER_PX = 1
 const PEEK_PX = 112
 // The full sheet leaves its condensed dock row on screen above it.
 const FULL_GAP_PX = 62
@@ -15,7 +17,7 @@ const HALF_MIN_SHARE = 0.4
 const HALF_MAX_SHARE = 0.7
 const HALF_DEFAULT_SHARE = 0.5
 // A phone's dock at 360 to 390 px, for places that have to anticipate it.
-const DOCK_TYPICAL_PX = 183
+const DOCK_TYPICAL_PX = 133
 // Map left visible above the dock at the half snap, enough to still see the route and pan it.
 const MAP_STRIP_PX = 96
 // What the strip may shrink to when the verdict's essentials would otherwise slide under the action bar.
@@ -32,7 +34,7 @@ export interface AnswerEnds {
 export const NEXT_SNAP: Record<SnapName, SnapName> = { peek: 'half', half: 'full', full: 'peek' }
 
 /**
- * Visible sheet height in px at each snap. Half is measured: the handle, everything down to the end of the
+ * Visible sheet height in px at each snap. Peek is the handle and the action bar. Half is measured: the handle, everything down to the end of the
  * answer, and the action bar, kept between 40 % and 70 % of the screen so a calm result leaves map and a
  * No Travel result gets the room its answer needs. The dock and a strip of map stay above it; an answer that
  * does not fit scrolls inside the sheet, first hazard first. The exposure and the trip time are the exception:
@@ -52,7 +54,8 @@ export function snapHeights(
   // (320×568) the strip stays whole and the answer scrolls.
   const reach = essential <= height - dockPx - MIN_MAP_STRIP_PX ? Math.max(roomy, essential) : roomy
   return {
-    peek: PEEK_PX + safeBottom,
+    // The bar already pads for the safe area; without a bar the handle and a sliver of the sheet sit above it.
+    peek: barPx > 0 ? chrome + SHEET_BORDER_PX : PEEK_PX + safeBottom,
     half: Math.round(Math.min(Math.max(height * HALF_MIN_SHARE, wanted), reach)),
     full: height - FULL_GAP_PX,
   }

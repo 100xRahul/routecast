@@ -14,7 +14,7 @@ interface Props {
   dockRef: (element: HTMLElement | null) => void
   /** The dock's measured height, which the half snap leaves room for. */
   dockPx: number
-  /** Sticky actions at the bottom of the visible sheet, or null when the content has none. */
+  /** Sticky actions at the bottom of the visible sheet at every snap; the bar takes no room while it renders nothing. */
   bar: ReactNode
   children: ReactNode
 }
@@ -29,7 +29,7 @@ const SNAP_MS = 0.2
 // The action bar's own padding and button, before it has been measured.
 const BAR_ESTIMATE_PX = 61
 // The tallest phone dock (320 px wide), which the half snap returns to from the full one.
-const DOCK_EXPANDED_PX = 193
+const DOCK_EXPANDED_PX = 149
 
 interface Drag {
   startY: number
@@ -96,6 +96,10 @@ function useMeasured(children: ReactNode, bar: ReactNode) {
     }
     const resize = new ResizeObserver(schedule)
     resize.observe(element)
+    // The bar changes height with what it offers (the frame's action comes and goes) without the content moving.
+    if (barRef.current) {
+      resize.observe(barRef.current)
+    }
     const mutate = new MutationObserver(schedule)
     mutate.observe(element, { childList: true, subtree: true })
     return () => {
@@ -219,14 +223,12 @@ export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar,
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div ref={content}>{children}</div>
         </div>
-        {snap !== 'peek' && bar ? (
-          <div
-            ref={barRef}
-            className="shrink-0 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
-          >
-            {bar}
-          </div>
-        ) : null}
+        <div
+          ref={barRef}
+          className="shrink-0 border-t border-line bg-surface px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] empty:hidden"
+        >
+          {bar}
+        </div>
       </aside>
     </motion.div>
   )

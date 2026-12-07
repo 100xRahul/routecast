@@ -173,6 +173,7 @@ export function App() {
             error: heatmap.isError ? heatmap.error.message : null,
             onRetry: () => void heatmap.refetch(),
           }}
+          departureSlot={!phone}
           onUseAsDeparture={useAsDeparture}
         />
       ) : null}
@@ -221,6 +222,7 @@ export function App() {
             comparisonSeen={comparisonSeen}
             onCompare={compare}
             onChangeDeparture={changeDeparture}
+            onUseAsDeparture={useAsDeparture}
           />
         )}
         renderDock={renderDock}

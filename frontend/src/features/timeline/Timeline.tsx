@@ -17,7 +17,7 @@ import { usePlayLoop } from './usePlayLoop'
 
 /** Wide enough for transport, time and scrubber on one row; narrower docks give the scrubber its own row. */
 const INLINE_MIN_PX = 600
-/** Below this a phone row has no room for the zone name beside the transport, Layer and Frame data. */
+/** At this width and below a phone row has no room for the zone name beside the transport, Layer and Frame data. */
 const NARROW_MAX_PX = 360
 /** Wide enough for the heatmap switch and the "Frame data" label beside the legend and the departure action. */
 const ROOMY_MIN_PX = 1000
@@ -40,6 +40,8 @@ interface Props {
   onVisibleChange: (visible: boolean) => void
   heatmap: HeatmapResponse | undefined
   status: Status
+  /** Phones carry the frame-to-departure action in the sheet's action bar instead, so their dock has no slot. */
+  departureSlot: boolean
   onUseAsDeparture: (localText: string) => void
 }
 
@@ -132,7 +134,7 @@ function useArrangement() {
     sectionRef,
     inline,
     roomy,
-    narrow: width < NARROW_MAX_PX,
+    narrow: width <= NARROW_MAX_PX,
     compact: short && !inline,
     frameDisplay,
   } as const
@@ -171,7 +173,7 @@ export function Timeline(props: Props) {
     />
   )
   const details = <FrameDetails plan={plan} heatmap={heatmap} display={frameDisplay} />
-  const departure = <DepartureSlot plan={plan} onUse={props.onUseAsDeparture} />
+  const departure = props.departureSlot ? <DepartureSlot plan={plan} onUse={props.onUseAsDeparture} /> : null
 
   const parts: Parts = {
     plan,
