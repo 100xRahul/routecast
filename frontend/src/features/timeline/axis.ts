@@ -6,9 +6,12 @@ export const SPAN_HOURS = FRAME_COUNT - 1
 const MAJOR_EVERY_HOURS = 6
 const SEVERE_INDEX = 3
 const HIGH_INDEX = 2
-// Plex Sans at 12 px with tabular figures averages just under 7 px a character; labels need a little air.
-const LABEL_CHAR_PX = 7
+// Plex Sans at 0.75 rem with tabular figures averages just under 7 px a character at 16 px to the rem, and
+// grows with the text size; labels need a little air.
+const LABEL_CHAR_REM = 0.4375
 const LABEL_AIR_PX = 8
+/** Majors by how much they matter after the ends: every 24 h, then every 12 h, then every 6 h. */
+const MAJOR_PRIORITY_HOURS = [24, 12, 6]
 /** Shapes are 12 px wide; this leaves a clear gap between two of them. */
 const SHAPE_GAP_PX = 16
 
@@ -25,12 +28,16 @@ interface Candidate {
   text: string
 }
 
+/** The coarsest step that `hour` is a multiple of, so +24 h outranks +12 h and +12 h outranks +6 h. */
+const majorRank = (hour: number) => MAJOR_PRIORITY_HOURS.findIndex((step) => hour % step === 0)
+
 /**
- * Elapsed-hour majors and a weekday at each local midnight, placed on a track `trackPx` wide.
- * Weekdays are placed first, then both ends, then the other majors in time order; a label that would
+ * Elapsed-hour majors and a weekday at each local midnight, placed on a track `trackPx` wide with text
+ * `remPx` to the rem. Weekdays are placed first, then both ends, then the other majors from the coarsest
+ * step down, so a track that is short for its text thins to +0 h, +24 h and +48 h; a label that would
  * touch one already placed, or leave the track, is dropped. Edge labels slide inwards instead of clipping.
  */
-export function axisLabels(startUtc: string, timeZone: string, trackPx: number): AxisLabel[] {
+export function axisLabels(startUtc: string, timeZone: string, trackPx: number, remPx = 16): AxisLabel[] {
   const day = (hour: number) => localDay(new Date(frameTimeMs(startUtc, hour)).toISOString(), timeZone)
   const midnights: Candidate[] = []
   for (let hour = 1; hour <= SPAN_HOURS; hour++) {
@@ -43,11 +50,13 @@ export function axisLabels(startUtc: string, timeZone: string, trackPx: number):
     majors.push({ hour, text: `+${hour.toString()} h` })
   }
   const ends = majors.filter((m) => m.hour === 0 || m.hour === SPAN_HOURS)
-  const inner = majors.filter((m) => m.hour !== 0 && m.hour !== SPAN_HOURS)
+  const inner = majors
+    .filter((m) => m.hour !== 0 && m.hour !== SPAN_HOURS)
+    .sort((a, b) => majorRank(a.hour) - majorRank(b.hour) || a.hour - b.hour)
 
   const placed: AxisLabel[] = []
   for (const candidate of [...midnights, ...ends, ...inner]) {
-    const width = candidate.text.length * LABEL_CHAR_PX
+    const width = candidate.text.length * LABEL_CHAR_REM * remPx
     if (width > trackPx) {
       continue
     }

@@ -43,7 +43,13 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
         </p>
         <div className="flex shrink-0 items-center gap-1">
           <Tip label={copied ? 'Link copied' : 'Copy link to this trip'}>
-            <Button variant="quiet" size="icon" aria-label="Copy link to this trip" onPress={copy}>
+            <Button
+              variant="quiet"
+              size="icon"
+              className="lg:size-9 lg:pointer-coarse:size-11"
+              aria-label="Copy link to this trip"
+              onPress={copy}
+            >
               <Link size={16} strokeWidth={1.5} aria-hidden="true" />
             </Button>
           </Tip>

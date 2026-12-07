@@ -49,22 +49,33 @@ collapsed state is stored on the device and survives rotation and resizing acros
 
 **Phone (< 768 px).** Full-screen map with a bottom sheet:
 
-- Snap points: peek = 112 px plus the bottom safe area; full = `calc(100dvh - 62px)`; half is
+- Snap points: peek = the handle and the action bar (106 px, with the bar's own padding covering the
+  bottom safe area; 112 px plus the safe area while the bar has nothing to show); full = `calc(100dvh - 62px)`; half is
   measured, not fixed: the height that shows the trip summary, the verdict essentials (headline,
   advisory box, exposure line, trip time and arrival, first hazard) and the action bar, clamped
   between 40 % and 70 % of the screen height, and never so tall that less than a 96 px map strip
   stays visible above the dock, so the routes stay in view on a 320×568 screen. At 390×844 the
-  No Travel storm answer needs 66 %; at 360×780 it needs about 77 %, so there the first-hazard
-  line sits under the action bar and scrolls into view. A calm result leaves more map; a No
-  Travel result gets the room its answer needs. This is what satisfies checklist item 1 at 390×844.
-- A sticky action bar sits at the bottom of the sheet at half and full. With the form it holds
+  No Travel storm answer fits whole and leaves a 151 px strip; at 360×780 it needs about 77 %, so
+  the sheet stops at 70 % (a 101 px strip) and the first-hazard line sits under the action bar and
+  scrolls into view. The exposure line and the trip time with
+  arrival outrank the strip: when they would sit under the action bar the half snap grows until they
+  end 8 px above it, and the strip shrinks to make room, down to 48 px (101 px at 320×844). Where even
+  that cannot bring them into view (320×568) the strip stays 96 px and the answer scrolls. A calm result leaves more map; a No Travel result gets the room its answer needs.
+  This is what satisfies checklist item 1 at 390×844.
+- A sticky action bar sits at the bottom of the sheet at every snap, peek included. With the form it holds
   **Plan routes** and the parked-use line, so checklist 27 and 40 hold however long the form
   grows; with results it holds **Compare routes**, plus **Change departure** when there is an
-  advisory, and it hides while the comparison is on screen. Its buttons are 44 px high.
+  advisory and, when the timeline frame differs from departure, Use <time> as departure (the dock's
+  departure slot on wider layouts) in the second place, and it steps aside while the comparison is on
+  screen: the sheet keeps the height it has for the snap and the scroller takes the bar's place inside it,
+  so neither the map strip nor the dock moves as the comparison scrolls in.
+  Its buttons are 44 px high; the second one's label may wrap to two lines inside that height, so the bar
+  is 61 px at every hour.
 - Before the first plan the form opens at full. When a plan arrives the sheet moves to half. The
   sheet scrolls as one column in this order: trip summary (two compact lines; the generation time is
   in the forecast basis strip; places in the short form "Salt Lake City, UT", with a postcode and
-  the country dropped, and a street address kept to its street and city), verdict, comparison,
+  the country dropped, and a street address kept to its street, city and state: "2100 South 4501
+  West, Salt Lake City, UT"), verdict, comparison,
   itinerary, forecast basis strip. "Compare routes" scrolls the same sheet to the comparison.
 - Checkpoint detail replaces the itinerary part of the same sheet (never a second sheet), with
   "Back to itinerary" that restores the scroll position and returns focus to the row. Opening it
@@ -221,13 +232,16 @@ three outcomes, proven with the synthetic backend:
   with at least 8 px to spare; the third follows after a short scroll.
 - 1920×1080, the No Travel storm: everything fits.
 
-_Measured._ At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
-68, then with no advisory a 209 px verdict (headline 88) and rows of 123, 141 and 140, which ends at
-755; with the No Travel storm a 405 px verdict (headline 116, advisory box 160) and the same rows
-end at 811 after two of them and 951 after three. At 1920×1080 (panel 440 px, 1019 px available) the
-storm stack ends at 923. At 1280×800 (panel 400 px, 739 px available) the arrival and secondary
-metrics wrap a second time and the rows are 161, 179 and 178, so the first row is the one fully
-visible; that width is reported, not a rule.
+_Measured._ At 1440×900 (panel 432 px, 847 px above the 53 px basis strip): header 36, summary
+60, then with no advisory a 201 px verdict (headline 88) and rows of 123, 141 and 140, which ends
+at 735; with the No Travel storm a 441 px verdict (headline 116, advisory box 160, the
+fastest-challenger line) and the same rows end at 835 after two of them (12 px above the strip) and
+975 after three. The room came from a 36 px summary row on desktop (the copy-link button is 36 px
+where the pointer is fine), 8 px less verdict padding, 4 px less above the Routes label and the basis
+strip's two lines without the 8 px gap the button's own spacing had put between them. At 1920×1080
+(panel 440 px, 1027 px available) the storm stack ends at 947. At 1280×800 (panel 400 px) the arrival
+and secondary metrics wrap a second time and the rows are 161, 179 and 178, so the first row is the
+one fully visible; that width is reported, not a rule.
 
 **4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
 Depart, then **stretches**, HOS stops inline at their real position, then Arrive. A stop splits
@@ -367,8 +381,11 @@ time for the current plan and is never labelled as a departure control.
 - Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
   "+8 h, origin time, UTC−6".
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
-  Labels are placed only where they fit without touching: at larger text sizes the majors thin
-  to +0 h, +24 h and +48 h with the day names, and no label ever overlaps another.
+  Labels are placed only where they fit without touching, measured at the real text size: day names
+  first, then the majors by importance (+0 h and +48 h, then every 24 h, every 12 h, every 6 h), so
+  at larger text sizes the majors thin towards +0 h, +24 h and +48 h. A day name that collides with a
+  major wins it (at 200 % on a phone that can cost +24 h and +48 h), and no label ever overlaps
+  another.
   On the track, for the selected route: the actual departure marker (frame 0 is the floored
   hour), shaded HOS stops, an arrival flag, and **checkpoint runs**: one thin bar per run of
   consecutive checkpoints with the same level, from the first to the last `eta_utc` in the run,
@@ -390,10 +407,11 @@ time for the current plan and is never labelled as a departure control.
   area around all routes. The chevron shows this plan's estimated position.") sits in the legend's
   help.
 - When the frame differs from departure, a secondary action reads "Use Tue 8:00 PM CST as
-  departure", visible in the dock itself, never only inside Frame data. Its slot is always
-  reserved: at the departure frame it holds the quiet line "Pick another hour to plan from it."
-  at the same height, so the dock keeps one height across all 49 frames and scrubbing never
-  moves the sheet or refits the camera. The time readout uses tabular figures in a fixed width
+  departure", visible in the dock itself, never only inside Frame data. On tablet, the phone-landscape
+  side panel and desktop its slot is always reserved: at the departure frame it holds the quiet line
+  "Pick another hour to plan from it." at the same height, so the dock keeps one height across all 49
+  frames and scrubbing never moves the sheet or refits the camera. Phones carry the action in the sheet's
+  action bar ("Use Tue 8:00 PM as departure"), so their dock has no departure row. The time readout uses tabular figures in a fixed width
   for the same reason. It expands the form,
   fills that origin-local time and focuses the field; it never submits, and the current plan
   only becomes stale once the field changes.
@@ -402,22 +420,28 @@ time for the current plan and is never labelled as a departure control.
   returned cells.
 
 **Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
-because the panel takes room from it. From 600 px: two rows, at most 100 px: (1) transport, time and
-scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
+because the panel takes room from it. From 600 px: two rows, 109 px at 1440×900 (the same at every
+hour; 133 px at 1024×768, where the row wraps): (1) transport, time and scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
 slot, wrapping when they do not fit. From 1000 px the heatmap switch and the "Frame data" label sit
 in row 2 too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
-"Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 133 px at
-390 px without the departure slot and 161 px with it (the slot is always there), plus the bottom
-safe area: (1) previous, play and next (44 × 44 px), the time, the two-line Layer button and the
-Frame data icon; (2) the full-width scrubber; (3) the legend with all five names visible from 360 px
-without sideways scrolling, then the caption, then the departure action. At 320 px the time keeps to
-one line so row 1 still holds every control; nothing wraps onto a row of its own. Where the viewport
+"Frame data". Below 600 px: three rows, the same height at every hour. (1) previous, play and next
+(44 × 44 px), the time, the two-line Layer button and the Frame data icon; (2) the full-width
+scrubber; (3) the legend with all five names visible from 360 px without sideways scrolling, then the
+caption, then, on the 768 px tablet beside the panel, the departure slot: 177 px. A phone's dock has no
+departure row (its action is in the sheet's action bar), so it is rows 1 to 3 without the slot: a measured
+133 px from 360 to 430 px and 149 px at 320 px. The time readout never takes more than two lines from 390 px up: it
+is sized by an invisible copy of its widest reading ("Wed 12:00 AM MST" over "+48 h, origin time,
+UTC−7"), so it never changes size. "End of forecast" is not in its visible text (the scrubber's End of
+forecast boundary says it) but stays in the accessible text. At 360 px and below the readout has no room
+for the zone name beside the three transport buttons, Layer and Frame data: it reads "Wed 6:00 AM" over
+"+8 h, MST", the rest ("origin time", the UTC offset, "end of forecast") stays in the accessible text, and row 1 still holds
+every control; nothing wraps onto a row of its own. Where the viewport
 is under 480 px tall (200% zoom on a phone, landscape) a stacked dock keeps two rows: the scrubber,
 and one compact row with previous, play, next, the time and Layer, whose popover then opens with the
 legend, then the layers, then Frame data, and shows a fade at its bottom edge whenever it scrolls.
 It never drops to the scrubber alone, because the time and hour stepping are content. At the full
 sheet snap, where the sheet covers the map, the dock condenses to the scrubber. The departure action
-is 44 px tall on phones. Ramp layers (Wind, Rain, Snow) add a name and unit line above the bar, so
+is 44 px tall wherever it is a button. Ramp layers (Wind, Rain, Snow) add a name and unit line above the bar, so
 those docks are a line taller. No numeric score ticks sit under the risk gradient; the band names
 carry it.
 
@@ -437,7 +461,10 @@ size scales text, rails and swap controls together instead of letting them colli
 "Itinerary") take a quiet label role, 13/18 weight 600 in the secondary text colour, so the verdict
 and route titles carry the hierarchy. Weights 400, 500, 600. Units may be one step smaller than
 their number but never below 12 px, and never in the lightest text colour when they disambiguate a
-safety value.
+safety value. A button's label takes the role of its size: 14/20 at weight 500 (600 when primary) by
+default, 13/18 for the compact ones (Layer, Frame data, Theme, the departure presets, the example
+trip), 16/22 for Plan routes and Back to itinerary. The phone action bar's buttons are 14/18 so a label
+may wrap to two lines inside 44 px; at 16/22 the second button could not.
 
 **Spacing tokens.** 4 (number to unit, icon to label), 8 (related metrics), 12 (row padding on
 phones), 16 (panel and row padding on desktop), 24 (between panel sections), 32 (only before a
@@ -491,14 +518,19 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   cancelled". The status and Cancel always sit where the user is looking: on a phone the sticky
   action bar shows them in place of Plan routes while the request runs, and "Planning cancelled"
   appears in that same place, never after the form. A submit while the browser reports no connection
-  shows the No connection error at once instead of a request that hangs. After 8 s the status adds
-  "Long trips sample more weather points." No invented stage progress: `/plan` is one request. A new
+  shows the No connection error at once instead of a request that hangs, and so does a connection
+  that drops under a running request (the browser's `offline` event). On wide layouts the same
+  status, Cancel and "Planning cancelled" sit where Plan routes sits, at the end of the form. After
+  8 s the status adds "Long trips sample more weather points." No invented stage progress: `/plan` is one request. A new
   submit aborts any request still running.
 - **Errors:** inline, specific and actionable. The API message verbatim, the failed stage named
   from the error code (routing, weather, geocoding), all inputs kept, Retry where it can help,
   and the retry delay for rate limits. Validation errors sit under their field. No connection
   is distinguished from a service error: the heading "No connection" over "Your inputs are kept
   on this device. Try again when you are back online."
+- **A chunk that fails to load** (the plan's views and the map are lazy chunks; a deploy replaced the
+  page's files, the connection dropped) shows "RouteCast could not finish loading" with a Reload
+  button instead of a blank page. The draft is kept on the device.
 - **Offline:** a service worker (`vite-plugin-pwa`, app shell only, never `/api/`) lets a reload
   without a connection restore the stored plan; the heatmap then shows its retryable error.
 - **No Travel** is a result, never an error state. **Fewer than 3 routes** is stated once.

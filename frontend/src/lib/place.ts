@@ -52,16 +52,29 @@ const STATES: Record<string, string> = {
   'District of Columbia': 'DC',
 }
 
-/** `Dallas, Texas, United States` becomes `Dallas, TX`; a street address keeps its city and state. */
+const POSTCODE = /^\d{5}(-\d{4})?$/
+const TRAILING_POSTCODE = /\s+\d{5}(-\d{4})?$/
+
+/**
+ * `Dallas, Texas, United States` becomes `Dallas, TX`, with or without a postcode after the state. A street address
+ * keeps its street and city: `2100 South 4501 West, Salt Lake City, Utah 84120, United States` becomes
+ * `2100 South 4501 West, Salt Lake City, UT`.
+ */
 export function shortPlace(label: string): string {
   const parts = label
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part && part !== 'United States')
-  const [state] = parts.slice(-1)
-  const abbreviation = state ? STATES[state] : undefined
+  if (parts.length > 1 && POSTCODE.test(parts.at(-1) ?? '')) {
+    parts.pop()
+  }
+  const last = parts.at(-1)
+  if (last) {
+    parts[parts.length - 1] = last.replace(TRAILING_POSTCODE, '')
+  }
+  const abbreviation = STATES[parts.at(-1) ?? '']
   if (parts.length < 2 || !abbreviation) {
     return parts.join(', ')
   }
-  return `${parts.at(-2) ?? ''}, ${abbreviation}`
+  return [...parts.slice(-3, -1), abbreviation].join(', ')
 }

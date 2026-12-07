@@ -44,7 +44,7 @@ interface Props {
 const WINDOW_TEXT = 'Allowed from 1 hour ago to 7 days ahead.'
 const SHORTCUTS = [
   { label: 'Now', name: 'Set departure to now', hours: 0 },
-  { label: '+1 h', name: 'Set departure one hour later', hours: 1 },
+  { label: '+1 h', name: 'Set departure +1 h later', hours: 1 },
 ]
 
 export function DepartureField({
@@ -92,12 +92,12 @@ export function DepartureField({
       >
         {/* The shortcuts sit over the label's right end, so the label leaves their width free. */}
         <Label className={`${LABEL} pr-24`}>Departure time at origin</Label>
-        <Group className="flex min-h-11 items-center rounded-control border border-control bg-surface py-0.5 pr-1 pl-3 focus-within:border-focus focus-within:outline-2 focus-within:outline-focus invalid:border-danger">
+        <Group className="flex min-h-11 items-center rounded-control border border-control bg-surface py-0.5 pr-1 pl-3 max-lg:py-0 pointer-coarse:py-0 focus-within:border-focus focus-within:outline-2 focus-within:outline-focus invalid:border-danger">
           <DateInput className="flex min-w-0 flex-1 flex-wrap items-center text-body">
             {(segment) => (
               <DateSegment
                 segment={segment}
-                className="rounded-[3px] px-0.5 text-ink outline-none focused:bg-focus focused:text-on-inverse placeholder-shown:text-ink-3 data-[type=literal]:px-0 data-[type=timeZoneName]:ml-1 data-[type=timeZoneName]:text-ink-2"
+                className="flex min-h-6 min-w-6 items-center justify-center rounded-[3px] px-0.5 text-ink outline-none focused:bg-focus focused:text-on-inverse placeholder-shown:text-ink-3 max-lg:-my-px max-lg:min-h-11 pointer-coarse:-my-px pointer-coarse:min-h-11 data-[type=literal]:m-0 data-[type=literal]:min-h-0 data-[type=literal]:min-w-0 data-[type=literal]:px-0 data-[type=timeZoneName]:ml-1 data-[type=timeZoneName]:text-ink-2"
               />
             )}
           </DateInput>

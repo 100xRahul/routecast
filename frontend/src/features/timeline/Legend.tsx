@@ -57,13 +57,16 @@ function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
     return null
   }
   const { ramp } = mode
-  const edges = rules ? bandEdges(rules.conditions[condition].bands).filter((edge) => edge <= ramp.max) : []
+  const bands = rules?.conditions[condition].bands ?? []
+  const edges = bandEdges(bands).filter((edge) => edge <= ramp.max)
   const name =
     condition === 'wind'
       ? `${CONDITION_NAME.wind}, levels for ${formatInt(loadWeightLb)} lb cargo`
       : CONDITION_NAME[condition]
-  // The last band edge can equal the ramp maximum, which would draw the same tick and label twice.
-  const ticks = [...new Set([ramp.min, ...edges, ramp.max])]
+  // Only edges the rules return get a number. The ramp's far end is where the colours stop, not a threshold, so it
+  // has none, and the last edge reads open-ended because its band has no upper limit.
+  const ticks = bands.length > 0 ? [ramp.min, ...edges] : []
+  const openFrom = bands.at(-1)?.to === null ? edges.at(-1) : undefined
   const percent = (value: number) => `${(((value - ramp.min) / (ramp.max - ramp.min)) * 100).toString()}%`
   return (
     <div role="group" aria-label={`${name}, ${ramp.unit}`}>
@@ -79,6 +82,7 @@ function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
             <span className="absolute -top-0.5 h-3 w-px bg-ink-3" />
             <span className="absolute top-3 -translate-x-1/2 text-caption text-ink-2 tabular-nums">
               {formatEdge(value, condition)}
+              {value === openFrom ? '+' : null}
             </span>
           </span>
         ))}

@@ -29,6 +29,8 @@ interface Props {
   renderMap: (padding: CameraPadding, covered: CoveredArea) => ReactNode
   renderPanel: () => ReactNode
   renderBar: () => ReactNode
+  /** The comparison is on screen, so its rows are the next step; the sheet keeps the bar's room. */
+  barHidden: boolean
   renderDock: (snap: SnapName | null) => ReactNode
   strip: ReactNode
   /** On a phone, shown alone at the bottom instead of the sheet while a shared link is still planning. */
@@ -83,6 +85,7 @@ export function Shell({
   renderMap,
   renderPanel,
   renderBar,
+  barHidden,
   renderDock,
   strip,
   pending,
@@ -129,6 +132,7 @@ export function Shell({
               dockRef={dockRef}
               dockPx={dockHeight}
               bar={renderBar()}
+              barHidden={barHidden}
             >
               {renderPanel()}
             </PhoneSheet>

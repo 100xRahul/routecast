@@ -21,10 +21,10 @@ function getPoint(params: URLSearchParams, prefix: 'o' | 'd'): LabelledPoint | n
   return valid ? point : null
 }
 
-/** A shared trip: the request, and the origin's IANA zone that its wall-clock departure is in (absent in an incomplete link). */
+/** A shared trip: the request, and the origin's IANA zone that its wall-clock departure is in. */
 export interface TripLink {
   request: PlanRequest
-  originZone: string | null
+  originZone: string
 }
 
 function isZone(zone: string): boolean {
@@ -36,7 +36,7 @@ function isZone(zone: string): boolean {
   }
 }
 
-export function encodePlanRequest(request: PlanRequest, originZone: string | null): string {
+export function encodePlanRequest(request: PlanRequest, originZone: string): string {
   const params = new URLSearchParams()
   setPoint(params, 'o', request.origin)
   setPoint(params, 'd', request.destination)
@@ -44,12 +44,11 @@ export function encodePlanRequest(request: PlanRequest, originZone: string | nul
   params.set('w', String(request.load_weight_lb))
   params.set('int', String(request.interval_miles))
   params.set('hos', request.apply_hos ? '1' : '0')
-  if (originZone) {
-    params.set('otz', originZone)
-  }
+  params.set('otz', originZone)
   return params.toString()
 }
 
+/** A link without a valid `otz` is malformed: its departure is a wall time that no zone can place. */
 export function decodePlanRequest(search: string): TripLink | null {
   const params = new URLSearchParams(search)
   const origin = getPoint(params, 'o')
@@ -59,7 +58,7 @@ export function decodePlanRequest(search: string): TripLink | null {
   const interval = Number(params.get('int'))
   const hos = params.get('hos')
   const zone = params.get('otz')
-  if (zone !== null && !isZone(zone)) {
+  if (zone === null || !isZone(zone)) {
     return null
   }
   if (!origin || !destination || !departure || !LOCAL_DATETIME.test(departure)) {
