@@ -52,7 +52,7 @@ export function addCheckpointLayers(map: MapLibreMap, theme: Theme) {
     type: 'symbol',
     source: SRC.hot,
     // Two members read as the shape beside a "2" that adds noise; a count is shown from three.
-    filter: ['>=', ['get', 'point_count'], MIN_COUNTED_CLUSTER],
+    filter: ['all', ['has', 'point_count'], ['>=', ['get', 'point_count'], MIN_COUNTED_CLUSTER]],
     layout: {
       'text-field': ['get', 'point_count_abbreviated'],
       'text-font': FONT_BOLD,
