@@ -539,9 +539,9 @@ composited stop stays within 15 degrees of its reference hue in OKLCH (teal, gol
 rose, violet or lavender), composited Low keeps OKLCH chroma at least 0.02, and within those
 constraints the weakest composited OKLCH chroma from Moderate through No Travel is maximised.
 Adjust values until the check passes and record the results. Chips use neutral text on a tint
-(about 14% of the risk colour mixed into the surface), not white text on every hue. The heatmap has its own colour and opacity tokens per
-theme (`frontend/src/features/heatmap/ramps.ts`), separate from these: washes under the lines, not
-strokes. Measured on the storm scenario at 1440×900 with the heatmap on, the dark map's mean
+(about 14% of the risk colour mixed into the surface), not white text on every hue. The heatmap
+has its own colour and opacity tokens per theme
+(`frontend/src/features/heatmap/ramps.ts`), separate from these: washes under the lines, not strokes. Measured on the storm scenario at 1440×900 with the heatmap on, the dark map's mean
 relative luminance is 0.059.
 
 **Shape and depth.** Radius 6 px on controls, 8 px on floating surfaces, fully round only for
