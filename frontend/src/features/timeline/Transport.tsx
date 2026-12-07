@@ -22,20 +22,21 @@ interface Reading {
 
 function reading(zone: string, ms: number, hour: number, layout: ReadoutLayout): Reading {
   const hourText = `+${hour.toString()} h`
-  const kind = hour === LAST_HOUR ? 'end of forecast' : 'origin time'
+  // The scrubber's own End of forecast boundary says it on screen; here only a screen reader needs it.
+  const end = hour === LAST_HOUR ? ', end of forecast' : ''
   const offset = formatUtcOffset(zone, ms)
   const abbr = zoneAbbr(ms, zone)
   if (layout === 'narrow') {
     return {
       clock: `${formatWeekday(ms, zone)} ${formatTimeOfDay(ms, zone)}`,
       parts: [hourText, abbr],
-      spoken: `, ${kind}, ${offset}`,
+      spoken: `, origin time, ${offset}${end}`,
     }
   }
   return {
     clock: formatWeekdayClock(new Date(ms).toISOString(), zone),
-    parts: [hourText, kind, offset],
-    spoken: '',
+    parts: [hourText, 'origin time', offset],
+    spoken: end,
   }
 }
 
