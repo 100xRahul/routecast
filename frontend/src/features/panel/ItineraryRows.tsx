@@ -11,10 +11,11 @@ interface StopProps {
   stop: RestStop
   index: number
   active: boolean
+  referenceZone: string
   onInspect: (index: number) => void
 }
 
-export function StopRow({ stop, index, active, onInspect }: StopProps) {
+export function StopRow({ stop, index, active, referenceZone, onInspect }: StopProps) {
   const long = stop.type === 'rest'
   return (
     <Rail>
@@ -40,7 +41,9 @@ export function StopRow({ stop, index, active, onInspect }: StopProps) {
             {long ? 'Modelled 10-hour rest' : 'Modelled 30-minute break'}, mile {formatNumber(stop.mile, 1)}
           </span>
           <span className="block text-small text-ink-2 tabular-nums">
-            {formatTimeRange(stop.start_utc, stop.end_utc, stop.timezone)}
+            {formatTimeRange(stop.start_utc, stop.end_utc, stop.timezone, {
+              withZone: stop.timezone !== referenceZone,
+            })}
           </span>
         </button>
         <span className="flex min-h-11 items-center">

@@ -1,10 +1,13 @@
 import { useCallback, useState } from 'react'
 
-import type { RiskCondition, RulesResponse } from '../../api/types'
+import type { PlanResponse, RiskCondition, RulesResponse } from '../../api/types'
 import { InfoPopover } from '../../components/ui/InfoPopover'
 import { formatInt } from '../../lib/format'
+import { frameTimeMs } from '../../lib/frames'
 import { LEVEL_LABEL, RISK_LEVELS } from '../../lib/risk'
 import { bandEdges, formatEdge, openEdgeLabel } from '../../lib/rules'
+import { formatUtcOffset, formatZoneName } from '../../lib/time'
+import { LAST_HOUR } from '../heatmap/playback'
 import { type HeatmapModeConfig, rampGradientCss } from '../heatmap/ramps'
 
 export const CAPTION = 'Corridor weather at this hour, not at checkpoint ETAs.'
@@ -13,6 +16,9 @@ interface Props {
   mode: HeatmapModeConfig
   rules: RulesResponse | undefined
   loadWeightLb: number
+  plan: PlanResponse
+  /** Phones leave the explanatory sentence inside help, so the dock can be one row shorter. */
+  compactCaption?: boolean
 }
 
 const SEGMENT_PERCENT = 100 / RISK_LEVELS.length
@@ -103,7 +109,7 @@ const CONDITION_NAME: Record<RiskCondition, string> = {
   snow: 'Snowfall rate',
 }
 
-function RampScale({ mode, rules, loadWeightLb }: Props) {
+function RampScale({ mode, rules, loadWeightLb }: Pick<Props, 'mode' | 'rules' | 'loadWeightLb'>) {
   const condition = mode.id === 'risk' ? null : mode.id
   if (!condition) {
     return null
@@ -143,11 +149,21 @@ function RampScale({ mode, rules, loadWeightLb }: Props) {
   )
 }
 
-function Help({ mode }: { mode: HeatmapModeConfig }) {
+function Help({ mode, plan }: { mode: HeatmapModeConfig; plan: PlanResponse }) {
+  const zone = plan.inputs.origin.timezone
+  const startMs = Date.parse(plan.heatmap_start_utc)
+  const endMs = frameTimeMs(plan.heatmap_start_utc, LAST_HOUR)
+  const startOffset = formatUtcOffset(zone, startMs)
+  const endOffset = formatUtcOffset(zone, endMs)
+  const offset = startOffset === endOffset ? startOffset : `${startOffset} to ${endOffset}`
   return (
     <InfoPopover label="About this legend">
       <div className="space-y-2">
-        <p>Covers the area around all routes. The chevron shows this plan&rsquo;s estimated position.</p>
+        <p>{CAPTION}</p>
+        <p>
+          Times use the origin&rsquo;s local time, {formatZoneName(zone, startMs)} ({offset}). Covers the area
+          around all routes. The chevron shows this plan&rsquo;s estimated position.
+        </p>
         {mode.id === 'risk' ? (
           <p>
             Ticks mark scores 1, 2, 3 and 4. No Travel is modelled weather risk, not a legal prohibition or
@@ -161,8 +177,8 @@ function Help({ mode }: { mode: HeatmapModeConfig }) {
   )
 }
 
-/** The scale for the active layer, the caption that says what a frame is, and the longer note behind a help button. */
-export function Legend({ mode, rules, loadWeightLb }: Props) {
+/** The scale for the active layer; phones keep the caption inside the help button so the dock stays short. */
+export function Legend({ mode, rules, loadWeightLb, plan, compactCaption = false }: Props) {
   return (
     <div className="max-w-[26rem] min-w-0">
       {mode.id === 'risk' ? (
@@ -171,9 +187,9 @@ export function Legend({ mode, rules, loadWeightLb }: Props) {
         <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
       )}
       <div className="flex min-h-4 items-center gap-1">
-        <p className="min-w-0 text-caption text-pretty text-ink-2">{CAPTION}</p>
-        <span className="-my-1 size-6 shrink-0">
-          <Help mode={mode} />
+        {compactCaption ? null : <p className="min-w-0 text-caption text-pretty text-ink-2">{CAPTION}</p>}
+        <span className="-my-1 flex h-4 w-6 shrink-0 items-center justify-center">
+          <Help mode={mode} plan={plan} />
         </span>
       </div>
     </div>

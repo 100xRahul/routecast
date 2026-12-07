@@ -33,10 +33,17 @@ function reading(zone: string, ms: number, hour: number, layout: ReadoutLayout):
       spoken: `, origin time, ${offset}${end}`,
     }
   }
+  if (layout === 'inline') {
+    return {
+      clock: formatWeekdayClock(new Date(ms).toISOString(), zone),
+      parts: [hourText, 'origin time', offset],
+      spoken: end,
+    }
+  }
   return {
     clock: formatWeekdayClock(new Date(ms).toISOString(), zone),
-    parts: [hourText, 'origin time', offset],
-    spoken: end,
+    parts: [hourText],
+    spoken: `, origin time, ${offset}${end}`,
   }
 }
 

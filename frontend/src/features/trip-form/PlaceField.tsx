@@ -55,6 +55,7 @@ function RailMark({ kind }: { kind: Props['kind'] }) {
 
 export function PlaceField({ label, kind, value, onChange, error, hint, quiet, onEdit }: Props) {
   const [draft, setDraft] = useState('')
+  const [focused, setFocused] = useState(false)
   const search = usePlaceSearch(draft)
   const options = (search.searching ? search.results : readRecentPlaces()).map(toOption)
 
@@ -68,7 +69,18 @@ export function PlaceField({ label, kind, value, onChange, error, hint, quiet, o
   }
 
   return (
-    <div data-field={kind} className="grid grid-cols-[2.75rem_1fr] gap-x-2">
+    <div
+      data-field={kind}
+      className="grid grid-cols-[2.75rem_1fr] gap-x-2"
+      onFocus={() => {
+        setFocused(true)
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setFocused(false)
+        }
+      }}
+    >
       <RailMark kind={kind} />
       <ComboBox
         items={options}
@@ -114,7 +126,7 @@ export function PlaceField({ label, kind, value, onChange, error, hint, quiet, o
             {error}
           </FieldError>
         ) : null}
-        {hint && !error ? (
+        {hint && focused && !error ? (
           <Text slot="description" className="mt-1 block text-small text-ink-3">
             {hint}
           </Text>

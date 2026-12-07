@@ -49,10 +49,18 @@ export function formatZoneName(timeZone: string, utcMs: number): string {
   return `${name}, ${zoneAbbr(utcMs, timeZone)}`
 }
 
+interface ZoneOption {
+  /** False inside a view whose first timestamp already established this zone. */
+  withZone?: boolean
+}
+
+const showZone = ({ withZone = true }: ZoneOption) => withZone
+
 /** `6:00 AM CST` */
-export function formatClock(iso: string, timeZone: string): string {
+export function formatClock(iso: string, timeZone: string, options: ZoneOption = {}): string {
   const ms = minuteOf(iso)
-  return `${formatTimeOfDay(ms, timeZone)} ${zoneAbbr(ms, timeZone)}`
+  const zone = showZone(options) ? ` ${zoneAbbr(ms, timeZone)}` : ''
+  return `${formatTimeOfDay(ms, timeZone)}${zone}`
 }
 
 function relativeDay(gap: number): string | undefined {
@@ -62,7 +70,7 @@ function relativeDay(gap: number): string | undefined {
   return gap === 1 ? 'Tomorrow' : undefined
 }
 
-interface WhenOptions {
+interface WhenOptions extends ZoneOption {
   nowMs?: number
   withOffset?: boolean
 }
@@ -73,36 +81,41 @@ export function formatWhen(iso: string, timeZone: string, options: WhenOptions =
   const gap = dayNumber(ms, timeZone) - dayNumber(options.nowMs ?? Date.now(), timeZone)
   const day = relativeDay(gap) ?? weekday(ms, timeZone)
   const offset = options.withOffset ? ` (${formatUtcOffset(timeZone, ms)})` : ''
-  return `${day} ${formatClock(iso, timeZone)}${offset}`
+  return `${day} ${formatClock(iso, timeZone, options)}${offset}`
 }
 
 /** `Tue` */
 export const formatWeekday = (utcMs: number, timeZone: string): string => weekday(utcMs, timeZone)
 
 /** `Tue 2:00 PM CST`, always with the weekday. */
-export function formatWeekdayClock(iso: string, timeZone: string): string {
-  return `${weekday(minuteOf(iso), timeZone)} ${formatClock(iso, timeZone)}`
+export function formatWeekdayClock(iso: string, timeZone: string, options: ZoneOption = {}): string {
+  return `${weekday(minuteOf(iso), timeZone)} ${formatClock(iso, timeZone, options)}`
 }
 
 /** `9:20–10:05 AM CST`; crosses AM/PM or midnight only when it has to. */
-export function formatTimeRange(startIso: string, endIso: string, timeZone: string): string {
+export function formatTimeRange(
+  startIso: string,
+  endIso: string,
+  timeZone: string,
+  options: ZoneOption = {},
+): string {
   const start = minuteOf(startIso)
   const end = minuteOf(endIso)
-  const abbr = zoneAbbr(end, timeZone)
+  const abbr = showZone(options) ? ` ${zoneAbbr(end, timeZone)}` : ''
   if (dayNumber(start, timeZone) !== dayNumber(end, timeZone)) {
-    return `${weekday(start, timeZone)} ${formatTimeOfDay(start, timeZone)} to ${weekday(end, timeZone)} ${formatTimeOfDay(end, timeZone)} ${abbr}`
+    return `${weekday(start, timeZone)} ${formatTimeOfDay(start, timeZone)} to ${weekday(end, timeZone)} ${formatTimeOfDay(end, timeZone)}${abbr}`
   }
   const a = formatTimeOfDay(start, timeZone)
   const b = formatTimeOfDay(end, timeZone)
   const samePeriod = a.slice(-2) === b.slice(-2)
-  return `${samePeriod ? a.slice(0, -3) : a}–${b} ${abbr}`
+  return `${samePeriod ? a.slice(0, -3) : a}–${b}${abbr}`
 }
 
 /** `Mon Dec 7, 6:00 AM CST`: the full date for places that compare two plans. */
-export function formatFullWhen(iso: string, timeZone: string): string {
+export function formatFullWhen(iso: string, timeZone: string, options: ZoneOption = {}): string {
   const ms = minuteOf(iso)
   const get = parts(ms, timeZone, { month: 'short', day: 'numeric' })
-  return `${weekday(ms, timeZone)} ${get('month')} ${get('day')}, ${formatClock(iso, timeZone)}`
+  return `${weekday(ms, timeZone)} ${get('month')} ${get('day')}, ${formatClock(iso, timeZone, options)}`
 }
 
 /** `Tuesday, Dec 8`: the day header when an itinerary crosses local midnight. */
@@ -115,12 +128,20 @@ export function formatDayHeader(iso: string, timeZone: string): string {
 export const localDay = (iso: string, timeZone: string): number => dayNumber(minuteOf(iso), timeZone)
 
 /** The ETAs of a stretch's first and last checkpoint; each end keeps its own zone when they differ. */
-export function formatEtaRange(startIso: string, startZone: string, endIso: string, endZone: string): string {
+export function formatEtaRange(
+  startIso: string,
+  startZone: string,
+  endIso: string,
+  endZone: string,
+  referenceZone?: string,
+): string {
+  // Cross-zone ranges keep both abbreviations; in one zone, the first timestamp of the view can carry it for the rest.
+  const zoneOption = { withZone: referenceZone !== startZone }
   if (startIso === endIso) {
-    return formatClock(startIso, startZone)
+    return formatClock(startIso, startZone, zoneOption)
   }
   if (startZone === endZone) {
-    return formatTimeRange(startIso, endIso, startZone)
+    return formatTimeRange(startIso, endIso, startZone, zoneOption)
   }
   return `${formatClock(startIso, startZone)} to ${formatClock(endIso, endZone)}`
 }

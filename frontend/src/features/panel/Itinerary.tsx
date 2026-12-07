@@ -105,6 +105,7 @@ export function Itinerary({
                 stop={item.stop}
                 index={item.index}
                 active={inspection?.kind === 'stop' && inspection.index === item.index}
+                referenceZone={originZone}
                 onInspect={(index) => {
                   onInspect({ kind: 'stop', index })
                 }}
@@ -122,6 +123,7 @@ export function Itinerary({
               hoverCheckpoint={onHoverCheckpoint}
               hoveredCheckpoint={hoveredCheckpoint}
               inspectedIndex={inspectedIndex}
+              originZone={originZone}
               onToggle={() => {
                 toggle(key)
               }}
@@ -134,7 +136,7 @@ export function Itinerary({
         <EndRow
           last
           label="Arrive"
-          time={formatWhen(route.arrival_utc, route.arrival_timezone)}
+          time={formatWhen(route.arrival_utc, route.arrival_timezone, { withZone: zonesDiffer })}
           place={shortPlace(destinationLabel)}
         />
       </ol>

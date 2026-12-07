@@ -1,16 +1,20 @@
-import type { ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
 import { RadioButton, RadioField, Text } from 'react-aria-components'
 
 import type { Route } from '../../api/types'
+import { Button } from '../../components/ui/Button'
 import { LevelChip } from '../../components/ui/LevelChip'
 import { formatDuration, formatNumber, milesText } from '../../lib/format'
 import { LEVEL_LABEL } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock } from '../../lib/time'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 import { RiskStrip } from './RiskStrip'
 
 interface Props {
   route: Route
+  referenceZone: string
   detail: string | undefined
   selected: boolean
   highlightedCheckpoint: number | null
@@ -45,6 +49,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 export function RouteRow({
   route,
+  referenceZone,
   detail,
   selected,
   highlightedCheckpoint,
@@ -64,6 +69,9 @@ export function RouteRow({
     .filter(Boolean)
     .join(', ')
   const flags = FLAGS.filter(([key]) => route.flags[key]).map(([, label]) => label)
+  const compact = useMediaQuery('(max-width: 1023px)')
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
 
   return (
     <RadioField
@@ -124,28 +132,60 @@ export function RouteRow({
           <span className="col-span-full flex flex-wrap items-baseline gap-x-2 lg:block">
             <span className="text-caption text-ink-2 lg:block">Arrival</span>
             <span className="text-body font-semibold tabular-nums lg:block">
-              {formatWeekdayClock(route.arrival_utc, route.arrival_timezone)}
+              {formatWeekdayClock(route.arrival_utc, route.arrival_timezone, {
+                withZone: route.arrival_timezone !== referenceZone,
+              })}
             </span>
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 text-caption">
-          <Detail label="Avg risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
-          <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
-          <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
-          <Detail label="First High or worse">
-            {firstHigh
-              ? `mile ${formatNumber(firstHigh.mile, 1)}, ${formatWeekdayClock(firstHigh.eta_utc, firstHigh.timezone)}`
-              : 'None'}
-          </Detail>
-          {flags.map((flag) => (
-            <span
-              key={flag}
-              className="rounded-control border border-line px-1.5 text-caption whitespace-nowrap"
+        {compact ? (
+          <span className="relative z-10 block">
+            <Button
+              variant="quiet"
+              size="text"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              className="-my-2 min-h-11 w-full justify-start px-0"
+              onPress={() => {
+                setOpen(!open)
+              }}
             >
-              {flag}
-            </span>
-          ))}
-        </span>
+              Route details
+              <ChevronDown
+                size={16}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className={open ? 'rotate-180' : undefined}
+              />
+            </Button>
+          </span>
+        ) : null}
+        {!compact || open ? (
+          <span id={detailsId} className="flex flex-wrap items-center gap-x-3 text-caption">
+            <Detail label="Avg risk">{formatNumber(summary.average_risk, 3)} / 4</Detail>
+            <Detail label="Drive time">{formatDuration(route.drive_time_s)}</Detail>
+            <Detail label="Distance">{milesText(route.distance_miles)} mi</Detail>
+            <Detail label="First High or worse">
+              {firstHigh
+                ? `mile ${formatNumber(firstHigh.mile, 1)}, ${formatWeekdayClock(
+                    firstHigh.eta_utc,
+                    firstHigh.timezone,
+                    {
+                      withZone: firstHigh.timezone !== referenceZone,
+                    },
+                  )}`
+                : 'None'}
+            </Detail>
+            {flags.map((flag) => (
+              <span
+                key={flag}
+                className="rounded-control border border-line px-1.5 text-caption whitespace-nowrap"
+              >
+                {flag}
+              </span>
+            ))}
+          </span>
+        ) : null}
         {detail ? <span className="block text-small">{detail}</span> : null}
       </Text>
     </RadioField>
