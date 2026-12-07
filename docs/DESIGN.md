@@ -347,9 +347,11 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   area, off the map controls and off any drawn endpoint name, and clear of the other callouts;
   otherwise it is dropped, never clipped. Callouts already shown stay while they still fit, so a
   small pan does not move them. Through a camera move, a sheet snap included, they stay on their
-  routes and stay drawn; they are only re-chosen when the move ends. An endpoint name takes the
-  first side of its pin (right, left, below, above) that keeps it whole inside the visible map
-  area; with none, it is dropped and its pin stays. Endpoint names use the short place
+  routes and stay drawn; they are only re-chosen when the move ends. While the full sheet leaves
+  no visible map, nothing is chosen and the last choice stays, so the move back out of it still
+  shows the callouts on their routes. An endpoint name takes the first side of its pin (right,
+  left, below, above) that keeps it whole inside the visible map area, off the map controls and
+  off the other pin and name; with none, it is dropped and its pin stays. Endpoint names use the short place
   form, and the room they add to a camera fit never takes the routes below the 85 % span: a name
   that would need more is dropped instead. Clicking selects the route; the rows are the keyboard
   equivalent, so the callouts are hidden from assistive technology.
@@ -391,7 +393,10 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   the dock. The keyboard equivalent: while the map has keyboard focus a crosshair marks the
   centre of the visible map; Enter or Space opens the same readout for the cell under it, arrow
   keys pan the map and the readout follows the centre, Escape closes it, and the readout text is
-  announced politely.
+  announced politely: once when it opens and once when the map stops moving, in the one live region
+  the readout owns, never while the frame changes. The crosshair shows only while there is a
+  heatmap to read, and the map's accessible description says what Enter does. The readout opens beside the
+  crosshair, and a centre outside the corridor reads "Outside the corridor" rather than closing it.
 - Responses are keyed to the plan they were requested for; a heatmap that arrives for an older
   plan is discarded, and a new plan drops the previous heatmap from the cache and frees its
   textures.
