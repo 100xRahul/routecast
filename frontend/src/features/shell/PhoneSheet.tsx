@@ -159,9 +159,7 @@ export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar,
   }
 
   return (
-    // Not fully opaque on purpose: Chromium without a GPU culls a WebGL canvas against an opaque layer that
-    // spans its width and bottom edge and then draws none of the strip above it (crbug-class occlusion bug).
-    <motion.div className="absolute inset-x-0 bottom-0 z-10 opacity-[0.999]" style={{ height }}>
+    <motion.div className="rc-over-map absolute inset-x-0 bottom-0 z-10" style={{ height }}>
       <div ref={dockRef} className="absolute inset-x-0 bottom-full border-t border-line bg-surface">
         {dock(snap)}
       </div>
