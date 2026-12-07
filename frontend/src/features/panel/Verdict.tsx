@@ -5,7 +5,7 @@ import { Button as AriaButton } from 'react-aria-components'
 import type { PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { InfoPopover } from '../../components/ui/InfoPopover'
-import { formatDuration, formatNumber, milesText } from '../../lib/format'
+import { formatDuration, formatDurationText, formatNumber, milesText } from '../../lib/format'
 import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock, formatWhen } from '../../lib/time'
@@ -127,7 +127,7 @@ function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
       {secondSentence ? <p className="text-body">{secondSentence}</p> : null}
       {challenger && challengerSentence ? (
         <p className="text-body">
-          Route {challenger.id} is {formatDuration(route.trip_time_s - challenger.trip_time_s)} faster.{' '}
+          Route {challenger.id} is {formatDurationText(route.trip_time_s - challenger.trip_time_s)} faster.{' '}
           {challengerSentence}
         </p>
       ) : null}
@@ -138,7 +138,7 @@ function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
 /** The answer in the order a driver needs it; everything above the markers is what the phone's half snap shows: through the trip time always, through the first hazard when there is room. */
 export function Verdict({ plan, route, phone, onChangeDeparture, onInspect }: Props) {
   return (
-    <section aria-labelledby="verdict-title" className="space-y-1 border-t border-line px-4 py-2 lg:py-3">
+    <section aria-labelledby="verdict-title" className="space-y-1 border-t border-line px-4 py-2">
       <h2
         id="verdict-title"
         tabIndex={-1}

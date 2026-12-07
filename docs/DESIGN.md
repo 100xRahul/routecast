@@ -225,13 +225,16 @@ three outcomes, proven with the synthetic backend:
   with at least 8 px to spare; the third follows after a short scroll.
 - 1920×1080, the No Travel storm: everything fits.
 
-_Measured._ At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
-68, then with no advisory a 209 px verdict (headline 88) and rows of 123, 141 and 140, which ends at
-755; with the No Travel storm a 405 px verdict (headline 116, advisory box 160) and the same rows
-end at 811 after two of them and 951 after three. At 1920×1080 (panel 440 px, 1019 px available) the
-storm stack ends at 923. At 1280×800 (panel 400 px, 739 px available) the arrival and secondary
-metrics wrap a second time and the rows are 161, 179 and 178, so the first row is the one fully
-visible; that width is reported, not a rule.
+_Measured._ At 1440×900 (panel 432 px, 847 px above the 53 px basis strip): header 36, summary
+60, then with no advisory a 201 px verdict (headline 88) and rows of 123, 141 and 140, which ends
+at 735; with the No Travel storm a 441 px verdict (headline 116, advisory box 160, the
+fastest-challenger line) and the same rows end at 835 after two of them (12 px above the strip) and
+975 after three. The room came from a 36 px summary row on desktop (the copy-link button is 36 px
+where the pointer is fine), 8 px less verdict padding, 4 px less above the Routes label and the basis
+strip's two lines without the 8 px gap the button's own spacing had put between them. At 1920×1080
+(panel 440 px, 1027 px available) the storm stack ends at 947. At 1280×800 (panel 400 px) the arrival
+and secondary metrics wrap a second time and the rows are 161, 179 and 178, so the first row is the
+one fully visible; that width is reported, not a rule.
 
 **4. Itinerary for the selected route.** A vertical timeline, read like a flight itinerary:
 Depart, then **stretches**, HOS stops inline at their real position, then Arrive. A stop splits
