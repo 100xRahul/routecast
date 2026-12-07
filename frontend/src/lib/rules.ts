@@ -18,7 +18,9 @@ export function bandText(band: RuleBand, condition: RiskCondition): string {
     return `${formatEdge(band.from, condition)} or more`
   }
   if (band.from === 0) {
-    return band.to_inclusive ? `Up to ${formatEdge(band.to, condition)}` : `Under ${formatEdge(band.to, condition)}`
+    return band.to_inclusive
+      ? `Up to ${formatEdge(band.to, condition)}`
+      : `Under ${formatEdge(band.to, condition)}`
   }
   return `${formatEdge(band.from, condition)} ${band.to_inclusive ? 'to' : 'to under'} ${formatEdge(band.to, condition)}`
 }

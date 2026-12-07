@@ -24,7 +24,8 @@ interface Props {
 
 const HIGH_INDEX = 2
 
-const stretchKey = (stretch: Stretch) => stretch.checkpoints[0]?.index ?? 0
+// Two rows of one stretch can share a first checkpoint, but never a start mile.
+const stretchKey = (stretch: Stretch) => stretch.startMile
 
 export function Itinerary({
   route,
@@ -116,7 +117,7 @@ export function Itinerary({
               key={key}
               stretch={item}
               open={opened.has(key) || row.containsInspected}
-              highlighted={item.checkpoints.some((checkpoint) => checkpoint.index === hoveredCheckpoint)}
+              highlighted={item.listed.some((checkpoint) => checkpoint.index === hoveredCheckpoint)}
               hoverStretch={onHoverStretch}
               hoverCheckpoint={onHoverCheckpoint}
               hoveredCheckpoint={hoveredCheckpoint}

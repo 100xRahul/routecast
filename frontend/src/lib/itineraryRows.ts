@@ -29,8 +29,7 @@ export function itineraryRows(items: ItineraryItem[], options: Options): Itinera
   let day = localDay(options.departureIso, options.originZone)
   for (const item of items) {
     const containsInspected =
-      item.kind === 'stretch' &&
-      item.checkpoints.some((checkpoint) => checkpoint.index === options.inspectedIndex)
+      item.kind === 'stretch' && item.listed.some((checkpoint) => checkpoint.index === options.inspectedIndex)
     if (
       options.onlyHighOrWorse &&
       item.kind === 'stretch' &&

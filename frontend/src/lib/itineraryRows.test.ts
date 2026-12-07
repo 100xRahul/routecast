@@ -8,7 +8,7 @@ const CHICAGO = 'America/Chicago'
 
 function stretch(index: number, levelIndex: number, etaUtc: string): Stretch {
   const checkpoint = { index, eta_utc: etaUtc, timezone: CHICAGO } as Checkpoint
-  return { kind: 'stretch', levelIndex, checkpoints: [checkpoint] } as Stretch
+  return { kind: 'stretch', levelIndex, checkpoints: [checkpoint], listed: [checkpoint] } as Stretch
 }
 
 const base = {
