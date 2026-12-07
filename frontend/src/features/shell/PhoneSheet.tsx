@@ -143,7 +143,13 @@ export function PhoneSheet({
   const { answer, barPx, content, barRef } = useMeasured(children, bar, barHidden)
   // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
   const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
-  const heights = snapHeights(viewport, answer, barPx ?? BAR_ESTIMATE_PX, dockRoom)
+  const heights = snapHeights(
+    viewport,
+    answer,
+    barPx ?? BAR_ESTIMATE_PX,
+    dockRoom,
+    snap === 'full' ? dockPx : 0,
+  )
   const target = heights[snap]
   const height = useMotionValue(target)
   const playing = useRef<AnimationPlaybackControls | null>(null)

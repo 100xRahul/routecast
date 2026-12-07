@@ -6,8 +6,8 @@ import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Toggle } from '../../components/ui/Toggle'
 import { useElementWidth } from '../../lib/useElementWidth'
-import { useMediaQuery } from '../../lib/useMediaQuery'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
+import { useViewport } from '../shell/useViewport'
 import { DepartureSlot, FrameData, FrameDetails } from './FrameDetails'
 import { LayerControl } from './LayerControl'
 import { Legend } from './Legend'
@@ -25,6 +25,8 @@ const NARROW_MAX_PX = 360
 /** Wide enough for the heatmap switch and the "Frame data" label beside the legend and the departure action. */
 const ROOMY_MIN_PX = 1000
 const BASE_REM_PX = 16
+/** Below this viewport height, in rems, three stacked rows plus a sheet do not fit. */
+const SHORT_REM = 30
 
 interface Status {
   loading: boolean
@@ -133,9 +135,11 @@ function useArrangement() {
   const textScale = (remPx || BASE_REM_PX) / BASE_REM_PX
   const inline = width >= INLINE_MIN_PX * textScale
   const roomy = width >= ROOMY_MIN_PX * textScale
-  // Three stacked rows plus a sheet cannot fit a viewport this short (200% zoom, a phone on its side): the legend
-  // and the frame data move into the layer menu, and the time and hour stepping stay.
-  const short = useMediaQuery('(max-height: 479px)')
+  // Three stacked rows plus a sheet cannot fit a viewport this short (200% text on a phone, a phone on its side):
+  // the legend and the frame data move into the layer menu, and the time and hour stepping stay. In rems of the
+  // root's own size, because a media query's rem is the browser's default and ignores a page-set size.
+  const { height } = useViewport()
+  const short = height < SHORT_REM * (remPx || BASE_REM_PX)
   const frameDisplay = roomy ? 'label' : (inline && 'icon') || 'tall-icon'
   return {
     sectionRef,

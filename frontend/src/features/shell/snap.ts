@@ -45,6 +45,8 @@ export function snapHeights(
   answer: AnswerEnds | null,
   barPx: number,
   dockPx: number,
+  /** The dock's height while the full sheet has condensed it; text scaling can make it taller than the gap. */
+  condensedDockPx: number,
 ): Record<SnapName, number> {
   const chrome = HANDLE_PX + barPx
   const wanted = answer === null ? height * HALF_DEFAULT_SHARE : chrome + answer.hazard
@@ -56,8 +58,9 @@ export function snapHeights(
   return {
     // The bar already pads for the safe area; without a bar the handle and a sliver of the sheet sit above it.
     peek: barPx > 0 ? chrome + SHEET_BORDER_PX : PEEK_PX + safeBottom,
-    half: Math.round(Math.min(Math.max(height * HALF_MIN_SHARE, wanted), reach)),
-    full: height - FULL_GAP_PX,
+    // Never so tall that the dock above it leaves the top of the screen; large text can make the dock a third of it.
+    half: Math.round(Math.min(Math.max(height * HALF_MIN_SHARE, wanted), reach, height - dockPx)),
+    full: height - Math.max(FULL_GAP_PX, condensedDockPx),
   }
 }
 
