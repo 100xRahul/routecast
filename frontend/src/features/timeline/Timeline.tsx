@@ -166,14 +166,8 @@ export function Timeline(props: Props) {
       disabled={status.loading || status.error !== null}
       stacked={!inline}
       withToggle={!roomy}
-      extra={
-        compact ? (
-          <div className="space-y-3 border-t border-line px-2 pt-3 pb-1">
-            {legend}
-            <FrameData plan={plan} heatmap={heatmap} />
-          </div>
-        ) : undefined
-      }
+      legend={compact ? legend : undefined}
+      extra={compact ? <FrameData plan={plan} heatmap={heatmap} /> : undefined}
     />
   )
   const details = <FrameDetails plan={plan} heatmap={heatmap} display={frameDisplay} />
