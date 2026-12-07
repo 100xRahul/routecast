@@ -27,6 +27,11 @@ export class VisibleMap {
     }
   }
 
+  /** How tall the map the panel, sheet and dock leave visible is, before the margins kept off its edges. */
+  room(): number {
+    return this.map.getCanvas().clientHeight - this.covered.bottom
+  }
+
   /** The middle of the visible map. */
   centre(): { x: number; y: number } {
     const { left, right, top, bottom } = this.area()
@@ -53,7 +58,7 @@ export class VisibleMap {
    */
   syncControls(): void {
     const container = this.map.getContainer()
-    const room = this.map.getCanvas().clientHeight - this.covered.bottom
+    const room = this.room()
     container.style.setProperty('--map-covered-bottom', `${this.covered.bottom.toString()}px`)
     container.style.setProperty('--map-covered-left', `${this.covered.left.toString()}px`)
     for (const [corner, needed] of [

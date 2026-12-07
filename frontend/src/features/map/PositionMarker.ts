@@ -3,13 +3,11 @@ import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { Position } from '../../api/types'
 import type { Theme } from '../../lib/theme'
 import type { Box } from './boxes'
-import { chooseSide, type Side } from './labelSide'
+import { type CalloutBox, chooseSide, type LabelSize, type Side } from './labelSide'
 import { MAP_COLORS } from './mapTheme'
-import { textWidth } from './textWidth'
 
 export const ESTIMATED_LABEL = 'Estimated position'
 const SVG_NS = 'http://www.w3.org/2000/svg'
-const TEXT_PX = 12
 // Halo room around the text, so a label next to an edge is judged with its halo.
 const HALO_PX = 2
 
@@ -27,14 +25,18 @@ const SIDE_CLASS: Record<Side, string> = {
 export interface Placement {
   /** The part of the map the UI leaves visible; the label stays whole inside it. */
   area: Box
-  /** Boxes the label keeps off: place names, callouts, stop badges, checkpoint and cluster glyphs and controls. */
+  /** Boxes the label keeps off: place names, stop badges, checkpoint and cluster glyphs and controls. */
   avoid: Box[]
+  /** The route callouts shown, which the label may cover when no side is clear of them, hiding them meanwhile. */
+  callouts: CalloutBox[]
 }
 
 /**
  * The heading-aware chevron and its "Estimated position" label as an HTML marker over the canvas: moving it with
  * the timeline is a DOM transform, so MapLibre never lays its symbols out again. The label is always drawn, on the
- * side `chooseSide` picks; the marker is also named for assistive technology.
+ * side `chooseSide` picks, and the callouts it covers there are hidden through `hideCallouts`; the marker is also
+ * named for assistive technology. The label is sized in rem, so its box is measured, and `onResize` is told when a
+ * change of text size makes it a different size.
  */
 export class PositionMarker {
   private readonly marker: Marker
@@ -45,10 +47,14 @@ export class PositionMarker {
   private bearing = Number.NaN
   private side: Side | null = null
   private attached = false
+  private size: LabelSize = { width: 0, height: 0 }
+  private readonly sizeWatch: ResizeObserver
 
   constructor(
     private readonly map: MapLibreMap,
     theme: Theme,
+    private readonly hideCallouts: (routeIds: ReadonlySet<string>) => void,
+    onResize: () => void,
   ) {
     const element = document.createElement('div')
     // Over the route callouts, which are markers added later and so come later in the stacking order.
@@ -72,6 +78,12 @@ export class PositionMarker {
     this.label.setAttribute('aria-hidden', 'true')
     this.label.style.visibility = 'hidden'
     element.append(this.arrow, this.label)
+    this.sizeWatch = new ResizeObserver(() => {
+      if (this.attached && this.measure()) {
+        onResize()
+      }
+    })
+    this.sizeWatch.observe(this.label)
 
     this.marker = new Marker({ element, anchor: 'center' })
     this.setTheme(theme)
@@ -123,22 +135,33 @@ export class PositionMarker {
     this.position = null
     this.side = null
     this.label.style.visibility = 'hidden'
+    this.hideCallouts(new Set())
   }
 
   dispose(): void {
+    this.sizeWatch.disconnect()
     this.clear()
   }
 
-  // Measured each time: the web font may arrive after the marker is built, and the fallback font is wider.
-  private get labelWidth(): number {
-    return Math.ceil(textWidth(ESTIMATED_LABEL, 400, TEXT_PX)) + 2 * HALO_PX
+  /**
+   * The label's box with its halo, from the element itself: its text is rem-sized, and the web font may arrive
+   * after the marker is built. Returns whether the size changed.
+   */
+  private measure(): boolean {
+    const width = this.label.offsetWidth + 2 * HALO_PX
+    const { offsetHeight: height } = this.label
+    const changed = width !== this.size.width || height !== this.size.height
+    this.size = { width, height }
+    return changed
   }
 
-  private place({ area, avoid }: Placement): void {
+  private place({ area, avoid, callouts }: Placement): void {
     if (!this.position) {
       return
     }
-    const side = chooseSide(this.map.project(this.position), this.labelWidth, area, avoid)
+    this.measure()
+    const { side, hides } = chooseSide(this.map.project(this.position), this.size, area, avoid, callouts)
+    this.hideCallouts(hides)
     if (side !== this.side) {
       this.side = side
       this.label.className = `absolute whitespace-nowrap text-caption ${SIDE_CLASS[side]}`

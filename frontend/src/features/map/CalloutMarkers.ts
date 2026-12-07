@@ -107,6 +107,10 @@ function build(callout: Callout, theme: Theme, handlers: Handlers): HTMLElement 
   return element
 }
 
+// A callout the label stops covering comes back after this pause: the label's side can flip between one hour and the
+// next as it passes, and a callout that blinked on every flip would read as a fault.
+const SHOW_AFTER_MS = 400
+
 /**
  * The route callouts as HTML markers over the canvas. Placed by the map on every frame of a move, they stay on
  * their route through a camera move, and a new choice replaces them in the same task as the `moveend` that
@@ -116,6 +120,9 @@ function build(callout: Callout, theme: Theme, handlers: Handlers): HTMLElement 
 export class CalloutMarkers {
   private markers: Marker[] = []
   private shown: readonly Callout[] = []
+  /** The routes whose callout is not drawn, because the estimated-position label is over it or just was. */
+  private hidden = new Set<string>()
+  private readonly returning = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(
     private readonly map: MapLibreMap,
@@ -125,11 +132,46 @@ export class CalloutMarkers {
 
   setTheme(theme: Theme): void {
     this.theme = theme
-    this.set(this.shown)
+    this.draw(this.shown)
   }
 
-  /** Shows exactly these callouts. */
+  /** Shows exactly these callouts, all of them drawn. */
   set(callouts: readonly Callout[]): void {
+    this.hidden.clear()
+    this.stopReturning()
+    this.draw(callouts)
+  }
+
+  /**
+   * Draws every callout except those of these routes, which the label covers: they stay chosen, so showing them
+   * again is not a new choice. A route is hidden at once and comes back a moment after it stops being covered.
+   */
+  hide(routeIds: ReadonlySet<string>): void {
+    for (const id of routeIds) {
+      clearTimeout(this.returning.get(id))
+      this.returning.delete(id)
+      this.hidden.add(id)
+    }
+    for (const id of this.hidden) {
+      if (!routeIds.has(id) && !this.returning.has(id)) {
+        this.returning.set(
+          id,
+          setTimeout(() => {
+            this.returning.delete(id)
+            this.hidden.delete(id)
+            this.apply()
+          }, SHOW_AFTER_MS),
+        )
+      }
+    }
+    this.apply()
+  }
+
+  dispose(): void {
+    this.set([])
+  }
+
+  private draw(callouts: readonly Callout[]): void {
     for (const marker of this.markers) {
       marker.remove()
     }
@@ -143,9 +185,22 @@ export class CalloutMarkers {
         .setLngLat(callout.position)
         .addTo(this.map),
     )
+    this.apply()
   }
 
-  dispose(): void {
-    this.set([])
+  private apply(): void {
+    this.shown.forEach((callout, i) => {
+      const element = this.markers[i]?.getElement()
+      if (element) {
+        element.style.visibility = this.hidden.has(callout.routeId) ? 'hidden' : ''
+      }
+    })
+  }
+
+  private stopReturning(): void {
+    for (const timer of this.returning.values()) {
+      clearTimeout(timer)
+    }
+    this.returning.clear()
   }
 }

@@ -25,13 +25,12 @@ export interface ScreenView {
   project: (position: Position) => { x: number; y: number }
   /** Size of the label in px. */
   size: (text: Pick<Callout, 'headline' | 'detail'>) => { width: number; height: number }
-  /** The endpoint pins: a label that sits on one hides the place the route starts or ends. */
-  pins: Position[]
-  /** The selected route's High and worse checkpoint markers, which are evidence a label must not hide. */
-  markers: Position[]
   /** The part of the map the UI leaves visible; a label that would leave it is dropped. */
   area: Box
-  /** Map controls and drawn place names inside the area, which a label must not sit over either. */
+  /**
+   * What a label must never sit over: the map controls, the drawn place names, the endpoint pins, every rest stop
+   * with its badge and the selected route's High and worse checkpoint and cluster glyphs.
+   */
   blocked: Box[]
 }
 

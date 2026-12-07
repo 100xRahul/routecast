@@ -53,8 +53,6 @@ describe('calloutAnchors', () => {
   describe('with a screen view', () => {
     const view: ScreenView = {
       project: ([lon, lat]) => ({ x: (lon + 100) * 100, y: 500 - (lat - 40) * 20 }),
-      pins: [],
-      markers: [],
       size: () => ({ width: 144, height: 24 }),
       area: { left: 0, top: 0, right: 400, bottom: 600 },
       blocked: [],

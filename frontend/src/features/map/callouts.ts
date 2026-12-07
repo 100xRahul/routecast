@@ -20,24 +20,6 @@ const ANCHORS: readonly Anchor[] = ['bottom', 'top', 'left', 'right']
 /** Candidates kept per route after the cheap screen-space ranking, so the joint search stays small. */
 const KEPT_PER_ROUTE = 20
 const OWN_ROUTE_WEIGHT = 4
-/** Pins and checkpoint markers are single points, so each hit counts for much more than a route sample. */
-const EVIDENCE_WEIGHT = 12
-/** Offsets that trace a pin's footprint: it rises about 28 px above its point. */
-const MARKER_FOOTPRINT: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [-6, 0],
-  [6, 0],
-  [0, -6],
-  [0, 6],
-]
-const PIN_FOOTPRINT: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [0, -10],
-  [0, -20],
-  [0, -28],
-  [-8, -20],
-  [8, -20],
-]
 const OTHER_STRIDE = 8
 /** Beyond this distance from the labels already placed, a spot gains nothing more. */
 const LABEL_CLEARANCE_MILES = 60
@@ -144,8 +126,8 @@ function bestSet(options: readonly Spot[][], chosen: Spot[] = []): Choice | null
  * never drawn while one of higher priority is missing, so the choice is the longest run from the top that has a
  * place for each of its labels at once. Each label sits where it is farthest from the other routes and from the
  * other labels, and each may lie on any side of its point. With a screen view a place is inside the visible map,
- * off the map controls and the drawn place names and clear of the other labels, and lines under a label (its own
- * above all) count against it. The selected route's label takes its compact one-line form when the full one has
+ * clear of everything the view blocks (controls, place names, pins, stops and the selected route's worst glyphs)
+ * and of the other labels; lines under a label (its own above all) only count against it. The selected route's label takes its compact one-line form when the full one has
  * no place, and no label at all when even that has none.
  */
 export function calloutAnchors(
@@ -156,18 +138,6 @@ export function calloutAnchors(
   const ordered = [...routes].sort(
     (a, b) => Number(b.id === selectedId) - Number(a.id === selectedId) || a.rank - b.rank,
   )
-  const pins = view
-    ? view.pins.flatMap((pin) => {
-        const { x, y } = view.project(pin)
-        return PIN_FOOTPRINT.map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
-      })
-    : []
-  const markers = view
-    ? view.markers.flatMap((marker) => {
-        const { x, y } = view.project(marker)
-        return MARKER_FOOTPRINT.map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
-      })
-    : []
   const lines = view ? ordered.map((route) => screenSamples(view, route.geometry.coordinates)) : []
 
   const spotsFor = (index: number, text: Pick<Callout, 'headline' | 'detail'>): Spot[] => {
@@ -193,15 +163,13 @@ export function calloutAnchors(
           return []
         }
         const face = faceOf(box)
-        const covered =
-          lines.reduce(
-            (sum, samples, other) =>
-              sum +
-              samples.filter((point) => hasPoint(face, point)).length *
-                (other === index ? OWN_ROUTE_WEIGHT : 1),
-            0,
-          ) +
-          [...pins, ...markers].filter((point) => hasPoint(face, point)).length * EVIDENCE_WEIGHT
+        const covered = lines.reduce(
+          (sum, samples, other) =>
+            sum +
+            samples.filter((point) => hasPoint(face, point)).length *
+              (other === index ? OWN_ROUTE_WEIGHT : 1),
+          0,
+        )
         return [{ position, anchor, alone, box, covered }]
       })
     })

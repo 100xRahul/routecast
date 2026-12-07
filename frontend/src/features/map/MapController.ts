@@ -59,7 +59,16 @@ export class MapController {
     addMapLayers(map, theme)
     this.overlay = new HeatmapOverlay(map)
     this.visible = new VisibleMap(map)
-    this.marker = new PositionMarker(map, theme)
+    this.marker = new PositionMarker(
+      map,
+      theme,
+      (routeIds) => {
+        this.labels.hideCallouts(routeIds)
+      },
+      () => {
+        this.layOut(false)
+      },
+    )
     this.labels = new Labels(
       map,
       this.visible,
@@ -67,7 +76,7 @@ export class MapController {
       theme,
       handlers,
     )
-    this.camera = new CameraFit(map)
+    this.camera = new CameraFit(map, this.visible)
     this.interactions = bindInteractions(map, handlers, () => this.overlay, {
       frameLabel: () => this.frameLabel(),
       area: () => this.visible.area(),
@@ -92,7 +101,10 @@ export class MapController {
     this.visible.syncControls()
   }
 
-  /** A selection change reloads the clusters in a worker; the label is placed again once the new ones are drawn. */
+  /**
+   * A selection change or a new zoom reloads the clusters in a worker; once the new ones are drawn the callouts
+   * are checked against them and the label is placed again.
+   */
   private readonly onSourceData = (event: MapSourceDataEvent): void => {
     if (event.sourceId === SRC.hot && event.isSourceLoaded) {
       void this.map.once('idle', this.placeMarkerLabel)
@@ -102,6 +114,7 @@ export class MapController {
   private readonly placeMarkerLabel = (): void => {
     if (!this.camera.fitting) {
       this.labels.invalidate()
+      this.labels.showCallouts(false)
       this.marker.refresh(this.labels.markerPlacement)
     }
   }
@@ -207,6 +220,7 @@ export class MapController {
     this.selectedId = routeId
     this.applySelection()
     this.labels.reselect()
+    this.placeMarkerLabel()
     void this.map.once('idle', this.placeMarkerLabel)
     this.onHour(playback.hour)
   }

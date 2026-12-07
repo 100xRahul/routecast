@@ -386,14 +386,16 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   below, above, then hanging off the chevron to either side below and above). When every side inside
   the visible map touches something, it takes a side whose only obstacles are route callouts (one
   that covers only unselected callouts first), and those callouts are hidden while the label covers
-  them and come back when it moves on; they are not re-chosen for it. Only when no side is clear
-  even of everything else does it take the inside side with the least overlap and draw above it with
-  its halo: the marker sits above the route callouts in the stacking order. Labels, callouts and
-  names are laid out again when the text size changes, not only after camera moves. It is never
-  clipped and never dropped, and it first appears once the initial camera fit has settled, so it is
-  never painted under the panel while the camera moves. The marker's accessible name is that text.
-  It parks at the destination after arrival. The map does not rotate or tilt, because the chevron's
-  heading assumes north is up.
+  them and come back 0.4 s after it moves on, so a label passing a callout does not make it blink;
+  they are not re-chosen for it. Only when no side is clear even of everything else does it take the
+  inside side with the least overlap of names, pins, glyphs, badges and controls and draw above it
+  with its halo; the callouts it covers there are hidden too, so it is never drawn over a callout
+  that is drawn. It is measured as drawn, so a larger text size makes it a larger box, and labels,
+  callouts and names are laid out again when the text size changes, not only after camera moves. It
+  is never clipped and never dropped, and it first appears once the initial camera fit has settled,
+  so it is never painted under the panel while the camera moves. The marker's accessible name is
+  that text. It parks at the destination after arrival. The map does not rotate or tilt, because the
+  chevron's heading assumes north is up.
 - Heatmap: smooth, with no visible cells at any zoom and soft corridor edges, drawn on the GPU
   as a MapLibre custom layer. All 49 frames are uploaded once as small textures at grid
   resolution (the grid is square in Web Mercator, so one quad covers it). Packing first applies
