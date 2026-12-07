@@ -2,7 +2,7 @@ import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
 import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
-import { type Box } from './boxes'
+import { type Box, intersects, isInside } from './boxes'
 import { type Extent, type Reach } from './fitPadding'
 import { textWidth } from './textWidth'
 
@@ -13,10 +13,30 @@ const LINE_PX = 16
 const ORIGIN_DOT_PX = 8
 const PIN_HALF_WIDTH_PX = 10
 const PIN_HEIGHT_PX = 32
-// The label's offset from its pin in the endpoint layer: 1.1 em right for the origin, 1.2 em right and 0.9 em up for the destination.
-const ORIGIN_LABEL_OFFSET_PX = 1.1 * ENDPOINT_TEXT_PX
-const DESTINATION_LABEL_OFFSET_PX = 1.2 * ENDPOINT_TEXT_PX
-const DESTINATION_LABEL_RISE_PX = 0.9 * ENDPOINT_TEXT_PX
+
+/** Where a place name sits against its pin; they are tried in this order. */
+export type NameSide = 'right' | 'left' | 'below' | 'above'
+export const NAME_SIDES: readonly NameSide[] = ['right', 'left', 'below', 'above']
+type Role = 'origin' | 'destination'
+type TextAnchor = 'left' | 'right' | 'top' | 'bottom'
+
+const TEXT_ANCHOR: Record<NameSide, TextAnchor> = {
+  right: 'left',
+  left: 'right',
+  below: 'top',
+  above: 'bottom',
+}
+// The text's anchor edge from the pin's point, in em. The origin is a dot centred on its point; the destination is
+// a pin rising 32 px from its point, whose name sits beside its head, under its tip or above its head.
+const NAME_OFFSET_EM: Record<Role, Record<NameSide, [number, number]>> = {
+  origin: { right: [1.1, 0], left: [-1.1, 0], below: [0, 0.9], above: [0, -0.9] },
+  destination: { right: [1.2, -0.9], left: [-1.2, -0.9], below: [0, 0.4], above: [0, -2.6] },
+}
+
+/** What the endpoint layer needs to draw a name on a side. */
+export function nameLayout(role: Role, side: NameSide): { anchor: TextAnchor; offset: [number, number] } {
+  return { anchor: TEXT_ANCHOR[side], offset: NAME_OFFSET_EM[role][side] }
+}
 
 export const CONTINENTAL_US: [Position, Position] = [
   [-125, 24.5],
@@ -44,10 +64,11 @@ export function routesBounds(routes: Route[]): [Position, Position] {
 }
 
 interface Endpoint {
+  role: Role
   position: Position
   pin: Reach
-  /** Where the place name is drawn, from the point; a negative side is room kept between the point and the name. */
-  name: Reach
+  /** The place name's size in px. */
+  name: { width: number; height: number }
 }
 
 function endpointGeometry(plan: PlanResponse): Endpoint[] {
@@ -56,44 +77,56 @@ function endpointGeometry(plan: PlanResponse): Endpoint[] {
     const width = textWidth(shortPlace(label), 600, ENDPOINT_TEXT_PX)
     return { width: Math.min(width, ENDPOINT_WRAP_PX), height: Math.ceil(width / ENDPOINT_WRAP_PX) * LINE_PX }
   }
-  const originLabel = labelSize(origin.label)
-  const destinationLabel = labelSize(destination.label)
   return [
     {
+      role: 'origin',
       position: [origin.lon, origin.lat],
       pin: { left: ORIGIN_DOT_PX, right: ORIGIN_DOT_PX, up: ORIGIN_DOT_PX, down: ORIGIN_DOT_PX },
-      name: {
-        left: -ORIGIN_LABEL_OFFSET_PX,
-        right: ORIGIN_LABEL_OFFSET_PX + originLabel.width,
-        up: originLabel.height / 2,
-        down: originLabel.height / 2,
-      },
+      name: labelSize(origin.label),
     },
     {
+      role: 'destination',
       position: [destination.lon, destination.lat],
       pin: { left: PIN_HALF_WIDTH_PX, right: PIN_HALF_WIDTH_PX, up: PIN_HEIGHT_PX, down: 0 },
-      name: {
-        left: -DESTINATION_LABEL_OFFSET_PX,
-        right: DESTINATION_LABEL_OFFSET_PX + destinationLabel.width,
-        up: DESTINATION_LABEL_RISE_PX + destinationLabel.height / 2,
-        down: destinationLabel.height / 2 - DESTINATION_LABEL_RISE_PX,
-      },
+      name: labelSize(destination.label),
     },
   ]
 }
 
+/** The name's rectangle from its pin's point, as the endpoint layer lays it out for the side. */
+function nameBox({ role, name }: Endpoint, side: NameSide): Box {
+  const { anchor, offset } = nameLayout(role, side)
+  const x = offset[0] * ENDPOINT_TEXT_PX
+  const y = offset[1] * ENDPOINT_TEXT_PX
+  switch (anchor) {
+    case 'left':
+      return { left: x, right: x + name.width, top: y - name.height / 2, bottom: y + name.height / 2 }
+    case 'right':
+      return { left: x - name.width, right: x, top: y - name.height / 2, bottom: y + name.height / 2 }
+    case 'top':
+      return { left: x - name.width / 2, right: x + name.width / 2, top: y, bottom: y + name.height }
+    case 'bottom':
+      return { left: x - name.width / 2, right: x + name.width / 2, top: y - name.height, bottom: y }
+  }
+}
+
 /** How far each endpoint's marker, and the marker with its place name, reach from the point; neither changes with zoom. */
 export function endpointExtents(plan: PlanResponse): Extent[] {
-  return endpointGeometry(plan).map(({ position, pin, name }) => ({
-    position,
-    pin,
-    named: {
-      left: Math.max(pin.left, name.left),
-      right: Math.max(pin.right, name.right),
-      up: Math.max(pin.up, name.up),
-      down: Math.max(pin.down, name.down),
-    },
-  }))
+  return endpointGeometry(plan).map((endpoint) => {
+    const { position, pin } = endpoint
+    const name = nameBox(endpoint, 'right')
+    return {
+      position,
+      pin,
+      // A negative side is room kept between the point and the name.
+      named: {
+        left: Math.max(pin.left, -name.left),
+        right: Math.max(pin.right, name.right),
+        up: Math.max(pin.up, -name.top),
+        down: Math.max(pin.down, name.bottom),
+      },
+    }
+  })
 }
 
 const reachBox = ({ x, y }: { x: number; y: number }, reach: Reach): Box => ({
@@ -103,16 +136,46 @@ const reachBox = ({ x, y }: { x: number; y: number }, reach: Reach): Box => ({
   bottom: y + reach.down,
 })
 
-/** Screen boxes of the endpoints' markers and of their place names, given where the map projects the points. */
+/** Screen boxes of the endpoints' markers and of their place name on each side, given where the map projects the points. */
 export function endpointBoxes(
   plan: PlanResponse,
   project: (position: Position) => { x: number; y: number },
-): { pins: Box[]; names: Box[] } {
+): { pins: Box[]; names: Record<NameSide, Box>[] } {
   const geometry = endpointGeometry(plan)
   return {
     pins: geometry.map(({ position, pin }) => reachBox(project(position), pin)),
-    names: geometry.map(({ position, name }) => reachBox(project(position), name)),
+    names: geometry.map((endpoint) => {
+      const { x, y } = project(endpoint.position)
+      const at = (side: NameSide): Box => {
+        const box = nameBox(endpoint, side)
+        return { left: x + box.left, right: x + box.right, top: y + box.top, bottom: y + box.bottom }
+      }
+      return { right: at('right'), left: at('left'), below: at('below'), above: at('above') }
+    }),
   }
+}
+
+/**
+ * The first side of each pin where its place name lies whole inside the visible map, clear of the controls, of
+ * the other pin and of the other name; null where no side does, so the name is dropped and the pin stays.
+ */
+export function chooseNameSides(
+  names: readonly Record<NameSide, Box>[],
+  pins: readonly Box[],
+  area: Box,
+  controls: readonly Box[],
+): (NameSide | null)[] {
+  const taken: Box[] = []
+  return names.map((sides, i) => {
+    const blocked = [...controls, ...pins.filter((_, j) => j !== i), ...taken]
+    const side = NAME_SIDES.find(
+      (s) => isInside(sides[s], area) && !blocked.some((b) => intersects(sides[s], b)),
+    )
+    if (side) {
+      taken.push(sides[side])
+    }
+    return side ?? null
+  })
 }
 
 export function endpointPositions(plan: PlanResponse | null): Position[] {
