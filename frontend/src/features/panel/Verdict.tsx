@@ -5,7 +5,7 @@ import { Button as AriaButton } from 'react-aria-components'
 import type { PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { InfoPopover } from '../../components/ui/InfoPopover'
-import { formatDuration, formatDurationText, formatNumber, milesText } from '../../lib/format'
+import { formatDuration, formatDurationGap, formatNumber, milesText } from '../../lib/format'
 import { LEVEL_LABEL, riskVar } from '../../lib/risk'
 import { firstAtOrAbove } from '../../lib/stretches'
 import { formatWeekdayClock, formatWhen } from '../../lib/time'
@@ -127,7 +127,7 @@ function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
       {secondSentence ? <p className="text-body">{secondSentence}</p> : null}
       {challenger && challengerSentence ? (
         <p className="text-body">
-          Route {challenger.id} is {formatDurationText(route.trip_time_s - challenger.trip_time_s)} faster.{' '}
+          Route {challenger.id} is {formatDurationGap(route.trip_time_s, challenger.trip_time_s)} faster.{' '}
           {challengerSentence}
         </p>
       ) : null}

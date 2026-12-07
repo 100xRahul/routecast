@@ -184,6 +184,113 @@ def test_each_criterion_decides_in_turn(
     assert recommendation.comparisons[0].detail == detail
 
 
+def test_time_difference_is_the_difference_of_the_shown_minutes() -> None:
+    # 24 h 23 m 40 s shows as 24 h 24 m and 23 h 50 m 20 s as 23 h 50 m: 34 min, not the raw 33.
+    slower = metrics("A", 1, trip_time_s=24 * 3600 + 23 * 60 + 40)
+    faster = metrics("B", 0, trip_time_s=23 * 3600 + 50 * 60 + 20)
+    detail = recommend([slower, faster]).comparisons[0].detail
+    assert detail == "Same weather exposure; Route B is 34 min faster"
+
+
+def test_time_difference_that_shows_as_equal_durations_is_not_a_minute() -> None:
+    both_ten_hours = recommend(
+        [metrics("A", 1, trip_time_s=36020), metrics("B", 0, trip_time_s=36010)]
+    )
+    detail = both_ten_hours.comparisons[0].detail
+    assert detail == "Same weather exposure; Route B is under 1 min faster"
+
+
+NO_TRAVEL_FIRST = (
+    "has the least No Travel exposure (75.0 mi) but still crosses No Travel conditions."
+)
+TIES_NO_TRAVEL = "ties Route B on No Travel (100.0 mi) and"
+STILL_NO_TRAVEL = "; it still crosses No Travel conditions."
+TIES_SEVERE = "ties Route B on Severe (30.0 mi) and"
+
+
+@pytest.mark.parametrize(
+    ("winner", "runner_up", "tail"),
+    [
+        ({"no_travel_miles": 75}, {"no_travel_miles": 300}, NO_TRAVEL_FIRST),
+        (
+            {"no_travel_miles": 100, "severe_miles": 250},
+            {"no_travel_miles": 100, "severe_miles": 292.7},
+            f"{TIES_NO_TRAVEL} has less Severe exposure (250.0 mi){STILL_NO_TRAVEL}",
+        ),
+        (
+            {"no_travel_miles": 100, "high_miles": 40},
+            {"no_travel_miles": 100, "high_miles": 60},
+            f"{TIES_NO_TRAVEL} has less High exposure (40.0 mi){STILL_NO_TRAVEL}",
+        ),
+        (
+            {"no_travel_miles": 100, "average_risk": 0.412},
+            {"no_travel_miles": 100, "average_risk": 0.5},
+            f"{TIES_NO_TRAVEL} has a lower average risk (0.412){STILL_NO_TRAVEL}",
+        ),
+        (
+            {"no_travel_miles": 100, "trip_time_s": 8 * 3600 + 51 * 60},
+            {"no_travel_miles": 100, "trip_time_s": 9 * 3600},
+            f"{TIES_NO_TRAVEL} has a shorter trip (8 h 51 m){STILL_NO_TRAVEL}",
+        ),
+        (
+            {"no_travel_miles": 100},
+            {"no_travel_miles": 100},
+            f"{TIES_NO_TRAVEL} was listed first by the routing provider{STILL_NO_TRAVEL}",
+        ),
+        (
+            {"severe_miles": 30},
+            {"severe_miles": 90},
+            "has the least Severe exposure (30.0 mi) but still crosses Severe weather.",
+        ),
+        (
+            {"severe_miles": 30, "high_miles": 5},
+            {"severe_miles": 30, "high_miles": 9},
+            f"{TIES_SEVERE} has less High exposure (5.0 mi); it still crosses Severe weather.",
+        ),
+        (
+            {"severe_miles": 30},
+            {"no_travel_miles": 10},
+            "avoids No Travel conditions but still crosses Severe weather (30.0 mi).",
+        ),
+    ],
+)
+def test_headline_names_what_beat_the_runner_up(
+    winner: dict[str, float], runner_up: dict[str, float], tail: str
+) -> None:
+    routes = [metrics("A", 0, **winner), metrics("B", 1, **runner_up)]
+    assert recommend(routes).headline == f"Route A (via RA) {tail}"
+
+
+def test_headline_is_decided_by_the_runner_up_not_the_slowest_route() -> None:
+    routes = [
+        metrics("A", 0, no_travel_miles=100, severe_miles=250),
+        metrics("B", 1, no_travel_miles=100, severe_miles=260),
+        metrics("C", 2, no_travel_miles=300, severe_miles=0),
+    ]
+    assert "ties Route B on No Travel (100.0 mi) and has less Severe exposure (250.0 mi)" in (
+        recommend(routes).headline
+    )
+
+
+def test_headline_unchanged_sentences() -> None:
+    assert (
+        recommend([metrics("A", 0)]).headline == "Route A (via RA) is the only truck route found."
+    )
+    assert recommend([metrics("A", 0), metrics("B", 1)]).headline == (
+        "Route A (via RA) is the fastest option; weather exposure is the same on all routes."
+    )
+    assert recommend([metrics("A", 0), metrics("B", 1, severe_miles=3)]).headline == (
+        "Route A (via RA) avoids all Severe weather and has the least weather exposure."
+    )
+    assert recommend([metrics("A", 0), metrics("B", 1, no_travel_miles=3)]).headline == (
+        "Route A (via RA) avoids all No Travel and Severe weather "
+        "and has the least weather exposure."
+    )
+    assert recommend([metrics("A", 0), metrics("B", 1, high_miles=3)]).headline == (
+        "Route A (via RA) has the least weather exposure."
+    )
+
+
 def test_rounding_tolerance_and_advisories() -> None:
     tied = recommend(
         [
