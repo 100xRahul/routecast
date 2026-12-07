@@ -20,8 +20,14 @@ describe('trip URL codec', () => {
     })
   })
 
-  it('treats a link without a zone as incomplete rather than invalid', () => {
-    expect(decodePlanRequest(`?${encodePlanRequest(request, null)}`)).toEqual({ request, originZone: null })
+  it('ignores a link without a zone, since its departure is a wall time no zone can place', () => {
+    const withoutZone = encodePlanRequest(request, 'America/Chicago').replace(/&otz=[^&]*/, '')
+    expect(withoutZone).not.toContain('otz')
+    expect(decodePlanRequest(`?${withoutZone}`)).toBeNull()
+  })
+
+  it('ignores a link with an empty zone', () => {
+    expect(decodePlanRequest(`?${encodePlanRequest(request, '')}`)).toBeNull()
   })
 
   it.each([

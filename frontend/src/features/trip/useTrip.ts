@@ -27,7 +27,7 @@ export interface PreviousDeparture {
 
 function valuesFromRequest({ request, originZone }: TripLink): TripFormValues {
   return {
-    origin: originZone ? { ...request.origin, timezone: originZone } : request.origin,
+    origin: { ...request.origin, timezone: originZone },
     destination: request.destination,
     departureLocal: request.departure_local,
     loadWeightLb: request.load_weight_lb,
@@ -159,9 +159,13 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
       setUpdating(options.update ?? false)
       keyboardSubmit.current = options.keyboard ?? false
       setPlanRequest(request)
-      // The zone is only known for the place the form holds; any other origin gives an incomplete link.
-      const zone = origin && samePlace(origin, request.origin) ? (origin.timezone ?? null) : null
-      window.history.replaceState(null, '', `?${encodePlanRequest(request, zone)}`)
+      // The zone is only known for the place the form holds; a link without it would be malformed, so there is none.
+      const zone = origin && samePlace(origin, request.origin) ? origin.timezone : undefined
+      window.history.replaceState(
+        null,
+        '',
+        zone ? `?${encodePlanRequest(request, zone)}` : window.location.pathname,
+      )
       if (!navigator.onLine) {
         cancelRequest()
         setUpdating(false)
