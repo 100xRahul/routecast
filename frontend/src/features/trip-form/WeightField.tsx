@@ -31,7 +31,9 @@ export function WeightField({ value, onChange, error }: Props) {
       <Label className={LABEL}>Cargo weight (lb)</Label>
       <Input className={`${INPUT} tabular-nums`} placeholder="For example 42,000" />
       {error ? (
-        <FieldError className={ERROR}>{error}</FieldError>
+        <FieldError data-field-error className={ERROR}>
+          {error}
+        </FieldError>
       ) : (
         <Text slot="description" className={HELP}>
           {`Cargo only, not gross vehicle weight. 1 to ${MAX_LOAD_LB.toLocaleString('en-US')} lb.`}

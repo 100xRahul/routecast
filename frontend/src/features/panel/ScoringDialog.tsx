@@ -20,7 +20,7 @@ function cell(rules: RulesResponse, condition: RiskCondition, level: RiskLevel) 
   }
   return (
     <>
-      {bandText(band, condition)}
+      {bandText(band, condition, rules.conditions[condition].bands)}
       {band.load_rule ? <span className="block text-ink-2">Load rule</span> : null}
     </>
   )

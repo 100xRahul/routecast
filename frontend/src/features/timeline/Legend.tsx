@@ -4,7 +4,7 @@ import type { RiskCondition, RulesResponse } from '../../api/types'
 import { InfoPopover } from '../../components/ui/InfoPopover'
 import { formatInt } from '../../lib/format'
 import { LEVEL_LABEL, RISK_LEVELS } from '../../lib/risk'
-import { bandEdges, formatEdge } from '../../lib/rules'
+import { bandEdges, formatEdge, openEdgeLabel } from '../../lib/rules'
 import { type HeatmapModeConfig, rampGradientCss } from '../heatmap/ramps'
 
 export const CAPTION = 'Corridor weather at this hour, not at checkpoint ETAs.'
@@ -64,6 +64,7 @@ function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
   // has none, and the last edge reads open-ended because its band has no upper limit.
   const ticks = bands.length > 0 ? [ramp.min, ...edges] : []
   const openFrom = bands.at(-1)?.to === null ? edges.at(-1) : undefined
+  const openLabel = openEdgeLabel(bands, condition)
   const percent = (value: number) => `${(((value - ramp.min) / (ramp.max - ramp.min)) * 100).toString()}%`
   return (
     <div role="group" aria-label={`${name}, ${ramp.unit}`}>
@@ -78,8 +79,7 @@ function RampScale({ mode, rules, loadWeightLb }: Omit<Props, 'fallback'>) {
           <span key={value} className="absolute top-0 h-2" style={{ left: percent(value) }}>
             <span className="absolute -top-0.5 h-3 w-px bg-ink-3" />
             <span className="absolute top-3 -translate-x-1/2 text-caption text-ink-2 tabular-nums">
-              {formatEdge(value, condition)}
-              {value === openFrom ? '+' : null}
+              {value === openFrom && openLabel ? openLabel : formatEdge(value, condition)}
             </span>
           </span>
         ))}

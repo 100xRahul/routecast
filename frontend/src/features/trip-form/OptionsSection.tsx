@@ -53,7 +53,7 @@ export function OptionsSection({ intervalMiles, applyHos, onInterval, onHos, def
               onChange={onInterval}
             />
             {error ? (
-              <p role="alert" className={ERROR}>
+              <p data-field-error className={ERROR}>
                 {error}
               </p>
             ) : null}

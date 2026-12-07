@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 
 import { ApiError } from '../../api/client'
 import { usePlan } from '../../api/hooks'
-import type { LabelledPoint, PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
+import type { LabelledPoint, PlanRequest, PlanResponse } from '../../api/types'
 import { decodePlanRequest, encodePlanRequest, type TripLink } from '../../lib/urlState'
 import { playback } from '../heatmap/playback'
 import {
@@ -11,19 +11,7 @@ import {
   toPlanRequest,
   type TripFormValues,
 } from '../trip-form/validation'
-import { type Restored, saveSession } from './session'
-
-/** What a replaced plan said about its recommended route, kept so two departures can be compared. */
-export interface PreviousDeparture {
-  routeId: string
-  routeName: string
-  departureUtc: string
-  timezone: string
-  summary: RiskSummary
-  tripTimeS: number
-  arrivalUtc: string
-  arrivalTimezone: string
-}
+import { type PreviousDeparture, type Restored, saveSession } from './session'
 
 function valuesFromRequest({ request, originZone }: TripLink): TripFormValues {
   return {
@@ -112,7 +100,7 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
   const [plan, setPlan] = useState<PlanResponse | null>(kept.plan ?? null)
   const [planRequest, setPlanRequest] = useState<PlanRequest | null>(kept.request ?? null)
   const [offer, setOffer] = useState(restored.offer)
-  const [previous, setPrevious] = useState<PreviousDeparture | null>(null)
+  const [previous, setPrevious] = useState<PreviousDeparture | null>(kept.previousDeparture ?? null)
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(kept.selectedRouteId ?? null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [editing, setEditing] = useState(!kept.plan)
@@ -213,8 +201,8 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
   }, [values])
 
   useEffect(() => {
-    saveSession({ plan, request: planRequest, selectedRouteId })
-  }, [plan, planRequest, selectedRouteId])
+    saveSession({ plan, request: planRequest, selectedRouteId, previousDeparture: previous })
+  }, [plan, planRequest, selectedRouteId, previous])
 
   const clearFocusRequest = useCallback(() => {
     setFocusResults(false)
@@ -251,6 +239,7 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
         setPlan(offer.plan)
         setPlanRequest(offer.request)
         setSelectedRouteId(offer.selectedRouteId ?? offer.plan.recommendation.route_id)
+        setPrevious(offer.previousDeparture ?? null)
         setEditing(false)
         setOffer(null)
       }

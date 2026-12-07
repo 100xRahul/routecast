@@ -1,7 +1,7 @@
 import type { PlanResponse, Route } from '../../api/types'
 import { formatDuration, milesText } from '../../lib/format'
 import { formatFullWhen } from '../../lib/time'
-import type { PreviousDeparture } from '../trip/useTrip'
+import type { PreviousDeparture } from '../trip/session'
 
 export const DEPARTURE_COMPARISON_ID = 'departure-comparison'
 

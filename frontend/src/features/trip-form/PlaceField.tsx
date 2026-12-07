@@ -68,7 +68,7 @@ export function PlaceField({ label, kind, value, onChange, error, hint, quiet, o
   }
 
   return (
-    <div className="grid grid-cols-[2.75rem_1fr] gap-x-2">
+    <div data-field={kind} className="grid grid-cols-[2.75rem_1fr] gap-x-2">
       <RailMark kind={kind} />
       <ComboBox
         items={options}
@@ -109,7 +109,11 @@ export function PlaceField({ label, kind, value, onChange, error, hint, quiet, o
           autoComplete="off"
           autoCapitalize="words"
         />
-        {error ? <FieldError className={ERROR}>{error}</FieldError> : null}
+        {error ? (
+          <FieldError data-field-error className={ERROR}>
+            {error}
+          </FieldError>
+        ) : null}
         {hint && !error ? (
           <Text slot="description" className="mt-1 block text-small text-ink-3">
             {hint}

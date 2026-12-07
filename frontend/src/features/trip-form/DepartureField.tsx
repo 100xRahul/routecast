@@ -73,7 +73,7 @@ export function DepartureField({
   }, [wantsFocus, onFocused])
 
   return (
-    <div className="relative">
+    <div data-field="departure_local" className="relative">
       <DatePicker
         ref={root}
         value={picked}
@@ -109,7 +109,9 @@ export function DepartureField({
           </AriaButton>
         </Group>
         {error ? (
-          <FieldError className={ERROR}>{error}</FieldError>
+          <FieldError data-field-error className={ERROR}>
+            {error}
+          </FieldError>
         ) : (
           <Text slot="description" className={HELP}>
             {helper}

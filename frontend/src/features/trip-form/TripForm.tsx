@@ -1,5 +1,5 @@
 import { ArrowUpDown } from 'lucide-react'
-import { type ReactNode, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import { useHealth } from '../../api/hooks'
 import type { PlanRequest } from '../../api/types'
@@ -7,13 +7,29 @@ import { Button } from '../../components/ui/Button'
 import { Tip } from '../../components/ui/Tip'
 import { formatInt } from '../../lib/format'
 import { useMediaQuery } from '../../lib/useMediaQuery'
+import { scrollIntoScroller } from '../shell/scroll'
 import { currentLocalText } from './departure'
 import { DepartureField } from './DepartureField'
 import { TRIP_FORM_ID } from './form'
 import { OptionsSection } from './OptionsSection'
 import { PlaceField } from './PlaceField'
-import { type FieldErrors, toPlanRequest, type TripFormValues, validateTrip } from './validation'
+import {
+  FIELD_NAMES,
+  type FieldErrors,
+  type FieldName,
+  toPlanRequest,
+  type TripFormValues,
+  validateTrip,
+} from './validation'
 import { WeightField } from './WeightField'
+
+const FOCUSABLE: Record<FieldName, string> = {
+  origin: 'input',
+  destination: 'input',
+  departure_local: '[role="spinbutton"]',
+  load_weight_lb: 'input',
+  interval_miles: '[role="radio"][data-selected="true"]',
+}
 
 interface Props {
   values: TripFormValues
@@ -42,6 +58,28 @@ export function TripForm({
   const roomy = useMediaQuery('(min-width: 768px)')
   const limits = useHealth().data?.limits
   const errors = { ...serverErrors, ...clientErrors }
+
+  useEffect(() => {
+    const field = FIELD_NAMES.find((name) => serverErrors[name])
+    if (!field) {
+      return
+    }
+    let frame = requestAnimationFrame(() => {
+      setQuiet(true)
+      const root = form.current?.querySelector<HTMLElement>(`[data-field="${field}"]`)
+      const error = root?.querySelector<HTMLElement>('[data-field-error]')
+      if (!root || !error) {
+        return
+      }
+      scrollIntoScroller(error)
+      frame = requestAnimationFrame(() => {
+        root.querySelector<HTMLElement>(FOCUSABLE[field])?.focus({ preventScroll: true })
+      })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [serverErrors])
 
   const set = (patch: Partial<TripFormValues>) => {
     const zone = patch.origin?.timezone
@@ -144,25 +182,29 @@ export function TripForm({
         wantsFocus={departureFocus}
         onFocused={onDepartureFocused}
       />
-      <WeightField
-        value={values.loadWeightLb}
-        onChange={(loadWeightLb) => {
-          set({ loadWeightLb })
-        }}
-        error={errors.load_weight_lb}
-      />
-      <OptionsSection
-        defaultOpen={roomy}
-        error={errors.interval_miles}
-        intervalMiles={values.intervalMiles}
-        applyHos={values.applyHos}
-        onInterval={(intervalMiles) => {
-          set({ intervalMiles })
-        }}
-        onHos={(applyHos) => {
-          set({ applyHos })
-        }}
-      />
+      <div data-field="load_weight_lb">
+        <WeightField
+          value={values.loadWeightLb}
+          onChange={(loadWeightLb) => {
+            set({ loadWeightLb })
+          }}
+          error={errors.load_weight_lb}
+        />
+      </div>
+      <div data-field="interval_miles">
+        <OptionsSection
+          defaultOpen={roomy}
+          error={errors.interval_miles}
+          intervalMiles={values.intervalMiles}
+          applyHos={values.applyHos}
+          onInterval={(intervalMiles) => {
+            set({ intervalMiles })
+          }}
+          onHos={(applyHos) => {
+            set({ applyHos })
+          }}
+        />
+      </div>
       {submit}
     </form>
   )
