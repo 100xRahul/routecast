@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError } from '../../api/client'
-import { usePlan } from '../../api/hooks'
+import { useGeocode, usePlan } from '../../api/hooks'
 import type { PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
 import { decodePlanRequest, encodePlanRequest } from '../../lib/urlState'
 import { playback } from '../heatmap/playback'
@@ -44,6 +44,9 @@ function emptyValues(): TripFormValues {
     applyHos: true,
   }
 }
+
+// Coordinates in a shared link and in the geocoder's answer for the same place agree to far better than this.
+const SAME_POINT_DEGREES = 0.001
 
 const samePlace = (a: PlanResponse['inputs']['origin'], b: PlanResponse['inputs']['origin']) =>
   a.lat === b.lat && a.lon === b.lon
@@ -129,6 +132,28 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     }))
   })
   const { mutate, cancel: cancelRequest } = mutation
+
+  // A link carries coordinates only. The departure field needs the origin's zone before any plan has come back
+  // (a rejected departure never gets one), so it is read from the geocoder instead of asking for the origin again.
+  const unzoned = values.origin && !values.origin.timezone ? values.origin : null
+  const zoneLookup = useGeocode(unzoned?.label ?? '')
+  useEffect(() => {
+    const match =
+      unzoned &&
+      zoneLookup.data?.results.find(
+        (result) =>
+          Math.abs(result.lat - unzoned.lat) < SAME_POINT_DEGREES &&
+          Math.abs(result.lon - unzoned.lon) < SAME_POINT_DEGREES,
+      )
+    if (match?.timezone) {
+      const { timezone } = match
+      setValues((current) =>
+        current.origin && !current.origin.timezone
+          ? { ...current, origin: { ...current.origin, timezone } }
+          : current,
+      )
+    }
+  }, [unzoned, zoneLookup.data])
 
   const submit = useCallback(
     (request: PlanRequest, options: { keyboard?: boolean; update?: boolean } = {}) => {
