@@ -15,19 +15,37 @@ const HALO_PX = 2
 // From the chevron's centre to the nearest edge of the label.
 const GAP_PX = 15
 
-type Side = 'right' | 'left' | 'below' | 'above'
-const SIDES: readonly Side[] = ['right', 'left', 'below', 'above']
+// A label above or below the chevron may also hang off it to one side, which keeps it inside the map next to an edge.
+const HANG_PX = 8
+
+type Side =
+  'right' | 'left' | 'below' | 'above' | 'belowStart' | 'aboveStart' | 'belowEnd' | 'aboveEnd' | 'none'
+const SIDES: readonly Exclude<Side, 'none'>[] = [
+  'right',
+  'left',
+  'below',
+  'above',
+  'belowStart',
+  'aboveStart',
+  'belowEnd',
+  'aboveEnd',
+]
 const SIDE_CLASS: Record<Side, string> = {
   right: 'left-[15px] top-0 -translate-y-1/2',
   left: 'right-[15px] top-0 -translate-y-1/2',
   below: 'top-[15px] left-0 -translate-x-1/2',
   above: 'bottom-[15px] left-0 -translate-x-1/2',
+  belowStart: 'top-[15px] -left-2',
+  aboveStart: 'bottom-[15px] -left-2',
+  belowEnd: 'top-[15px] -right-2',
+  aboveEnd: 'bottom-[15px] -right-2',
+  none: 'hidden',
 }
 
 export interface Placement {
   /** The part of the map the UI leaves visible; the label stays whole inside it. */
   area: Box
-  /** Boxes the label should not cover, such as the endpoint names, if there is a side that avoids them. */
+  /** Boxes the label must not cover, such as the endpoint names. */
   avoid: Box[]
 }
 
@@ -40,7 +58,8 @@ const areaOf = (box: Box): number => (box.right - box.left) * (box.bottom - box.
 /**
  * The heading-aware chevron and its "Estimated position" label as an HTML marker over the canvas: moving it with
  * the timeline is a DOM transform, so MapLibre never lays its symbols out again. The label sits on the side that
- * keeps all of it in the visible map.
+ * keeps all of it in the visible map and off the endpoint names; with no such side the label is dropped and the
+ * chevron stays, named for assistive technology by the marker itself.
  */
 export class PositionMarker {
   private readonly marker: Marker
@@ -135,18 +154,29 @@ export class PositionMarker {
     }
     const { x, y } = this.map.project(this.position)
     const w = this.labelWidth
-    const boxes: Record<Side, Box> = {
+    const boxes: Record<(typeof SIDES)[number], Box> = {
       right: { left: x + GAP_PX, right: x + GAP_PX + w, top: y - LINE_PX / 2, bottom: y + LINE_PX / 2 },
       left: { left: x - GAP_PX - w, right: x - GAP_PX, top: y - LINE_PX / 2, bottom: y + LINE_PX / 2 },
       below: { left: x - w / 2, right: x + w / 2, top: y + GAP_PX, bottom: y + GAP_PX + LINE_PX },
       above: { left: x - w / 2, right: x + w / 2, top: y - GAP_PX - LINE_PX, bottom: y - GAP_PX },
+      belowStart: {
+        left: x - HANG_PX,
+        right: x - HANG_PX + w,
+        top: y + GAP_PX,
+        bottom: y + GAP_PX + LINE_PX,
+      },
+      aboveStart: {
+        left: x - HANG_PX,
+        right: x - HANG_PX + w,
+        top: y - GAP_PX - LINE_PX,
+        bottom: y - GAP_PX,
+      },
+      belowEnd: { left: x + HANG_PX - w, right: x + HANG_PX, top: y + GAP_PX, bottom: y + GAP_PX + LINE_PX },
+      aboveEnd: { left: x + HANG_PX - w, right: x + HANG_PX, top: y - GAP_PX - LINE_PX, bottom: y - GAP_PX },
     }
-    const whole = (side: Side) => overlap(boxes[side], area) >= areaOf(boxes[side]) - 0.5
-    const clear = (side: Side) => !avoid.some((box) => overlap(boxes[side], box) > 0)
-    const side =
-      SIDES.find((s) => whole(s) && clear(s)) ??
-      SIDES.find(whole) ??
-      SIDES.reduce((best, s) => (overlap(boxes[s], area) > overlap(boxes[best], area) ? s : best))
+    const fits = (s: (typeof SIDES)[number]) =>
+      overlap(boxes[s], area) >= areaOf(boxes[s]) - 0.5 && !avoid.some((box) => overlap(boxes[s], box) > 0)
+    const side: Side = SIDES.find(fits) ?? 'none'
     if (side !== this.side) {
       this.side = side
       this.label.className = `absolute whitespace-nowrap text-caption ${SIDE_CLASS[side]}`
