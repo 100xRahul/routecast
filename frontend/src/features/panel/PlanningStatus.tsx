@@ -8,7 +8,7 @@ function Skeleton({ className }: { className: string }) {
   return <div className={`rc-skeleton ${className}`} />
 }
 
-export function PlanningStatus({ onCancel }: { onCancel: () => void }) {
+export function PlanningStatus({ onCancel, skeleton = true }: { onCancel: () => void; skeleton?: boolean }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -28,16 +28,18 @@ export function PlanningStatus({ onCancel }: { onCancel: () => void }) {
         </p>
         <Button onPress={onCancel}>Cancel</Button>
       </div>
-      <div className="mt-4 space-y-3" aria-hidden="true">
-        <Skeleton className="h-6 w-5/6" />
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-10 w-full" />
-        <div className="space-y-2 pt-3">
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-28 w-full" />
-          ))}
+      {skeleton ? (
+        <div className="mt-4 space-y-3" aria-hidden="true">
+          <Skeleton className="h-6 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-10 w-full" />
+          <div className="space-y-2 pt-3">
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-28 w-full" />
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
     </section>
   )
 }

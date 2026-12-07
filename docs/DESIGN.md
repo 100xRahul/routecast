@@ -404,7 +404,8 @@ the dock shows the error with Retry.
 
 ## Visual system
 
-**Type.** IBM Plex Sans with tabular figures on all data. Roles: verdict 22/28 desktop and 20/26
+**Type.** IBM Plex Sans with tabular figures on all data. Sizes are in rem, so a larger browser text size
+scales text, rails and swap controls together instead of letting them collide. Roles: verdict 22/28 desktop and 20/26
 phone, weight 600; route titles and primary numbers 16/24; primary evidence 14/20; secondary metadata 13/18;
 12/16 only for non-critical captions. Section headings ("Routes", "Itinerary") take a quiet
 label role, 13/18 weight 600 in the secondary text colour, so the verdict and route titles
@@ -476,10 +477,13 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
 - **Focus order:** the panel or sheet comes before the map in the DOM, and map attribution is
   the compact "i" control at every width, so the first Tab stops are the product's own. Map
   controls sit inside the visible map area; when the sheet covers the map they are inert.
-- **Stability:** the dock, the action bar and the forecast basis strip reserve their final size
-  before data arrives, so cumulative layout shift stays under 0.1 on phone and desktop. The sheet
-  scroller keeps bottom padding equal to the action bar, so nothing (an error and its Try again
-  included) ends up under it.
+- **Stability:** cumulative layout shift stays under 0.1 on phone and desktop. A shared link on a phone
+  shows only a planning card until the answer is in, and the plan is adopted in a transition after the
+  views it needs have loaded, so the sheet, dock, forecast strip and answer appear in one frame at their
+  final size and push nothing aside. The sheet is placed for its answer in the commit that brings it, the
+  heading font is preloaded, and the map credit follows the sheet by transform. The sheet scroller ends at
+  the action bar instead of running under it, and an error with its Try again is scrolled into view above
+  the bar and kept there while the layout above it settles.
 - **Long content:** every row and callout has `min-width: 0`, wraps names to two lines, and
   truncates only with the full text available on focus or tap.
 

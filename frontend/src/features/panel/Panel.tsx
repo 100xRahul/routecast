@@ -1,9 +1,10 @@
-import { lazy, type ReactNode, Suspense } from 'react'
+import { type ReactNode, Suspense } from 'react'
 
 import { ThemeMenu } from '../../components/ThemeMenu'
 import { Button } from '../../components/ui/Button'
 import { formatWhen } from '../../lib/time'
 import { useMediaQuery } from '../../lib/useMediaQuery'
+import { Results } from '../planViews'
 import { describeProblem } from '../trip/errors'
 import type { useInspection } from '../trip/useInspection'
 import type { useTrip } from '../trip/useTrip'
@@ -13,8 +14,6 @@ import { EmptyState } from './EmptyState'
 import { PlanningStatus } from './PlanningStatus'
 import { PlanProblem } from './PlanProblem'
 import { TripSummary } from './TripSummary'
-
-const Results = lazy(() => import('./Results').then((module) => ({ default: module.Results })))
 
 type Trip = ReturnType<typeof useTrip>
 type Inspect = ReturnType<typeof useInspection>
@@ -80,10 +79,22 @@ function RestoreOffer({
   )
 }
 
+function Offer({ trip }: Pick<Props, 'trip'>) {
+  const { offer } = trip
+  return offer?.plan ? (
+    <RestoreOffer
+      generatedAt={offer.plan.meta.generated_at}
+      zone={offer.plan.inputs.origin.timezone}
+      onRestore={trip.restoreOffer}
+      onDismiss={trip.dismissOffer}
+    />
+  ) : null
+}
+
 function Intro({ trip, phone, onFillExample }: Pick<Props, 'trip' | 'phone' | 'onFillExample'>) {
   // A phone turned sideways is a side panel on a screen too short for the explanation and the first input.
   const short = useMediaQuery('(max-height: 499px)')
-  return trip.plan || trip.planning || trip.error ? null : (
+  return trip.plan || trip.planning || trip.awaiting || trip.error ? null : (
     <EmptyState compact={phone || short} onFillExample={onFillExample} />
   )
 }
@@ -92,27 +103,13 @@ function Status({ trip }: Pick<Props, 'trip'>) {
   if (trip.cancelled && !trip.planning) {
     return <p className="border-t border-line px-4 py-2 text-body text-ink-2">Planning cancelled</p>
   }
-  if (trip.planning && !trip.updating) {
+  if (trip.awaiting || (trip.planning && !trip.updating)) {
     return <PlanningStatus onCancel={trip.cancel} />
   }
   if (trip.error && !trip.planning) {
     return <PlanProblem problem={describeProblem(trip.error)} onRetry={trip.retry} />
   }
   return null
-}
-
-function announcement(trip: Trip): string {
-  if (trip.planning) {
-    return trip.updating ? 'Updating the forecast.' : 'Planning truck routes.'
-  }
-  if (trip.error) {
-    // The visible error is itself an alert, so announcing it here as well would read it twice.
-    return ''
-  }
-  if (trip.cancelled) {
-    return 'Planning cancelled.'
-  }
-  return trip.plan && !trip.stale ? 'Results ready.' : ''
 }
 
 function PanelHeader() {
@@ -172,17 +169,7 @@ export function Panel(props: Props) {
   return (
     <div className="pb-6">
       {planOnPhone ? null : <PanelHeader />}
-      <p role="status" className="sr-only">
-        {announcement(trip)}
-      </p>
-      {trip.offer?.plan ? (
-        <RestoreOffer
-          generatedAt={trip.offer.plan.meta.generated_at}
-          zone={trip.offer.plan.inputs.origin.timezone}
-          onRestore={trip.restoreOffer}
-          onDismiss={trip.dismissOffer}
-        />
-      ) : null}
+      <Offer trip={trip} />
       <Intro trip={trip} phone={props.phone} onFillExample={props.onFillExample} />
       <TripSection
         trip={trip}
@@ -191,13 +178,17 @@ export function Panel(props: Props) {
         onDepartureFocused={props.onDepartureFocused}
       />
       <Status trip={trip} />
-      {plan && route && (!planning || trip.updating) ? (
-        <Suspense fallback={null}>
+      <Suspense fallback={null}>
+        {plan && route && (!planning || trip.updating) ? (
           <Results {...props} plan={plan} route={route} />
-        </Suspense>
+        ) : null}
+      </Suspense>
+      {planOnPhone ? (
+        <>
+          {props.strip}
+          <PanelHeader />
+        </>
       ) : null}
-      {planOnPhone ? props.strip : null}
-      {planOnPhone ? <PanelHeader /> : null}
       <Attribution />
     </div>
   )

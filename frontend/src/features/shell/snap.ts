@@ -14,6 +14,8 @@ const FULL_GAP_PX = 62
 const HALF_MIN_SHARE = 0.4
 const HALF_MAX_SHARE = 0.7
 const HALF_DEFAULT_SHARE = 0.5
+// A phone's dock at 360 to 390 px, for places that have to anticipate it.
+const DOCK_TYPICAL_PX = 140
 // Map left visible above the dock at the half snap, enough to still see the route and pan it.
 const MAP_STRIP_PX = 96
 
@@ -55,4 +57,9 @@ export function nearestSnap(
   return SNAP_NAMES.reduce((best, name) =>
     Math.abs(heights[name] - projected) < Math.abs(heights[best] - projected) ? name : best,
   )
+}
+
+/** How much of a phone's height the sheet and dock will cover once an answer is in, guessed before it is. */
+export function expectedCover(viewportHeight: number): number {
+  return Math.round(viewportHeight * HALF_DEFAULT_SHARE) + DOCK_TYPICAL_PX
 }

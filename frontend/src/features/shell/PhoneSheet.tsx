@@ -7,7 +7,6 @@ import {
 } from 'motion/react'
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
-import { useElementHeight } from '../../lib/useElementHeight'
 import { HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
 import { useViewport } from './useViewport'
 
@@ -46,40 +45,65 @@ interface Drag {
   moved: boolean
 }
 
-/** Where the answer ends inside the content, or null before there is one: that is what the half snap shows. */
-function useAnswerBottom() {
+interface Measured {
+  /** Where the answer ends inside the content, or null before there is one: that is what the half snap shows. */
+  answerBottom: number | null
+  barPx: number | null
+}
+
+/**
+ * Measured in the commit that brings the content, before paint, so the sheet is placed for the answer in the frame
+ * the answer first shows rather than a frame later and again after each late change.
+ */
+function readMeasured(content: HTMLElement | null, bar: HTMLElement | null): Measured {
+  const marker = content?.querySelector('[data-answer-end]')
+  return {
+    answerBottom:
+      content && marker
+        ? Math.round(marker.getBoundingClientRect().bottom - content.getBoundingClientRect().top)
+        : null,
+    barPx: bar ? Math.round(bar.getBoundingClientRect().height) : null,
+  }
+}
+
+const sameMeasured = (a: Measured, b: Measured) => a.answerBottom === b.answerBottom && a.barPx === b.barPx
+
+function useMeasured(children: ReactNode, bar: ReactNode) {
   const content = useRef<HTMLDivElement>(null)
-  const [bottom, setBottom] = useState<number | null>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  const [measured, setMeasured] = useState<Measured>({ answerBottom: null, barPx: null })
+  useLayoutEffect(() => {
+    const apply = () => {
+      const next = readMeasured(content.current, barRef.current)
+      setMeasured((current) => (sameMeasured(current, next) ? current : next))
+    }
+    apply()
+  }, [children, bar])
   useLayoutEffect(() => {
     const element = content.current
     if (!element) {
       return
     }
     let frame = 0
-    const measure = () => {
-      const marker = element.querySelector('[data-answer-end]')
-      setBottom(
-        marker
-          ? Math.round(marker.getBoundingClientRect().bottom - element.getBoundingClientRect().top)
-          : null,
-      )
+    const apply = () => {
+      const next = readMeasured(element, barRef.current)
+      setMeasured((current) => (sameMeasured(current, next) ? current : next))
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(measure)
+      frame = requestAnimationFrame(apply)
     }
     const resize = new ResizeObserver(schedule)
     resize.observe(element)
     const mutate = new MutationObserver(schedule)
     mutate.observe(element, { childList: true, subtree: true })
-    measure()
     return () => {
       cancelAnimationFrame(frame)
       resize.disconnect()
       mutate.disconnect()
     }
   }, [])
-  return [bottom, content] as const
+  return { ...measured, content, barRef }
 }
 
 /**
@@ -90,15 +114,15 @@ function useAnswerBottom() {
 export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar, children }: Props) {
   const viewport = useViewport()
   const reducedMotion = useReducedMotion()
-  const [answerBottom, content] = useAnswerBottom()
-  const [measuredBar, barRef] = useElementHeight()
+  const { answerBottom, barPx, content, barRef } = useMeasured(children, bar)
   // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
   const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
-  const heights = snapHeights(viewport, answerBottom, measuredBar || BAR_ESTIMATE_PX, dockRoom)
+  const heights = snapHeights(viewport, answerBottom, barPx ?? BAR_ESTIMATE_PX, dockRoom)
   const target = heights[snap]
   const height = useMotionValue(target)
   const playing = useRef<AnimationPlaybackControls | null>(null)
   const placedFor = useRef<typeof viewport | null>(null)
+  const placedSnap = useRef(snap)
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
 
@@ -112,12 +136,14 @@ export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar,
   }
 
   useLayoutEffect(() => {
-    // A resize, a rotation or the first paint recomputes the position outright; only a snap change travels.
-    settle(target, placedFor.current !== viewport)
+    // A resize, a rotation, the first paint or a new answer to fit recomputes the position outright; only a snap
+    // change travels.
+    settle(target, placedFor.current !== viewport || placedSnap.current === snap)
     placedFor.current = viewport
+    placedSnap.current = snap
     onHeight(target)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- settle only reads refs and the stable motion value
-  }, [target, viewport])
+  }, [target, viewport, snap])
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -160,7 +186,10 @@ export function PhoneSheet({ snap, onSnap, onHeight, dock, dockRef, dockPx, bar,
 
   return (
     <motion.div className="absolute inset-x-0 bottom-0 z-10" style={{ height }}>
-      <div ref={dockRef} className="absolute inset-x-0 bottom-full border-t border-line bg-surface">
+      <div
+        ref={dockRef}
+        className="absolute inset-x-0 bottom-full border-t border-line bg-surface empty:hidden"
+      >
         {dock(snap)}
       </div>
       <aside aria-label="Trip panel" className="flex h-full flex-col border-t border-line bg-surface">

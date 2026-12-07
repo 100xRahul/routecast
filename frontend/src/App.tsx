@@ -5,34 +5,37 @@ import { useHeatmap } from './api/hooks'
 import { playback } from './features/heatmap/playback'
 import { type HeatmapMode, heatmapModes } from './features/heatmap/ramps'
 import type { RevealRequest } from './features/map/MapView'
+import { Announcer } from './features/panel/Announcer'
 import { Panel } from './features/panel/Panel'
 import { PhoneActions } from './features/panel/PhoneActions'
+import { PlanningStatus } from './features/panel/PlanningStatus'
+import { ForecastStrip, Timeline, usePreloadPlanViews } from './features/planViews'
 import { useLayoutMode } from './features/shell/layout'
 import { scrollToTop } from './features/shell/scroll'
 import { Shell } from './features/shell/Shell'
 import type { SnapName } from './features/shell/snap'
 import { usePanelCollapsed } from './features/shell/usePanelCollapsed'
-import { restoreSession, saveSession } from './features/trip/session'
+import { type Restored, restoreSession, saveSession } from './features/trip/session'
 import { useInspection } from './features/trip/useInspection'
 import { useTrip } from './features/trip/useTrip'
 import { EXAMPLE_TRIP } from './features/trip-form/exampleTrips'
 import { useTheme } from './lib/theme'
+import { decodePlanRequest } from './lib/urlState'
 import { useOnScreen } from './lib/useOnScreen'
 
 const MapView = lazy(() => import('./features/map/MapView').then((module) => ({ default: module.MapView })))
-const ForecastStrip = lazy(() =>
-  import('./features/panel/ForecastStrip').then((module) => ({ default: module.ForecastStrip })),
-)
-const Timeline = lazy(() =>
-  import('./features/timeline/Timeline').then((module) => ({ default: module.Timeline })),
-)
 
 // Enough of the comparison on screen that its own rows, not the action bar, are the next step.
 const COMPARISON_SEEN_RATIO = 0.25
 
+/** A plan to show, or a link about to plan, opens the sheet at the answer; an empty form opens it for typing. */
+function startingSnap(restored: Restored): SnapName {
+  return restored.session.plan || decodePlanRequest(window.location.search) ? 'half' : 'full'
+}
+
 export function App() {
   const [restored] = useState(restoreSession)
-  const [snap, setSnap] = useState<SnapName>(restored.session.plan ? 'half' : 'full')
+  const [snap, setSnap] = useState<SnapName>(() => startingSnap(restored))
   const requestSnap = setSnap
   const inspect = useInspection({
     inspection: restored.session.inspection ?? null,
@@ -63,6 +66,7 @@ export function App() {
     throw new Error('No heatmap modes configured')
   }
   const { plan, selectedRouteId } = trip
+  usePreloadPlanViews(trip)
 
   useEffect(() => {
     playback.setHour(restored.session.hour ?? 0)
@@ -151,9 +155,9 @@ export function App() {
     changeDeparture()
   }
 
-  const renderDock = (dockSnap: SnapName | null) =>
-    plan && route ? (
-      <Suspense fallback={null}>
+  const renderDock = (dockSnap: SnapName | null) => (
+    <Suspense fallback={null}>
+      {plan && route ? (
         <Timeline
           plan={plan}
           route={route}
@@ -171,14 +175,15 @@ export function App() {
           }}
           onUseAsDeparture={useAsDeparture}
         />
-      </Suspense>
-    ) : null
-
-  const strip = plan ? (
-    <Suspense fallback={null}>
-      <ForecastStrip plan={plan} updating={trip.updating} onUpdate={trip.update} />
+      ) : null}
     </Suspense>
-  ) : null
+  )
+
+  const strip = (
+    <Suspense fallback={null}>
+      {plan ? <ForecastStrip plan={plan} updating={trip.updating} onUpdate={trip.update} /> : null}
+    </Suspense>
+  )
 
   const renderPanel = () => (
     <Panel
@@ -201,49 +206,53 @@ export function App() {
   const inspectedCheckpoint = inspect.inspection?.kind === 'checkpoint' ? inspect.inspection.index : null
 
   return (
-    <Shell
-      layout={layout}
-      snap={snap}
-      onSnap={setSnap}
-      collapsed={collapsed}
-      onCollapsedChange={setCollapsed}
-      renderPanel={renderPanel}
-      renderBar={() => (
-        <PhoneActions
-          trip={trip}
-          comparisonSeen={comparisonSeen}
-          onCompare={compare}
-          onChangeDeparture={changeDeparture}
-        />
-      )}
-      renderDock={renderDock}
-      strip={strip}
-      renderMap={(padding) => (
-        <Suspense fallback={null}>
-          <MapView
-            plan={plan}
-            selectedRouteId={selectedRouteId}
-            hoveredRouteId={inspect.hoveredRouteId}
-            hoveredCheckpoint={inspect.hoveredCheckpoint}
-            selectedCheckpoint={inspectedCheckpoint}
-            revealRequest={revealRequest}
-            padding={padding}
-            heatmap={heatmap.data}
-            mode={mode}
-            heatmapVisible={heatmapVisible}
-            onMap={setMap}
-            onSelectRoute={selectRoute}
-            onHoverRoute={inspect.setHoveredRouteId}
-            onHoverCheckpoint={inspect.setHoveredCheckpoint}
-            onInspectCheckpoint={(index) => {
-              if (selectedRouteId) {
-                inspectCheckpoint(selectedRouteId, index)
-              }
-            }}
-            onInspectStop={inspectStop}
+    <>
+      <Announcer trip={trip} />
+      <Shell
+        layout={layout}
+        snap={snap}
+        onSnap={setSnap}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        renderPanel={renderPanel}
+        renderBar={() => (
+          <PhoneActions
+            trip={trip}
+            comparisonSeen={comparisonSeen}
+            onCompare={compare}
+            onChangeDeparture={changeDeparture}
           />
-        </Suspense>
-      )}
-    />
+        )}
+        renderDock={renderDock}
+        strip={strip}
+        pending={trip.awaiting ? <PlanningStatus onCancel={trip.cancel} skeleton={false} /> : null}
+        renderMap={(padding) => (
+          <Suspense fallback={null}>
+            <MapView
+              plan={plan}
+              selectedRouteId={selectedRouteId}
+              hoveredRouteId={inspect.hoveredRouteId}
+              hoveredCheckpoint={inspect.hoveredCheckpoint}
+              selectedCheckpoint={inspectedCheckpoint}
+              revealRequest={revealRequest}
+              padding={padding}
+              heatmap={heatmap.data}
+              mode={mode}
+              heatmapVisible={heatmapVisible}
+              onMap={setMap}
+              onSelectRoute={selectRoute}
+              onHoverRoute={inspect.setHoveredRouteId}
+              onHoverCheckpoint={inspect.setHoveredCheckpoint}
+              onInspectCheckpoint={(index) => {
+                if (selectedRouteId) {
+                  inspectCheckpoint(selectedRouteId, index)
+                }
+              }}
+              onInspectStop={inspectStop}
+            />
+          </Suspense>
+        )}
+      />
+    </>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import { ApiError } from '../../api/client'
 import { useGeocode, usePlan } from '../../api/hooks'
@@ -114,6 +114,10 @@ function useOriginZone(values: TripFormValues): TripFormValues {
   )
 }
 
+/** A shared link plans itself after the first paint, so until it has answered, failed or been cancelled it is pending. */
+const waitsForLink = (linked: boolean, plan: PlanResponse | null, failed: boolean, cancelled: boolean) =>
+  linked && plan === null && !failed && !cancelled
+
 export function useTrip(onPlanned: () => void, restored: Restored) {
   const [urlRequest] = useState(() => {
     const link = decodePlanRequest(window.location.search)
@@ -138,25 +142,30 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
   const keyboardSubmit = useRef(false)
   const planRef = useRef(plan)
 
+  const [settling, startSettling] = useTransition()
   const mutation = usePlan((response) => {
     const before = planRef.current
-    setPrevious((current) => nextPrevious(current, before, response))
     planRef.current = response
-    setPlan(response)
-    setSelectedRouteId(response.recommendation.route_id)
-    setEditing(false)
-    setUpdating(false)
-    setFocusResults(keyboardSubmit.current)
-    onPlanned()
+    // The plan's views load as chunks. Adopting the plan as a transition keeps the planning state on screen until
+    // they are ready, so the answer arrives in one frame instead of pushing the panel around as pieces land.
+    startSettling(() => {
+      setPrevious((current) => nextPrevious(current, before, response))
+      setPlan(response)
+      setSelectedRouteId(response.recommendation.route_id)
+      setEditing(false)
+      setUpdating(false)
+      setFocusResults(keyboardSubmit.current)
+      onPlanned()
+      setValues((current) => ({
+        ...current,
+        origin: current.origin && { ...current.origin, timezone: response.inputs.origin.timezone },
+        destination: current.destination && {
+          ...current.destination,
+          timezone: response.inputs.destination.timezone,
+        },
+      }))
+    })
     playback.setHour(0)
-    setValues((current) => ({
-      ...current,
-      origin: current.origin && { ...current.origin, timezone: response.inputs.origin.timezone },
-      destination: current.destination && {
-        ...current.destination,
-        timezone: response.inputs.destination.timezone,
-      },
-    }))
   })
   const { mutate, cancel: cancelRequest } = mutation
 
@@ -234,7 +243,9 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     dismissOffer: () => {
       setOffer(null)
     },
-    planning: mutation.isPending,
+    planning: mutation.isPending || settling,
+    // Until a shared link answers, the panel already lays out as a plan.
+    awaiting: waitsForLink(urlRequest !== null, plan, mutation.isError, cancelled),
     updating,
     cancelled,
     focusResults,

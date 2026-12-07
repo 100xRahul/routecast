@@ -144,7 +144,8 @@ button {
 }
 
 .maplibregl-ctrl-bottom-right {
-  margin-bottom: var(--map-covered-bottom, 0px);
+  /* A transform rather than a margin: the credit follows the sheet and dock without reflowing the map. */
+  transform: translateY(calc(-1 * var(--map-covered-bottom, 0px)));
   max-width: calc(100% - var(--map-covered-left, 0px));
 }
 .maplibregl-ctrl-group {

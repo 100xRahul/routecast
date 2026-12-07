@@ -1,14 +1,15 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { type CSSProperties, lazy, type ReactNode, Suspense, useState } from 'react'
+import { type CSSProperties, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 
 import { Button } from '../../components/ui/Button'
 import { useElementHeight } from '../../lib/useElementHeight'
 import { type CameraPadding, type LayoutMode, panelWidth } from './layout'
-import type { SnapName } from './snap'
+import { expectedCover, type SnapName } from './snap'
 import { useViewport } from './useViewport'
 
 // Only phones need the sheet and the animation library behind it.
-const PhoneSheet = lazy(() => import('./PhoneSheet').then((module) => ({ default: module.PhoneSheet })))
+const loadPhoneSheet = () => import('./PhoneSheet')
+const PhoneSheet = lazy(() => loadPhoneSheet().then((module) => ({ default: module.PhoneSheet })))
 
 const EDGE_PX = 24
 const TOP_PX = 56
@@ -32,6 +33,8 @@ interface Props {
   renderBar: () => ReactNode
   renderDock: (snap: SnapName | null) => ReactNode
   strip: ReactNode
+  /** On a phone, shown alone at the bottom instead of the sheet while a shared link is still planning. */
+  pending: ReactNode
 }
 
 function CollapseButton({
@@ -62,6 +65,17 @@ function CollapseButton({
   )
 }
 
+/**
+ * What the bottom of the screen hides. Until the sheet exists the credit control waits where the answer will leave
+ * room for it, so it moves little when the answer arrives instead of travelling from the bottom of the screen.
+ */
+function coveredPx(phone: boolean, holdingSheet: boolean, sheetPx: number, dockPx: number, height: number) {
+  if (holdingSheet) {
+    return expectedCover(height)
+  }
+  return phone ? sheetPx + dockPx : dockPx
+}
+
 export function Shell({
   layout,
   snap,
@@ -73,6 +87,7 @@ export function Shell({
   renderBar,
   renderDock,
   strip,
+  pending,
 }: Props) {
   const viewport = useViewport()
   const [sheetPx, setSheetPx] = useState(0)
@@ -81,8 +96,15 @@ export function Shell({
   const panelPx = panelWidth(layout, viewport.width)
   const hiddenPanel = !phone && collapsed
   const leftInset = phone || hiddenPanel ? 0 : panelPx
+  const holdingSheet = phone && pending !== null
 
-  const coveredBottom = phone ? sheetPx + dockHeight : dockHeight
+  useEffect(() => {
+    if (holdingSheet) {
+      void loadPhoneSheet()
+    }
+  }, [holdingSheet])
+
+  const coveredBottom = coveredPx(phone, holdingSheet, sheetPx, dockHeight, viewport.height)
   const padding: CameraPadding = phone
     ? { top: PHONE_TOP_PX, right: EDGE_PX, left: EDGE_PX, bottom: coveredBottom + SHEET_GAP_PX }
     : {
@@ -96,17 +118,23 @@ export function Shell({
     <div className="relative h-dvh overflow-clip bg-canvas">
       {phone ? (
         <Suspense fallback={null}>
-          <PhoneSheet
-            snap={snap}
-            onSnap={onSnap}
-            onHeight={setSheetPx}
-            dock={renderDock}
-            dockRef={dockRef}
-            dockPx={dockHeight}
-            bar={renderBar()}
-          >
-            {renderPanel()}
-          </PhoneSheet>
+          {pending ? (
+            <div className="absolute inset-x-0 bottom-0 z-10 bg-surface pb-[env(safe-area-inset-bottom)]">
+              {pending}
+            </div>
+          ) : (
+            <PhoneSheet
+              snap={snap}
+              onSnap={onSnap}
+              onHeight={setSheetPx}
+              dock={renderDock}
+              dockRef={dockRef}
+              dockPx={dockHeight}
+              bar={renderBar()}
+            >
+              {renderPanel()}
+            </PhoneSheet>
+          )}
         </Suspense>
       ) : (
         <>
@@ -128,7 +156,7 @@ export function Shell({
           />
           <div
             ref={dockRef}
-            className="absolute right-0 bottom-0 z-10 border-t border-line bg-surface"
+            className="absolute right-0 bottom-0 z-10 border-t border-line bg-surface empty:hidden"
             style={{ left: leftInset }}
           >
             {renderDock(null)}
