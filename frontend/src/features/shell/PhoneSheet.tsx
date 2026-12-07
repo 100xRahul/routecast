@@ -1,6 +1,7 @@
 import { animate, type AnimationPlaybackControls, motion, useMotionValue } from 'motion/react'
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
+import { MoreBelow } from '../../components/ui/MoreBelow'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { type AnswerEnds, HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
 import { useViewport } from './useViewport'
@@ -240,6 +241,7 @@ export function PhoneSheet({
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div ref={content}>{children}</div>
+          <MoreBelow size="h-4 -mt-4" />
         </div>
         <div
           ref={barRef}

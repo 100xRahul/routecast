@@ -1,13 +1,12 @@
-import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
-import { type ReactNode, useCallback, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Dialog, DialogTrigger, Popover, RadioButton, RadioField, RadioGroup } from 'react-aria-components'
 
 import { Button } from '../../components/ui/Button'
+import { MoreBelow } from '../../components/ui/MoreBelow'
 import { Toggle } from '../../components/ui/Toggle'
 import { formatInt } from '../../lib/format'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
-import { scrollParent } from '../shell/scroll'
 
 interface Props {
   mode: HeatmapModeConfig
@@ -25,44 +24,6 @@ interface Props {
   legend?: ReactNode
   /** And the frame data, after the layers. */
   extra?: ReactNode
-}
-
-/**
- * A fade at the bottom of the menu while it holds more than shows, so the rest is not left unseen. It sits last
- * inside the menu and finds the scroller that holds it.
- */
-function MoreBelow() {
-  const [more, setMore] = useState(false)
-  const ref = useCallback((fade: HTMLElement | null) => {
-    const scroller = scrollParent(fade)
-    if (!scroller) {
-      return
-    }
-    const update = () => {
-      setMore(scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1)
-    }
-    update()
-    scroller.addEventListener('scroll', update, { passive: true })
-    const resize = new ResizeObserver(update)
-    resize.observe(scroller)
-    if (scroller.firstElementChild) {
-      resize.observe(scroller.firstElementChild)
-    }
-    return () => {
-      scroller.removeEventListener('scroll', update)
-      resize.disconnect()
-    }
-  }, [])
-  return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className={clsx(
-        'pointer-events-none sticky bottom-0 -mt-8 h-8 bg-linear-to-t from-surface to-transparent',
-        more ? 'opacity-100' : 'opacity-0',
-      )}
-    />
-  )
 }
 
 const layerName = (mode: HeatmapModeConfig, loadWeightLb: number) =>
@@ -144,7 +105,7 @@ export function LayerControl({
             </Toggle>
           ) : null}
           {extra ? <div className="border-t border-line px-2 pt-3 pb-1">{extra}</div> : null}
-          <MoreBelow />
+          <MoreBelow size="h-8 -mt-8" />
         </Dialog>
       </Popover>
     </DialogTrigger>
