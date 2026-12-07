@@ -5,7 +5,7 @@ import type { Box } from './boxes'
 import { chooseNameSides, endpointBoxes, type NameSide } from './camera'
 
 // Text is measured on a canvas, which the unit tests do not have.
-vi.mock('./textWidth', () => ({ textWidth: (text: string) => text.length * 7 }))
+vi.mock('./textWidth', () => ({ drawnTextWidth: (text: string) => text.length * 7 }))
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom })
 const sides = (names: Partial<Record<NameSide, Box>>): Record<NameSide, Box> => ({

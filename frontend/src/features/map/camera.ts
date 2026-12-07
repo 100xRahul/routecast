@@ -4,7 +4,7 @@ import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
 import { type Box, intersects, isInside } from './boxes'
 import { type Extent, type Reach } from './fitPadding'
-import { textWidth } from './textWidth'
+import { drawnTextWidth } from './textWidth'
 
 const ENDPOINT_TEXT_PX = 13
 // The endpoint layer wraps names at 12 em.
@@ -74,7 +74,7 @@ interface Endpoint {
 function endpointGeometry(plan: PlanResponse): Endpoint[] {
   const { origin, destination } = plan.inputs
   const labelSize = (label: string) => {
-    const width = textWidth(shortPlace(label), 600, ENDPOINT_TEXT_PX)
+    const width = drawnTextWidth(shortPlace(label), ENDPOINT_TEXT_PX)
     return { width: Math.min(width, ENDPOINT_WRAP_PX), height: Math.ceil(width / ENDPOINT_WRAP_PX) * LINE_PX }
   }
   return [
