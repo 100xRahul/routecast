@@ -42,8 +42,8 @@ const OPACITY_CAP: Record<Theme, number> = { light: 0.55, dark: 0.45 }
  * two thirds, High and above the full cap; the physical ramps start transparent at zero.
  */
 const RISK_HEX: Record<Theme, readonly [string, string, string, string, string]> = {
-  light: ['#2FA99B', '#E8B923', '#EE7B1E', '#D4243F', '#6A2FA3'],
-  dark: ['#1F8F84', '#B8921F', '#D2691A', '#C42B49', '#6C48B8'],
+  light: ['#CCFFF9', '#BB9A00', '#B46A08', '#9D0012', '#0A0015'],
+  dark: ['#101818', '#876200', '#B25A07', '#DE7D93', '#F2E5FF'],
 }
 const RISK_SHARE = [1 / 3, 2 / 3, 1, 1, 1]
 
