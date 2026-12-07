@@ -9,6 +9,7 @@ export interface MapColors {
   markerStroke: string
   calloutFill: string
   calloutBorder: string
+  calloutDetail: string
   label: string
   labelHalo: string
 }
@@ -23,6 +24,7 @@ export const MAP_COLORS: Record<Theme, MapColors> = {
     markerStroke: '#FFFFFF',
     calloutFill: '#FCFCFD',
     calloutBorder: '#7B8799',
+    calloutDetail: '#475467',
     label: '#0F172A',
     labelHalo: '#FCFCFD',
   },
@@ -35,6 +37,7 @@ export const MAP_COLORS: Record<Theme, MapColors> = {
     markerStroke: '#0B0F14',
     calloutFill: '#11161D',
     calloutBorder: '#5B6678',
+    calloutDetail: '#A9B3C1',
     label: '#E6EAF0',
     labelHalo: '#11161D',
   },

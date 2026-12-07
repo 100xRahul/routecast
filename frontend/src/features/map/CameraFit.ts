@@ -1,7 +1,7 @@
 import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
 import type { Position } from '../../api/types'
-import type { Box } from './camera'
+import type { Box } from './boxes'
 import { type Extent, labelPadding } from './fitPadding'
 
 const FIT_MAX_ZOOM = 12
@@ -10,6 +10,17 @@ const MAX_SCALE = 512 * 2 ** FIT_MAX_ZOOM
 const MIN_WINDOW_PX = 120
 // Layout changes arrive in steps (answer measured, sheet snapped, dock sized); one fit follows the last of them.
 const SETTLE_MS = 120
+// The fit's own margin around the covered area: a side that moved by no more leaves the framed routes where they were
+// visible, so a dock that gains or loses a line while the timeline moves does not move the map.
+const TOLERANCE_PX = 16
+
+/** Tags the `moveend` of a fit, so what is laid out against the camera is chosen again for it. */
+const FITTED = { fitted: true }
+/** Tags the `moveend` of the resize a fit starts with: the camera it ends on is about to change, so nothing is laid out. */
+const SIZING = { sizing: true }
+
+export const endsFit = (event: object): boolean => 'fitted' in event
+export const sizesForFit = (event: object): boolean => 'sizing' in event
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -25,13 +36,12 @@ interface Request {
  */
 export class CameraFit {
   padding: PaddingOptions = { top: 56, right: 24, bottom: 24, left: 24 }
+  /** The padding the camera was last fitted under. */
+  private fitted: PaddingOptions = this.padding
   private last: Request | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
 
-  constructor(
-    private readonly map: MapLibreMap,
-    private readonly onFit: () => void,
-  ) {}
+  constructor(private readonly map: MapLibreMap) {}
 
   request(bounds: Request['bounds'], extents: Extent[], duration: number): void {
     this.last = { bounds, extents }
@@ -52,13 +62,12 @@ export class CameraFit {
     }
   }
 
-  /** Whether the padding differs from the one in use; the new one is kept either way. */
+  /** Whether the padding moved far enough from the one the camera was fitted under to need a new fit. */
   setPadding(padding: PaddingOptions): boolean {
-    const same = (Object.keys(padding) as (keyof PaddingOptions)[]).every(
-      (side) => padding[side] === this.padding[side],
-    )
     this.padding = padding
-    return !same
+    return (Object.keys(padding) as (keyof PaddingOptions)[]).some(
+      (side) => Math.abs((padding[side] ?? 0) - (this.fitted[side] ?? 0)) > TOLERANCE_PX,
+    )
   }
 
   dispose(): void {
@@ -78,9 +87,8 @@ export class CameraFit {
   }
 
   private apply({ bounds, extents }: Request, duration: number): void {
-    // `resize` ends in a `moveend` of its own, so the fit is announced after it.
-    this.map.resize()
-    this.onFit()
+    this.fitted = this.padding
+    this.map.resize(SIZING)
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
     const window = this.window()
     const names = labelPadding(
@@ -89,15 +97,19 @@ export class CameraFit {
       { width: window.right - window.left, height: window.bottom - window.top },
       MAX_SCALE,
     )
-    this.map.fitBounds(bounds, {
-      padding: {
-        top: window.top + names.top,
-        right: width - window.right + names.right,
-        left: window.left + names.left,
-        bottom: height - window.bottom + names.bottom,
+    this.map.fitBounds(
+      bounds,
+      {
+        padding: {
+          top: window.top + names.top,
+          right: width - window.right + names.right,
+          left: window.left + names.left,
+          bottom: height - window.bottom + names.bottom,
+        },
+        duration: reducedMotion() ? 0 : duration,
+        maxZoom: FIT_MAX_ZOOM,
       },
-      duration: reducedMotion() ? 0 : duration,
-      maxZoom: FIT_MAX_ZOOM,
-    })
+      FITTED,
+    )
   }
 }

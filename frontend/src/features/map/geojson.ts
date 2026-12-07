@@ -5,8 +5,6 @@ import { shortPlace } from '../../lib/place'
 import { riskColor } from '../../lib/risk'
 import { splitRouteByWindows } from '../../lib/segments'
 import type { Theme } from '../../lib/theme'
-import { calloutImageName } from './calloutImage'
-import type { Callout } from './callouts'
 import { ICON } from './icons'
 
 const collection = (features: Feature[]): Collection => ({ type: 'FeatureCollection', features })
@@ -111,17 +109,4 @@ export function endpointsCollection(plan: PlanResponse, named: readonly boolean[
       side: 'destination',
     }),
   ])
-}
-
-export function calloutsCollection(callouts: readonly Callout[], theme: Theme): Collection {
-  return collection(
-    callouts.map((callout, id) =>
-      point(id, callout.position, {
-        route_id: callout.routeId,
-        sort_key: callout.sortKey,
-        anchor: callout.anchor,
-        icon: calloutImageName(callout, theme),
-      }),
-    ),
-  )
 }

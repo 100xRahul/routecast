@@ -2,8 +2,9 @@ import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
 import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
-import { textWidth } from './calloutImage'
-import type { Extent } from './fitPadding'
+import { type Box } from './boxes'
+import { type Extent, type Reach } from './fitPadding'
+import { textWidth } from './textWidth'
 
 const ENDPOINT_TEXT_PX = 13
 // The endpoint layer wraps names at 12 em.
@@ -42,15 +43,14 @@ export function routesBounds(routes: Route[]): [Position, Position] {
   ]
 }
 
-export interface Box {
-  left: number
-  top: number
-  right: number
-  bottom: number
+interface Endpoint {
+  position: Position
+  pin: Reach
+  /** Where the place name is drawn, from the point; a negative side is room kept between the point and the name. */
+  name: Reach
 }
 
-/** How far each endpoint's marker and its place name reach from the point, which does not change with zoom. */
-export function endpointExtents(plan: PlanResponse): Extent[] {
+function endpointGeometry(plan: PlanResponse): Endpoint[] {
   const { origin, destination } = plan.inputs
   const labelSize = (label: string) => {
     const width = textWidth(shortPlace(label), 600, ENDPOINT_TEXT_PX)
@@ -61,30 +61,58 @@ export function endpointExtents(plan: PlanResponse): Extent[] {
   return [
     {
       position: [origin.lon, origin.lat],
-      left: ORIGIN_DOT_PX,
-      right: ORIGIN_LABEL_OFFSET_PX + originLabel.width,
-      up: Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
-      down: Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
+      pin: { left: ORIGIN_DOT_PX, right: ORIGIN_DOT_PX, up: ORIGIN_DOT_PX, down: ORIGIN_DOT_PX },
+      name: {
+        left: -ORIGIN_LABEL_OFFSET_PX,
+        right: ORIGIN_LABEL_OFFSET_PX + originLabel.width,
+        up: originLabel.height / 2,
+        down: originLabel.height / 2,
+      },
     },
     {
       position: [destination.lon, destination.lat],
-      left: PIN_HALF_WIDTH_PX,
-      right: DESTINATION_LABEL_OFFSET_PX + destinationLabel.width,
-      up: Math.max(PIN_HEIGHT_PX, DESTINATION_LABEL_RISE_PX + destinationLabel.height / 2),
-      down: Math.max(0, destinationLabel.height / 2 - DESTINATION_LABEL_RISE_PX),
+      pin: { left: PIN_HALF_WIDTH_PX, right: PIN_HALF_WIDTH_PX, up: PIN_HEIGHT_PX, down: 0 },
+      name: {
+        left: -DESTINATION_LABEL_OFFSET_PX,
+        right: DESTINATION_LABEL_OFFSET_PX + destinationLabel.width,
+        up: DESTINATION_LABEL_RISE_PX + destinationLabel.height / 2,
+        down: destinationLabel.height / 2 - DESTINATION_LABEL_RISE_PX,
+      },
     },
   ]
 }
 
-/** Screen boxes of the endpoints' markers and names, given where the map projects the points. */
+/** How far each endpoint's marker, and the marker with its place name, reach from the point; neither changes with zoom. */
+export function endpointExtents(plan: PlanResponse): Extent[] {
+  return endpointGeometry(plan).map(({ position, pin, name }) => ({
+    position,
+    pin,
+    named: {
+      left: Math.max(pin.left, name.left),
+      right: Math.max(pin.right, name.right),
+      up: Math.max(pin.up, name.up),
+      down: Math.max(pin.down, name.down),
+    },
+  }))
+}
+
+const reachBox = ({ x, y }: { x: number; y: number }, reach: Reach): Box => ({
+  left: x - reach.left,
+  right: x + reach.right,
+  top: y - reach.up,
+  bottom: y + reach.down,
+})
+
+/** Screen boxes of the endpoints' markers and of their place names, given where the map projects the points. */
 export function endpointBoxes(
   plan: PlanResponse,
   project: (position: Position) => { x: number; y: number },
-): Box[] {
-  return endpointExtents(plan).map(({ position, left, right, up, down }) => {
-    const { x, y } = project(position)
-    return { left: x - left, top: y - up, right: x + right, bottom: y + down }
-  })
+): { pins: Box[]; names: Box[] } {
+  const geometry = endpointGeometry(plan)
+  return {
+    pins: geometry.map(({ position, pin }) => reachBox(project(position), pin)),
+    names: geometry.map(({ position, name }) => reachBox(project(position), name)),
+  }
 }
 
 export function endpointPositions(plan: PlanResponse | null): Position[] {

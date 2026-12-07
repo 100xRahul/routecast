@@ -91,6 +91,9 @@ after the camera settles (such a loop also reacts to the move that `map.resize()
 span at least 85 % of the window in the constraining dimension, and on a phone the fit targets the
 visible strip above the sheet and dock. Fits run after the panel, sheet and dock have their final
 size; selecting another route does not move the camera, and a layout change refits the last fit.
+Only a real layout change refits (panel collapse, sheet snap, rotation, resize): a side of the
+covered area that moves by 16 px or less, the margin the padding already keeps, does not, so
+content changing inside the dock while the timeline moves never moves the map.
 
 **State that survives interruption.** The form draft and the last successful plan (with its input
 snapshot, selected route and checkpoint, layer, frame and generation time) are stored on the device.
@@ -288,9 +291,13 @@ Each risk encoding has one job: row strips for choosing a route, map colour for 
 itinerary for miles and times, the timeline for the departure window.
 
 **Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
-routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, route
-callouts, then the estimated-position marker: an HTML marker above the canvas, so moving it with the
-timeline is a DOM transform and never makes MapLibre lay out its symbols again. Heatmap opacity at
+routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, then the
+route callouts and the estimated-position marker: HTML markers above the canvas. The map places a
+marker on every frame of a move, and a new choice of callouts replaces the old one in the same task as
+the `moveend` that prompted it; a symbol layer would have shown the previous choice at the new camera
+until a worker had laid the new one out (measured: up to 2 s on this host, drawn clipped under the
+panel or absent). Moving the estimated position with the timeline is a DOM transform and never makes
+MapLibre lay out its symbols again. Heatmap opacity at
 most 0.55 in light and 0.45 in dark (saturated weather must not become glare in a dark cab), no
 blend modes; check No Travel dashes over the worst red and purple cells in both themes.
 
@@ -304,16 +311,20 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
 - Selected route: 6 px, coloured by risk per checkpoint window, with a thin dark casing so every
   colour, including Low, separates from the basemap and the heatmap. No Travel segments are also
   dashed, so risk never depends on colour alone.
-- **Route callouts**: a MapLibre symbol layer, so collision and priority come from the engine. Two
-  lines: the route letter beside its maximum-level exposure ("Severe 12 mi", or "Low" when clean),
-  then trip time; "Recommended" on rank 1. Candidate anchors along each route where it is farthest
-  from the others; `symbol-sort-key` favours rank 1 and the selected route, and lower-priority
-  callouts drop out when space is short. A callout that would extend past the visible map area (past
-  the panel edge, under the dock or sheet, under a map control, or past the viewport) is dropped,
-  never clipped; an endpoint name that would not fit is dropped the same way and its pin stays.
-  Endpoint names use the short place form, and the room they add to a camera fit never takes
-  the routes below the 85 % span: a name that would need more is dropped instead.
-  Clicking selects the route; the rows are the keyboard equivalent.
+- **Route callouts**: HTML markers, whose collision and priority our own search decides in screen
+  space. Two lines: the route letter beside its maximum-level exposure ("Severe 12 mi", or "Low"
+  when clean), then trip time; "Recommended" on rank 1. Candidate anchors along each route where it
+  is farthest from the others, each tried on every side of its point; the selected route and rank 1
+  keep their label first, and lower-priority callouts drop out when space is short. A callout is
+  chosen after every camera move that ends and after a change of the covered area, against the
+  visible map area (the canvas minus the panel, sheet and dock). It must lie whole inside that
+  area, off the map controls and off any drawn endpoint name, and clear of the other callouts;
+  otherwise it is dropped, never clipped. Callouts already shown stay while they still fit, so a
+  small pan does not move them. Through a camera move they stay on their routes. An endpoint name
+  that would not fit is dropped the same way and its pin stays. Endpoint names use the short place
+  form, and the room they add to a camera fit never takes the routes below the 85 % span: a name
+  that would need more is dropped instead. Clicking selects the route; the rows are the keyboard
+  equivalent, so the callouts are hidden from assistive technology.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
   shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least 24×24
   px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse checkpoint, any
@@ -508,7 +519,7 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
 - **Focus order:** the panel or sheet comes before the map in the DOM, and map attribution is
   the compact "i" control at every width, so the first Tab stops are the product's own. The
   map's focus ring is drawn inset on the visible map area, never on the canvas edge under the
-  panel, sheet or dock. Map
+  panel, sheet or dock (2 px in the focus colour, along the visible area's own edges). Map
   controls sit inside the visible map area; when the sheet covers the map they are inert. The zoom
   buttons need 96 px of visible map and the credit 140 px (it sits above whatever covers the map);
   with less, that control is hidden and inert, and the panel footer repeats the credit.

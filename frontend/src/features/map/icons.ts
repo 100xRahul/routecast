@@ -4,9 +4,9 @@ import { LEVEL_SHAPE, RISK_LEVELS, riskColor } from '../../lib/risk'
 import type { Theme } from '../../lib/theme'
 import { MAP_COLORS } from './mapTheme'
 
-const SIZE = 32
+export const SPRITE_PX = 32
 const RATIO = 2
-const SCALE = SIZE / 16
+const SCALE = SPRITE_PX / 16
 
 // The same outlines the panel uses (components/ui/Shape.tsx) on a 16 unit grid.
 const OUTLINE = {
@@ -52,7 +52,7 @@ function draw(
   map: MapLibreMap,
   name: string,
   paint: (ctx: CanvasRenderingContext2D) => void,
-  size: [number, number] = [SIZE, SIZE],
+  size: [number, number] = [SPRITE_PX, SPRITE_PX],
   extra: object = {},
 ) {
   const [canvas, ctx] = canvasOf(...size)

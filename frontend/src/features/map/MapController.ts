@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson'
-import { type Map as MapLibreMap, type PaddingOptions } from 'maplibre-gl'
+import { type Map as MapLibreMap, type MapSourceDataEvent, type PaddingOptions } from 'maplibre-gl'
 
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { frameTimeMs } from '../../lib/frames'
@@ -9,23 +9,11 @@ import { bearingAt, interpolateTrack } from '../../lib/track'
 import { playback } from '../heatmap/playback'
 import { type HeatmapModeConfig } from '../heatmap/ramps'
 import type { CoveredArea } from '../shell/layout'
-import { calloutSize, ensureCalloutImage } from './calloutImage'
-import { calloutAnchors, type ScreenView } from './callouts'
+import { CONTINENTAL_US, endpointExtents, revealPoint, routesBounds } from './camera'
+import { CameraFit, endsFit, sizesForFit } from './CameraFit'
 import {
-  CONTINENTAL_US,
-  endpointBoxes,
-  endpointExtents,
-  endpointPositions,
-  hazardPositions,
-  revealPoint,
-  routesBounds,
-} from './camera'
-import { CameraFit } from './CameraFit'
-import {
-  calloutsCollection,
   checkpointsCollections,
   emptyCollection,
-  endpointsCollection,
   restStopsCollection,
   riskSegmentsCollection,
   routesCollection,
@@ -35,9 +23,10 @@ import { watchGlyphSizes } from './glyphs'
 import { HeatmapOverlay } from './HeatmapOverlay'
 import { addMapIcons } from './icons'
 import { bindInteractions, type Interactions, type MapHandlers } from './interactions'
+import { Labels } from './Labels'
 import { SRC } from './layerIds'
 import { addMapLayers, retheme, setGeoJson } from './layers'
-import { type Placement, PositionMarker } from './PositionMarker'
+import { PositionMarker } from './PositionMarker'
 import { VisibleMap } from './VisibleMap'
 
 const FIRST_FIT_MS = 900
@@ -50,13 +39,12 @@ export class MapController {
   private hoverRouteIndex: number | null = null
   private hoverCheckpoint: { source: string; id: number } | null = null
   private selectedCheckpoint: number | null = null
-  private placement: Placement | null = null
   private lastBearing = 0
   private placed = false
-  private calloutsStale = false
   private overlay: HeatmapOverlay
   private readonly visible: VisibleMap
   private readonly marker: PositionMarker
+  private readonly labels: Labels
   private readonly camera: CameraFit
   private readonly interactions: Interactions
   private readonly unsubscribe: () => void
@@ -72,9 +60,14 @@ export class MapController {
     this.overlay = new HeatmapOverlay(map)
     this.visible = new VisibleMap(map)
     this.marker = new PositionMarker(map, theme)
-    this.camera = new CameraFit(map, () => {
-      this.calloutsStale = true
-    })
+    this.labels = new Labels(
+      map,
+      this.visible,
+      () => ({ plan: this.plan, route: this.route, selectedId: this.selectedId }),
+      theme,
+      handlers,
+    )
+    this.camera = new CameraFit(map)
     this.interactions = bindInteractions(map, handlers, () => this.overlay, {
       frameLabel: () => this.frameLabel(),
       covered: () => this.camera.padding,
@@ -83,40 +76,36 @@ export class MapController {
       this.onHour(playback.hour)
     })
     map.on('moveend', this.onMoveEnd)
+    map.on('sourcedata', this.onSourceData)
     this.stopGlyphWatch = watchGlyphSizes(map)
   }
 
-  /** Labels are placed against the camera, so a refit that just ended can move the best spot. */
-  private readonly onMoveEnd = (): void => {
-    this.placement = null
-    if (this.calloutsStale) {
-      this.calloutsStale = false
-      this.pushCallouts()
-      this.pushEndpoints()
+  /** Labels are laid out against the camera, so every move that ends has them looked at again. */
+  private readonly onMoveEnd = (event: object): void => {
+    if (!sizesForFit(event)) {
+      this.layOut(endsFit(event))
     }
-    this.marker.refresh(this.markerPlacement)
     this.visible.syncControls()
   }
 
-  /** What the marker's label avoids; it changes with the camera and the layout, not with the hour, so it is kept. */
-  private readonly markerPlacement = (): Placement =>
-    (this.placement ??= {
-      area: this.visible.area(),
-      avoid: [
-        ...(this.plan ? endpointBoxes(this.plan, (position) => this.map.project(position)) : []),
-        ...this.visible.controls(),
-      ],
-    })
-
-  private screenView(): ScreenView {
-    return {
-      project: ([lon, lat]) => this.map.project([lon, lat]),
-      pins: endpointPositions(this.plan),
-      markers: hazardPositions(this.route),
-      size: calloutSize,
-      area: this.visible.area(),
-      blocked: this.visible.controls(),
+  /** A selection change reloads the clusters in a worker; the label is placed again once the new ones are drawn. */
+  private readonly onSourceData = (event: MapSourceDataEvent): void => {
+    if (event.sourceId === SRC.hot && event.isSourceLoaded) {
+      void this.map.once('idle', this.placeMarkerLabel)
     }
+  }
+
+  private readonly placeMarkerLabel = (): void => {
+    this.labels.invalidate()
+    this.marker.refresh(this.labels.markerPlacement)
+  }
+
+  /** Names first, because the callouts keep off them, then the callouts, then the marker's label among what is left. */
+  private layOut(afterFit: boolean): void {
+    this.labels.invalidate()
+    this.labels.pushEndpoints()
+    this.labels.showCallouts(afterFit)
+    this.marker.refresh(this.labels.markerPlacement)
   }
 
   private get route(): Route | null {
@@ -145,6 +134,7 @@ export class MapController {
   restyle(theme: Theme, heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
     this.theme = theme
     this.marker.setTheme(theme)
+    this.labels.setTheme(theme)
     addMapIcons(this.map, theme)
     retheme(this.map, theme)
     this.overlay.reattach()
@@ -157,33 +147,17 @@ export class MapController {
   private pushPlanSources(): void {
     const { plan } = this
     this.setSource(SRC.routes, plan ? routesCollection(plan.routes) : emptyCollection())
-    this.pushEndpoints()
+    this.labels.pushEndpoints(true)
     this.applySelection()
-  }
-
-  /** A place name is drawn only where all of it fits in the visible map; the pin is always drawn. */
-  private pushEndpoints(): void {
-    const { plan } = this
-    if (!plan) {
-      this.setSource(SRC.endpoints, emptyCollection())
-      return
-    }
-    const area = this.visible.area()
-    const named = endpointBoxes(plan, (position) => this.map.project(position)).map(
-      (box) =>
-        box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom,
-    )
-    this.setSource(SRC.endpoints, endpointsCollection(plan, named))
   }
 
   setPlan(plan: PlanResponse | null, selectedId: string | null): void {
     this.plan = plan
-    this.placement = null
+    this.labels.invalidate()
     this.selectedId = selectedId
     this.hoverCheckpoint = null
     this.interactions.clearPopup()
-    this.calloutsStale = plan !== null
-    this.setSource(SRC.callouts, emptyCollection())
+    this.labels.clearCallouts()
     this.pushPlanSources()
     if (!plan) {
       if (this.placed) {
@@ -199,7 +173,6 @@ export class MapController {
   /** Called when the UI covering the map changes; refits the last fit without touching selection. */
   setPadding(padding: PaddingOptions, covered: CoveredArea): void {
     this.visible.covered = covered
-    this.placement = null
     this.visible.syncControls()
     const changed = this.camera.setPadding(padding)
     if (!this.placed && !this.route) {
@@ -207,6 +180,8 @@ export class MapController {
       this.camera.request(CONTINENTAL_US, [], 0)
     } else if (changed) {
       this.camera.refit(REFIT_MS)
+    } else {
+      this.layOut(false)
     }
   }
 
@@ -216,6 +191,8 @@ export class MapController {
     }
     this.selectedId = routeId
     this.applySelection()
+    this.labels.showCallouts(true)
+    void this.map.once('idle', this.placeMarkerLabel)
     this.onHour(playback.hour)
   }
 
@@ -233,14 +210,6 @@ export class MapController {
     this.setSource(SRC.hot, checkpoints.hot)
     this.setSource(SRC.restStops, route ? restStopsCollection(route) : emptyCollection())
     this.pushSelectedCheckpoint()
-    this.pushCallouts()
-  }
-
-  /** Labels are searched against the camera, so while a fit is on its way they wait for its `moveend` instead of being computed twice. */
-  private pushCallouts(): void {
-    if (!this.calloutsStale) {
-      this.setSource(SRC.callouts, this.calloutsFor())
-    }
   }
 
   private pushSelectedCheckpoint(): void {
@@ -250,19 +219,6 @@ export class MapController {
   setSelectedCheckpoint(index: number | null): void {
     this.selectedCheckpoint = index
     this.pushSelectedCheckpoint()
-  }
-
-  private calloutsFor(): FeatureCollection {
-    const { plan } = this
-    if (!plan) {
-      return emptyCollection()
-    }
-    const view = this.screenView()
-    const anchors = calloutAnchors(plan.routes, this.selectedId, view)
-    for (const anchor of anchors) {
-      ensureCalloutImage(this.map, anchor, this.theme)
-    }
-    return calloutsCollection(anchors, this.theme)
   }
 
   setHoverRoute(routeId: string | null): void {
@@ -321,13 +277,15 @@ export class MapController {
     this.marker.set(
       interpolateTrack(route.track, departure, arrival, tMs),
       this.lastBearing,
-      this.markerPlacement,
+      this.labels.markerPlacement,
     )
   }
 
   dispose(): void {
     this.camera.dispose()
+    this.labels.dispose()
     this.map.off('moveend', this.onMoveEnd)
+    this.map.off('sourcedata', this.onSourceData)
     this.unsubscribe()
     this.stopGlyphWatch()
     this.marker.dispose()

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Position, Route } from '../../api/types'
-import { type Anchor, calloutAnchors, type ScreenView } from './callouts'
+import { type Box, intersects, isInside } from './boxes'
+import { type Callout, calloutAnchors, calloutBox, calloutsStillFit, type ScreenView } from './callouts'
 
 function route(id: string, rank: number, coordinates: Position[]): Route {
   return {
@@ -25,16 +26,13 @@ describe('calloutAnchors', () => {
     expect(anchors[1]?.detail).toBe('1 h 00 m')
   })
 
-  it('ranks the selected route and better ranks ahead of the rest', () => {
-    const keys = (selected: string) =>
-      Object.fromEntries(
-        calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(41))], selected).map((c) => [
-          c.routeId,
-          c.sortKey,
-        ]),
+  it('lists the selected route first and the rest by rank', () => {
+    const order = (selected: string) =>
+      calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(41))], selected).map(
+        (c) => c.routeId,
       )
-    expect(keys('A').A).toBeLessThan(keys('A').B ?? 0)
-    expect(keys('B').B).toBeLessThan(keys('B').A ?? 0)
+    expect(order('A')).toEqual(['A', 'B'])
+    expect(order('B')).toEqual(['B', 'A'])
   })
 
   it('prefers spots far from the other routes', () => {
@@ -56,39 +54,18 @@ describe('calloutAnchors', () => {
       project: ([lon, lat]) => ({ x: (lon + 100) * 100, y: 500 - (lat - 40) * 20 }),
       pins: [],
       markers: [],
-      size: () => ({ width: 160, height: 40, margin: 8 }),
+      size: () => ({ width: 144, height: 24 }),
       area: { left: 0, top: 0, right: 400, bottom: 600 },
       blocked: [],
     }
-    /** The label's rectangle `inset` px inside its image, which is 160×40 with the face 8 px in. */
-    const boxOf = (anchor: Anchor, position: Position, inset: number) => {
-      const { x, y } = view.project(position)
-      const [w, h, gap] = [160 - 2 * inset, 40 - 2 * inset, 2 + inset]
-      switch (anchor) {
-        case 'bottom':
-          return { left: x - w / 2, right: x + w / 2, top: y - gap - h, bottom: y - gap }
-        case 'top':
-          return { left: x - w / 2, right: x + w / 2, top: y + gap, bottom: y + gap + h }
-        case 'left':
-          return { left: x + gap, right: x + gap + w, top: y - h / 2, bottom: y + h / 2 }
-        case 'right':
-          return { left: x - gap - w, right: x - gap, top: y - h / 2, bottom: y + h / 2 }
-      }
-    }
+    const boxesOf = (anchors: Callout[], on: ScreenView = view) => anchors.map((a) => calloutBox(on, a))
 
     it('keeps labels that would overlap on screen apart and inside the visible area', () => {
       const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.5))], 'A', view)
-      const boxes = anchors.map((a) => boxOf(a.anchor, a.position, 0))
-      expect(boxes.every((b) => b.left >= 0 && b.right <= 400 && b.top >= 0 && b.bottom <= 600)).toBe(true)
-      const [first, second] = boxes
-      const apart =
-        first &&
-        second &&
-        (first.right <= second.left ||
-          second.right <= first.left ||
-          first.bottom <= second.top ||
-          second.bottom <= first.top)
-      expect(apart).toBe(true)
+      expect(anchors).toHaveLength(2)
+      const [first, second] = boxesOf(anchors)
+      expect(boxesOf(anchors).every((box) => isInside(box, view.area))).toBe(true)
+      expect(first && second && !intersects(first, second)).toBe(true)
     })
 
     it('drops a label that has no place inside the visible area instead of clipping it', () => {
@@ -96,28 +73,49 @@ describe('calloutAnchors', () => {
       expect(calloutAnchors([route('A', 1, straight(40))], 'A', narrow)).toEqual([])
     })
 
-    it('does not put a label under a map control', () => {
-      const controlled: ScreenView = {
-        ...view,
-        blocked: [{ left: 0, top: 0, right: 400, bottom: 500 }],
-        area: { left: 0, top: 0, right: 400, bottom: 600 },
-      }
-      for (const anchor of calloutAnchors([route('A', 1, straight(40))], 'A', controlled)) {
-        const { y } = view.project(anchor.position)
-        expect(anchor.anchor === 'top' ? y : y - 40).toBeGreaterThanOrEqual(500 - 40)
+    it('keeps a label off a map control and a place name', () => {
+      const covered: Box[] = [
+        { left: 0, top: 0, right: 400, bottom: 500 },
+        { left: 0, top: 500, right: 200, bottom: 600 },
+      ]
+      const blocked: ScreenView = { ...view, blocked: covered }
+      const anchors = calloutAnchors([route('A', 1, straight(40))], 'A', blocked)
+      expect(anchors.length).toBeGreaterThan(0)
+      for (const box of boxesOf(anchors, blocked)) {
+        expect(covered.some((other) => intersects(box, other))).toBe(false)
       }
     })
 
     it('does not sit on its own route, whichever way the route runs', () => {
       const diagonal: Position[] = Array.from({ length: 41 }, (_, i) => [-100 + i * 0.1, 40 + i * 0.5])
-      const [anchor] = calloutAnchors([route('A', 1, diagonal)], 'A', view)
-      expect(anchor).toBeDefined()
-      const face = boxOf(anchor?.anchor ?? 'bottom', anchor?.position ?? [0, 0], 8)
+      const anchors = calloutAnchors([route('A', 1, diagonal)], 'A', view)
+      const face = boxesOf(anchors)[0]
+      expect(face).toBeDefined()
       const covered = diagonal.filter((position) => {
         const { x, y } = view.project(position)
-        return x >= face.left && x <= face.right && y >= face.top && y <= face.bottom
+        return face && x >= face.left && x <= face.right && y >= face.top && y <= face.bottom
       })
       expect(covered).toHaveLength(0)
+    })
+
+    describe('calloutsStillFit', () => {
+      const anchors = calloutAnchors([route('A', 1, straight(40)), route('B', 2, straight(40.5))], 'A', view)
+
+      it('holds while the labels stay whole inside the area and clear of one another', () => {
+        expect(calloutsStillFit(anchors, view)).toBe(true)
+      })
+
+      it('fails when the visible area moves over a label', () => {
+        const [first] = boxesOf(anchors)
+        const under = { left: (first?.left ?? 0) + 20, top: 0, right: 400, bottom: 600 }
+        expect(calloutsStillFit(anchors, { ...view, area: under })).toBe(false)
+      })
+
+      it('fails when a place name now sits under a label', () => {
+        const [first] = boxesOf(anchors)
+        expect(first).toBeDefined()
+        expect(calloutsStillFit(anchors, { ...view, blocked: first ? [first] : [] })).toBe(false)
+      })
     })
   })
 })

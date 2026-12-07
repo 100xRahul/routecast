@@ -1,5 +1,7 @@
 import type { FilterSpecification, Map as MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl'
 
+import { SPRITE_PX } from './icons'
+
 /** Painted extent of a shape in its 32 px sprite, so an icon scale of 1 draws it this many px wide. */
 const SPRITE_SHAPE_PX = 26
 const PHONE_QUERY = '(max-width: 767px)'
@@ -13,11 +15,18 @@ const GLYPH_FACTOR = {
   'hot-clusters': 1.3,
 } as const
 
-export const glyphSize = (id: keyof typeof GLYPH_FACTOR): number =>
+export type GlyphLayer = keyof typeof GLYPH_FACTOR
+
+export const isGlyphLayer = (id: string): id is GlyphLayer => id in GLYPH_FACTOR
+
+export const glyphSize = (id: GlyphLayer): number =>
   (GLYPH_PX[window.matchMedia(PHONE_QUERY).matches ? 'phone' : 'wide'] / SPRITE_SHAPE_PX) * GLYPH_FACTOR[id]
 
+/** Side of the square a glyph's sprite occupies on screen, in px. */
+export const glyphBoxPx = (id: GlyphLayer): number => glyphSize(id) * SPRITE_PX
+
 function applyGlyphSizes(map: MapLibreMap): void {
-  for (const id of Object.keys(GLYPH_FACTOR) as (keyof typeof GLYPH_FACTOR)[]) {
+  for (const id of Object.keys(GLYPH_FACTOR) as GlyphLayer[]) {
     if (map.getLayer(id)) {
       map.setLayoutProperty(id, 'icon-size', glyphSize(id))
     }
@@ -38,7 +47,7 @@ export function watchGlyphSizes(map: MapLibreMap): () => void {
 
 /** A checkpoint marker layer for one level; Low and Moderate carry a minimum zoom so they thin out first. */
 export function markerLayer(
-  id: keyof typeof GLYPH_FACTOR,
+  id: GlyphLayer,
   source: string,
   filter: FilterSpecification,
   minzoom = 0,
