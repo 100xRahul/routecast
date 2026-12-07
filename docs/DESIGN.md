@@ -532,17 +532,17 @@ Moderate to No Travel must run in monotonic lightness in each theme, adjacent le
 distinguishable under protanopia, deuteranopia, tritanopia and greyscale, and each must reach 3:1
 against its surface. Measure the heatmap's risk stops as composited on screen: encoded-sRGB
 source-over blending over the measured basemap at the layer's opacity, with Machado 2009
-colour-vision-deficiency simulations applied in linear light. Lightness runs darker with severity
-in light theme and lighter with severity in dark theme, monotonically and with adjacent bands at
-least 5 in CIELAB L* apart under normal vision, protanopia, deuteranopia and tritanopia. Each
-composited stop stays within 15 degrees of its reference hue in OKLCH (teal, gold, orange, red or
-rose, violet or lavender), composited Low keeps OKLCH chroma at least 0.02, and within those
-constraints the weakest composited OKLCH chroma from Moderate through No Travel is maximised.
-Adjust values until the check passes and record the results. Chips use neutral text on a tint
-(about 14% of the risk colour mixed into the surface), not white text on every hue. The heatmap
-has its own colour and opacity tokens per theme
-(`frontend/src/features/heatmap/ramps.ts`), separate from these: washes under the lines, not strokes. Measured on the storm scenario at 1440×900 with the heatmap on, the dark map's mean
-relative luminance is 0.059.
+colour-vision-deficiency simulations applied in linear light. Lightness runs darker with severity in
+light theme and lighter with severity in dark theme, monotonically and with adjacent bands at least
+5 in CIELAB L* apart under normal vision, protanopia, deuteranopia and tritanopia. Each composited
+stop stays within 15 degrees of its reference hue in OKLCH (teal, gold, orange, red or rose, violet
+or lavender), composited Low keeps OKLCH chroma at least 0.02, and within those constraints the
+weakest composited OKLCH chroma from Moderate through No Travel is maximised. Adjust values until
+the check passes and record the results. Chips use neutral text on a tint (about 14% of the risk
+colour mixed into the surface), not white text on every hue. The heatmap has its own colour and
+opacity tokens per theme (`frontend/src/features/heatmap/ramps.ts`), separate from these: washes
+under the lines, not strokes. Measured on the storm scenario at 1440×900 with the heatmap on, the
+dark map's mean relative luminance is 0.059.
 
 **Shape and depth.** Radius 6 px on controls, 8 px on floating surfaces, fully round only for
 dots and the play button. Borders separate in-flow content; shadows only on surfaces floating
