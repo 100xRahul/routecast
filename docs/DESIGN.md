@@ -62,9 +62,10 @@ collapsed state is stored on the device and survives rotation and resizing acros
   grows; with results it holds **Compare routes**, plus **Change departure** when there is an
   advisory, and it hides while the comparison is on screen. Its buttons are 44 px high.
 - Before the first plan the form opens at full. When a plan arrives the sheet moves to half. The
-  sheet scrolls as one column in this order: trip summary (two compact lines; the generation time
-  is in the forecast basis strip), verdict, comparison, itinerary, forecast basis strip. "Compare
-  routes" scrolls the same sheet to the comparison.
+  sheet scrolls as one column in this order: trip summary (two compact lines; the generation time is
+  in the forecast basis strip; places in the short form "Salt Lake City, UT", with a postcode and
+  the country dropped, and a street address kept to its street and city), verdict, comparison,
+  itinerary, forecast basis strip. "Compare routes" scrolls the same sheet to the comparison.
 - Checkpoint detail replaces the itinerary part of the same sheet (never a second sheet), with
   "Back to itinerary" that restores the scroll position and returns focus to the row. Opening it
   moves focus to the detail heading and scrolls only the sheet's own scroller.
@@ -99,6 +100,10 @@ time. Layouts are designed and tested at 320 px width, in the 261 px phone-lands
 200% text zoom, with no horizontal scrolling of the page, the panel or the sheet: long lines wrap,
 flex and grid children take `min-width: 0`, and the checkpoint factor table stacks below 360 px.
 
+**Shared links.** A link carries the inputs and the origin's IANA zone (`otz`), because its
+departure is a wall time in that zone. A link without a valid `otz` is malformed and ignored like
+any other malformed link: the app opens as if no link were given.
+
 **Selection.** Every new plan selects the recommended route and clears the checkpoint selection;
 user selections persist only within that plan.
 
@@ -108,13 +113,14 @@ user selections persist only within that plan.
 them, on the rail (a 44 px target named "Swap origin and destination"). Place search shows a waiting
 state within 1 s, lists US places only, and keeps recent places for the session.
 
-- **Departure time at origin**: a floating date and time, never interpreted in the device's
-  zone. It is disabled until an origin is chosen, with the helper "Choose an origin first.
-  Departure uses the origin's local time." Once an origin is chosen and the field is untouched,
-  it fills with the current origin time rounded up to the minute, with **Now** and **+1 h**
-  shortcuts. The helper shows the resolved zone ("Central Time, CST") and the allowed window
-  (1 hour ago to 7 days ahead). Changing the origin keeps the entered wall time, revalidates the
-  window and announces the new zone; nothing is silently converted.
+- **Departure time at origin**: a floating date and time, never interpreted in the device's zone.
+  Each date and time segment has a target at least 24 × 24 px, 44 px tall on phones. It is disabled
+  until an origin is chosen, with the helper "Choose an origin first. Departure uses the origin's
+  local time." Once an origin is chosen and the field is untouched, it fills with the current origin
+  time rounded up to the minute, with **Now** and **+1 h** shortcuts. The helper shows the resolved
+  zone ("Central Time, CST") and the allowed window (1 hour ago to 7 days ahead). Changing the
+  origin keeps the entered wall time, revalidates the window and announces the new zone; nothing is
+  silently converted.
 - **Cargo weight (lb)**: empty until the user enters it, with the placeholder "For example 42,000".
   There is no default, because the value changes the risk rules. Numeric keyboard, helper "Cargo
   only, not gross vehicle weight. 1 to 80,000 lb." Below it, every load rule this cargo triggers,
@@ -150,7 +156,9 @@ until resubmitted.
 6. Why it won: the API comparison sentence for the rank 2 route, verbatim (omitted with one
    route), so the defensible reason sits with the answer. When the fastest route is neither the
    winner nor rank 2, one more line answers "why not the faster route": its trip-time difference
-   from the winner ("Route A is 15 min faster.") followed by its API comparison sentence verbatim.
+   from the winner in sentence form like the API's ("Route A is 15 min faster.", "1 h 5 min")
+   followed by its API comparison sentence verbatim. The desktop budget below holds with this
+   line present.
 
 The limits line ("Forecast weather only. No road surface, visibility, closures, traffic or
 official advisories.") lives in the forecast basis strip, which stays on screen on desktop and
@@ -208,8 +216,9 @@ three outcomes, proven with the synthetic backend:
 
 - 1440×900, three routes and no advisory (Salt Lake City to Denver, post-storm departure): the
   verdict and all three rows sit above the forecast basis strip.
-- 1440×900, the No Travel storm (advisory box, four-line 22/28 headline): the verdict and the
-  first two rows are fully visible; the third follows after a short scroll.
+- 1440×900, the No Travel storm (advisory box, four-line 22/28 headline, and the
+  fastest-challenger line when it applies): the verdict and the first two rows are fully visible
+  with at least 8 px to spare; the third follows after a short scroll.
 - 1920×1080, the No Travel storm: everything fits.
 
 _Measured._ At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
@@ -302,6 +311,8 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   callouts drop out when space is short. A callout that would extend past the visible map area (past
   the panel edge, under the dock or sheet, under a map control, or past the viewport) is dropped,
   never clipped; an endpoint name that would not fit is dropped the same way and its pin stays.
+  Endpoint names use the short place form, and the room they add to a camera fit never takes
+  the routes below the 85 % span: a name that would need more is dropped instead.
   Clicking selects the route; the rows are the keyboard equivalent.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
   shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least 24×24
@@ -314,14 +325,15 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   a solid dot and the destination a pin, each with its place name. Letters are reserved for
   routes.
 - Estimated position: a heading-aware chevron on the selected route at the timeline's time,
-  interpolated along the route geometry between the API's 10-minute track samples, stationary
-  during modelled stops, labelled "Estimated position" beside the chevron, on the first side that
-  keeps the whole label inside the visible map area and off the endpoint names and controls
-  (tried right, left, below, above, then hanging off the chevron to either side below and
-  above). The label is never clipped or drawn over a name: where no side fits, as at the
-  origin before departure, it is dropped and the chevron stays. The marker's accessible name is
-  that text either way. It parks at the destination after arrival. The map does not
-  rotate or tilt, because the chevron's heading assumes north is up.
+  interpolated along the route geometry between the API's 10-minute track samples, stationary during
+  modelled stops, always labelled "Estimated position" beside the chevron (UX.md item 23). The label
+  takes the first side that keeps all of it inside the visible map area and off the endpoint names,
+  route callouts, HOS badges, checkpoint and cluster glyphs and the map controls (tried right, left,
+  below, above, then hanging off the chevron to either side below and above). When every side inside
+  the visible map touches something, it takes the inside side with the least overlap and draws above
+  it with its halo. It is never clipped and never dropped. The marker's accessible name is that
+  text. It parks at the destination after arrival. The map does not rotate or tilt, because the
+  chevron's heading assumes north is up.
 - Heatmap: smooth, with no visible cells at any zoom and soft corridor edges, drawn on the GPU
   as a MapLibre custom layer. All 49 frames are uploaded once as small textures at grid
   resolution (the grid is square in Web Mercator, so one quad covers it); the fragment shader
@@ -355,6 +367,8 @@ time for the current plan and is never labelled as a departure control.
 - Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
   "+8 h, origin time, UTC−6".
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
+  Labels are placed only where they fit without touching: at larger text sizes the majors thin
+  to +0 h, +24 h and +48 h with the day names, and no label ever overlaps another.
   On the track, for the selected route: the actual departure marker (frame 0 is the floored
   hour), shaded HOS stops, an arrival flag, and **checkpoint runs**: one thin bar per run of
   consecutive checkpoints with the same level, from the first to the last `eta_utc` in the run,
@@ -367,14 +381,20 @@ time for the current plan and is never labelled as a departure control.
   forecast" boundary and nothing is extrapolated.
 - Layer control (Risk for 42,000 lb, Wind, Rain, Snow) and a show/hide heatmap control.
 - Legend: Risk is a five-segment gradient with ticks at scores 1, 2, 3 and 4 and the five band
-  names, plus the No Travel caveat in its help. Wind, Rain and Snow are single-hue continuous
-  ramps (not the risk hues) with units and ticks at the thresholds from `GET /api/rules` for the
-  current cargo, so wind is labelled "Sustained wind, levels for 42,000 lb cargo" and its ticks
-  move with the load rules. Caption, visible at every width: "Corridor weather at this hour, not
-  at checkpoint ETAs." The longer note ("Covers the area around all routes. The chevron shows
-  this plan's estimated position.") sits in the legend's help.
+  names, plus the No Travel caveat in its help. Wind, Rain and Snow are single-hue continuous ramps
+  (not the risk hues) with units and ticks at the thresholds from `GET /api/rules` for the current
+  cargo, so wind is labelled "Sustained wind, levels for 42,000 lb cargo" and its ticks move with
+  the load rules. Only band edges are labelled: the last band reads open-ended ("45+") and the bar's
+  far end carries no number, because a number there would read as a threshold. Caption, visible at
+  every width: "Corridor weather at this hour, not at checkpoint ETAs." The longer note ("Covers the
+  area around all routes. The chevron shows this plan's estimated position.") sits in the legend's
+  help.
 - When the frame differs from departure, a secondary action reads "Use Tue 8:00 PM CST as
-  departure", visible in the dock itself, never only inside Frame data. It expands the form,
+  departure", visible in the dock itself, never only inside Frame data. Its slot is always
+  reserved: at the departure frame it holds the quiet line "Pick another hour to plan from it."
+  at the same height, so the dock keeps one height across all 49 frames and scrubbing never
+  moves the sheet or refits the camera. The time readout uses tabular figures in a fixed width
+  for the same reason. It expands the form,
   fills that origin-local time and focuses the field; it never submits, and the current plan
   only becomes stale once the field changes.
 - A "Frame data" disclosure gives the text equivalent for the committed frame: time and zone,
@@ -382,24 +402,24 @@ time for the current plan and is never labelled as a departure control.
   returned cells.
 
 **Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
-because the panel takes room from it. From 600 px: two rows, at most 100 px: (1) transport, time
-and scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the
-departure action, wrapping when they do not fit (the dock grows by one row only while the
-departure action shows). From 1000 px the heatmap switch and the "Frame data" label sit in row 2
-too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
-"Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 133 px
-at 390 px and 161 px with the departure action, plus the bottom safe area: (1) previous, play and
-next (44 × 44 px), the time, the two-line Layer button and
-the Frame data icon; (2) the full-width scrubber; (3) the legend with all five names visible from
-360 px without sideways scrolling, then the caption, then the departure action. At 320 px a row
-wraps and the dock is 193 px (221 px with the action). Where the viewport is under 480 px tall
-(200% zoom on a phone, landscape) a stacked dock keeps two rows: the scrubber, and one compact row
-with previous, play, next, the time and Layer, whose popover also holds the legend and Frame data.
+because the panel takes room from it. From 600 px: two rows, at most 100 px: (1) transport, time and
+scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
+slot, wrapping when they do not fit. From 1000 px the heatmap switch and the "Frame data" label sit
+in row 2 too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
+"Frame data". Below 600 px (phones and the 768 px tablet beside the panel): three rows, 133 px at
+390 px without the departure slot and 161 px with it (the slot is always there), plus the bottom
+safe area: (1) previous, play and next (44 × 44 px), the time, the two-line Layer button and the
+Frame data icon; (2) the full-width scrubber; (3) the legend with all five names visible from 360 px
+without sideways scrolling, then the caption, then the departure action. At 320 px the time keeps to
+one line so row 1 still holds every control; nothing wraps onto a row of its own. Where the viewport
+is under 480 px tall (200% zoom on a phone, landscape) a stacked dock keeps two rows: the scrubber,
+and one compact row with previous, play, next, the time and Layer, whose popover then opens with the
+legend, then the layers, then Frame data, and shows a fade at its bottom edge whenever it scrolls.
 It never drops to the scrubber alone, because the time and hour stepping are content. At the full
-sheet snap, where the sheet covers the map, the dock condenses to the scrubber. The departure
-action is 44 px tall on phones. Ramp layers (Wind, Rain, Snow) add a name and unit line above the
-bar, so those docks are a line taller. No numeric score ticks sit under the risk gradient; the
-band names carry it.
+sheet snap, where the sheet covers the map, the dock condenses to the scrubber. The departure action
+is 44 px tall on phones. Ramp layers (Wind, Rain, Snow) add a name and unit line above the bar, so
+those docks are a line taller. No numeric score ticks sit under the risk gradient; the band names
+carry it.
 
 **Behaviour.** All 49 frames load once; scrubbing makes no network requests and does not recreate
 sources. Play never starts on its own, advances about 4 hours per second and stops at the end.
@@ -466,15 +486,19 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   Concrete placeholders and recent places teach the fields; desktop alone has one quiet "Fill an
   example trip" link (the user still presses Plan routes). No sample map or fabricated route.
 - **Planning:** feedback within 100 ms, the form stays visible, skeletons in the final layout, an
-  honest status ("Planning truck routes and sampling weather at each checkpoint") and Cancel,
-  which aborts the request and restores the last completed plan (or the editable form) with
-  "Planning cancelled". After 8 s the status adds "Long trips sample more weather points." No
-  invented stage progress: `/plan` is one request. A new submit aborts any request still running.
+  honest status ("Planning truck routes and sampling weather at each checkpoint") and Cancel, which
+  aborts the request and restores the last completed plan (or the editable form) with "Planning
+  cancelled". The status and Cancel always sit where the user is looking: on a phone the sticky
+  action bar shows them in place of Plan routes while the request runs, and "Planning cancelled"
+  appears in that same place, never after the form. A submit while the browser reports no connection
+  shows the No connection error at once instead of a request that hangs. After 8 s the status adds
+  "Long trips sample more weather points." No invented stage progress: `/plan` is one request. A new
+  submit aborts any request still running.
 - **Errors:** inline, specific and actionable. The API message verbatim, the failed stage named
   from the error code (routing, weather, geocoding), all inputs kept, Retry where it can help,
   and the retry delay for rate limits. Validation errors sit under their field. No connection
-  is distinguished from a service error: "No connection. Your inputs are kept on this device.
-  Try again when you are back online."
+  is distinguished from a service error: the heading "No connection" over "Your inputs are kept
+  on this device. Try again when you are back online."
 - **Offline:** a service worker (`vite-plugin-pwa`, app shell only, never `/api/`) lets a reload
   without a connection restore the stored plan; the heatmap then shows its retryable error.
 - **No Travel** is a result, never an error state. **Fewer than 3 routes** is stated once.
@@ -482,7 +506,9 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   announced. On a failed submit, focus moves to the first invalid field; on success from a
   keyboard submit, focus moves to the results heading.
 - **Focus order:** the panel or sheet comes before the map in the DOM, and map attribution is
-  the compact "i" control at every width, so the first Tab stops are the product's own. Map
+  the compact "i" control at every width, so the first Tab stops are the product's own. The
+  map's focus ring is drawn inset on the visible map area, never on the canvas edge under the
+  panel, sheet or dock. Map
   controls sit inside the visible map area; when the sheet covers the map they are inert. The zoom
   buttons need 96 px of visible map and the credit 140 px (it sits above whatever covers the map);
   with less, that control is hidden and inert, and the panel footer repeats the credit.

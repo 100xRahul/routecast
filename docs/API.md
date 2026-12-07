@@ -44,6 +44,8 @@ Every non-2xx response:
 
 `q` trimmed, length ≥ 3 (else 400). Biased toward the continental US (Photon `lat=39.5&lon=-98.35`).
 Results are **US places only** (`countrycode == "US"`), de-duplicated by `label`, at most `limit`.
+Cities, towns and villages come first, then every other match, each group in Photon's order, so a
+short prefix such as "Salt" lists Salt Lake City before creeks and dams.
 
 ```json
 {
