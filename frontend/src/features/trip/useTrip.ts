@@ -13,8 +13,6 @@ import {
 } from '../trip-form/validation'
 import { type Restored, saveSession } from './session'
 
-const DEFAULT_LOAD_LB = 42_000
-
 /** What a replaced plan said about its recommended route, kept so two departures can be compared. */
 export interface PreviousDeparture {
   departureUtc: string
@@ -41,7 +39,7 @@ function emptyValues(): TripFormValues {
     origin: null,
     destination: null,
     departureLocal: '',
-    loadWeightLb: DEFAULT_LOAD_LB,
+    loadWeightLb: null,
     intervalMiles: 25,
     applyHos: true,
   }
