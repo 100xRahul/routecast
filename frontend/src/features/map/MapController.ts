@@ -67,7 +67,7 @@ export class MapController {
       theme,
       handlers,
     )
-    this.camera = new CameraFit(map)
+    this.camera = new CameraFit(map, this.visible)
     this.interactions = bindInteractions(map, handlers, () => this.overlay, {
       frameLabel: () => this.frameLabel(),
       area: () => this.visible.area(),

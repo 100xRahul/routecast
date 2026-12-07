@@ -3,12 +3,16 @@ import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 import type { Position } from '../../api/types'
 import type { Box } from './boxes'
 import { type Extent, labelPadding } from './fitPadding'
+import type { VisibleMap } from './VisibleMap'
 
 const FIT_MAX_ZOOM = 12
 // MapLibre's world is 512 px wide at zoom 0, so this is the scale of the deepest fit.
 const MAX_SCALE = 512 * 2 ** FIT_MAX_ZOOM
 // A window must stay positive or MapLibre computes a NaN camera; any larger minimum would push the routes under what covers the map.
 const MIN_WINDOW_PX = 24
+// Under this much visible map (the sheet at its full snap) there is nothing to frame the routes in: the camera stays
+// where it is, so the map the sheet uncovers is the one it covered.
+const MIN_FIT_ROOM_PX = 96
 // Layout changes arrive in steps (answer measured, sheet snapped, dock sized); one fit follows the last of them.
 const SETTLE_MS = 120
 // The fit's own margin around the covered area: a side that moved by no more leaves the framed routes where they were
@@ -43,8 +47,13 @@ export class CameraFit {
   private timer: ReturnType<typeof setTimeout> | undefined
   /** A fit's camera move is under way. An interrupted fit still ends with its own `moveend`. */
   private running = false
+  /** The latest request found too little visible map to fit in, so the next layout that has room fits it. */
+  private deferred = false
 
-  constructor(private readonly map: MapLibreMap) {}
+  constructor(
+    private readonly map: MapLibreMap,
+    private readonly visible: VisibleMap,
+  ) {}
 
   request(bounds: Request['bounds'], extents: Extent[], duration: number): void {
     this.last = { bounds, extents }
@@ -76,11 +85,14 @@ export class CameraFit {
     }
   }
 
-  /** Whether the padding moved far enough from the one the camera was fitted under to need a new fit. */
+  /** Whether the padding moved far enough from the one the camera was fitted under, or a fit is owed, to need a fit. */
   setPadding(padding: PaddingOptions): boolean {
     this.padding = padding
-    return (Object.keys(padding) as (keyof PaddingOptions)[]).some(
-      (side) => Math.abs((padding[side] ?? 0) - (this.fitted[side] ?? 0)) > TOLERANCE_PX,
+    return (
+      this.deferred ||
+      (Object.keys(padding) as (keyof PaddingOptions)[]).some(
+        (side) => Math.abs((padding[side] ?? 0) - (this.fitted[side] ?? 0)) > TOLERANCE_PX,
+      )
     )
   }
 
@@ -101,6 +113,10 @@ export class CameraFit {
   }
 
   private apply({ bounds, extents }: Request, duration: number): void {
+    this.deferred = this.visible.room() < MIN_FIT_ROOM_PX
+    if (this.deferred) {
+      return
+    }
     this.fitted = this.padding
     this.map.resize(SIZING)
     const { clientWidth: width, clientHeight: height } = this.map.getCanvas()
