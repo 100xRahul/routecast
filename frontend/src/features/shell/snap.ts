@@ -55,11 +55,13 @@ export function snapHeights(
   // Squeezing the strip is only worth it when it brings the essentials into view; on a screen too short for that
   // (320×568) the strip stays whole and the answer scrolls.
   const reach = essential <= height - dockPx - MIN_MAP_STRIP_PX ? Math.max(roomy, essential) : roomy
+  const preferred = Math.min(Math.max(height * HALF_MIN_SHARE, wanted), reach)
   return {
     // The bar already pads for the safe area; without a bar the handle and a sliver of the sheet sit above it.
     peek: barPx > 0 ? chrome + SHEET_BORDER_PX : PEEK_PX + safeBottom,
-    // Never so tall that the dock above it leaves the top of the screen; large text can make the dock a third of it.
-    half: Math.round(Math.min(Math.max(height * HALF_MIN_SHARE, wanted), reach, height - dockPx)),
+    // Large text can make the dock and the bar most of a short screen: the bar stays whole before the strip of map
+    // is kept, and the dock never leaves the top of the screen.
+    half: Math.round(Math.min(Math.max(preferred, chrome), height - dockPx)),
     full: height - Math.max(FULL_GAP_PX, condensedDockPx),
   }
 }
