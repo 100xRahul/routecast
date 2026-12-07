@@ -185,9 +185,9 @@ def test_each_criterion_decides_in_turn(
 
 
 def test_time_difference_is_the_difference_of_the_shown_minutes() -> None:
-    # 24 h 24 m 20 s shows as 24 h 24 m and 23 h 49 m 40 s as 23 h 50 m: 34 min, not the raw 33.
-    slower = metrics("A", 1, trip_time_s=24 * 3600 + 24 * 60 + 20)
-    faster = metrics("B", 0, trip_time_s=23 * 3600 + 49 * 60 + 40)
+    # 24 h 23 m 40 s shows as 24 h 24 m and 23 h 50 m 20 s as 23 h 50 m: 34 min, not the raw 33.
+    slower = metrics("A", 1, trip_time_s=24 * 3600 + 23 * 60 + 40)
+    faster = metrics("B", 0, trip_time_s=23 * 3600 + 50 * 60 + 20)
     detail = recommend([slower, faster]).comparisons[0].detail
     assert detail == "Same weather exposure; Route B is 34 min faster"
 

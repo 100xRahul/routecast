@@ -3,10 +3,17 @@ import { getDtf, zoneAbbr, zoneOffsetMs } from './tz'
 const MINUTE_MS = 60_000
 const DAY_MS = 86_400_000
 
+/** Clock times show the nearest minute, as durations do, so a departure plus a shown duration is the shown arrival. */
+function toMinute(utcMs: number): number {
+  return Math.round(utcMs / MINUTE_MS) * MINUTE_MS
+}
+
+const minuteOf = (iso: string): number => toMinute(Date.parse(iso))
+
 type Part = (type: Intl.DateTimeFormatPartTypes) => string
 
 function parts(utcMs: number, timeZone: string, options: Intl.DateTimeFormatOptions): Part {
-  const list = getDtf(timeZone, options).formatToParts(new Date(utcMs))
+  const list = getDtf(timeZone, options).formatToParts(new Date(toMinute(utcMs)))
   return (type) => list.find((p) => p.type === type)?.value ?? ''
 }
 
@@ -22,7 +29,8 @@ function weekday(utcMs: number, timeZone: string): string {
 
 /** Calendar day number in the zone, so day differences ignore the time of day. */
 function dayNumber(utcMs: number, timeZone: string): number {
-  return Math.floor((utcMs + zoneOffsetMs(utcMs, timeZone)) / DAY_MS)
+  const shown = toMinute(utcMs)
+  return Math.floor((shown + zoneOffsetMs(shown, timeZone)) / DAY_MS)
 }
 
 /** `UTC−6`, `UTC+5:30`. Uses a true minus sign. */
@@ -43,7 +51,7 @@ export function formatZoneName(timeZone: string, utcMs: number): string {
 
 /** `6:00 AM CST` */
 export function formatClock(iso: string, timeZone: string): string {
-  const ms = Date.parse(iso)
+  const ms = minuteOf(iso)
   return `${formatTimeOfDay(ms, timeZone)} ${zoneAbbr(ms, timeZone)}`
 }
 
@@ -61,7 +69,7 @@ interface WhenOptions {
 
 /** `Today 6:00 AM CST`, `Tomorrow 9:20 AM MST` or `Tue 9:20 AM MST`, optionally with `(UTC−7)`. */
 export function formatWhen(iso: string, timeZone: string, options: WhenOptions = {}): string {
-  const ms = Date.parse(iso)
+  const ms = minuteOf(iso)
   const gap = dayNumber(ms, timeZone) - dayNumber(options.nowMs ?? Date.now(), timeZone)
   const day = relativeDay(gap) ?? weekday(ms, timeZone)
   const offset = options.withOffset ? ` (${formatUtcOffset(timeZone, ms)})` : ''
@@ -73,13 +81,13 @@ export const formatWeekday = (utcMs: number, timeZone: string): string => weekda
 
 /** `Tue 2:00 PM CST`, always with the weekday. */
 export function formatWeekdayClock(iso: string, timeZone: string): string {
-  return `${weekday(Date.parse(iso), timeZone)} ${formatClock(iso, timeZone)}`
+  return `${weekday(minuteOf(iso), timeZone)} ${formatClock(iso, timeZone)}`
 }
 
 /** `9:20–10:05 AM CST`; crosses AM/PM or midnight only when it has to. */
 export function formatTimeRange(startIso: string, endIso: string, timeZone: string): string {
-  const start = Date.parse(startIso)
-  const end = Date.parse(endIso)
+  const start = minuteOf(startIso)
+  const end = minuteOf(endIso)
   const abbr = zoneAbbr(end, timeZone)
   if (dayNumber(start, timeZone) !== dayNumber(end, timeZone)) {
     return `${weekday(start, timeZone)} ${formatTimeOfDay(start, timeZone)} to ${weekday(end, timeZone)} ${formatTimeOfDay(end, timeZone)} ${abbr}`
@@ -92,19 +100,19 @@ export function formatTimeRange(startIso: string, endIso: string, timeZone: stri
 
 /** `Mon Dec 7, 6:00 AM CST`: the full date for places that compare two plans. */
 export function formatFullWhen(iso: string, timeZone: string): string {
-  const ms = Date.parse(iso)
+  const ms = minuteOf(iso)
   const get = parts(ms, timeZone, { month: 'short', day: 'numeric' })
   return `${weekday(ms, timeZone)} ${get('month')} ${get('day')}, ${formatClock(iso, timeZone)}`
 }
 
 /** `Tuesday, Dec 8`: the day header when an itinerary crosses local midnight. */
 export function formatDayHeader(iso: string, timeZone: string): string {
-  const get = parts(Date.parse(iso), timeZone, { weekday: 'long', month: 'short', day: 'numeric' })
+  const get = parts(minuteOf(iso), timeZone, { weekday: 'long', month: 'short', day: 'numeric' })
   return `${get('weekday')}, ${get('month')} ${get('day')}`
 }
 
 /** Local calendar day key, to see where the date changes. */
-export const localDay = (iso: string, timeZone: string): number => dayNumber(Date.parse(iso), timeZone)
+export const localDay = (iso: string, timeZone: string): number => dayNumber(minuteOf(iso), timeZone)
 
 /** The ETAs of a stretch's first and last checkpoint; each end keeps its own zone when they differ. */
 export function formatEtaRange(startIso: string, startZone: string, endIso: string, endZone: string): string {
