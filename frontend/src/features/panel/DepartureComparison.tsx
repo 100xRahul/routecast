@@ -5,6 +5,7 @@ import type { PreviousDeparture } from '../trip/useTrip'
 
 interface Column {
   title: string
+  route: string
   departure: string
   noTravel: string
   severe: string
@@ -17,6 +18,7 @@ function currentColumn(plan: PlanResponse, route: Route): Column {
   const miles = route.risk_summary.miles_by_level
   return {
     title: 'This plan',
+    route: `Route ${route.id}, ${route.name}`,
     departure: formatFullWhen(plan.inputs.departure_utc, plan.inputs.origin.timezone),
     noTravel: milesText(miles.no_travel),
     severe: milesText(miles.severe),
@@ -30,6 +32,7 @@ function previousColumn(previous: PreviousDeparture): Column {
   const miles = previous.summary.miles_by_level
   return {
     title: 'Previous plan',
+    route: `Route ${previous.routeId}, ${previous.routeName}`,
     departure: formatFullWhen(previous.departureUtc, previous.timezone),
     noTravel: milesText(miles.no_travel),
     severe: milesText(miles.severe),
@@ -40,6 +43,7 @@ function previousColumn(previous: PreviousDeparture): Column {
 }
 
 const ROWS: { label: string; key: keyof Omit<Column, 'title'>; unit?: string }[] = [
+  { label: 'Route', key: 'route' },
   { label: 'Departure', key: 'departure' },
   { label: 'No Travel', key: 'noTravel', unit: 'mi' },
   { label: 'Severe', key: 'severe', unit: 'mi' },

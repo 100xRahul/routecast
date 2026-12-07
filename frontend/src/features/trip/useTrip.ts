@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 
 import { ApiError } from '../../api/client'
 import { usePlan } from '../../api/hooks'
-import type { PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
-import { decodePlanRequest, encodePlanRequest } from '../../lib/urlState'
+import type { LabelledPoint, PlanRequest, PlanResponse, RiskSummary } from '../../api/types'
+import { decodePlanRequest, encodePlanRequest, type TripLink } from '../../lib/urlState'
 import { playback } from '../heatmap/playback'
 import {
   type FieldErrors,
@@ -13,10 +13,10 @@ import {
 } from '../trip-form/validation'
 import { type Restored, saveSession } from './session'
 
-const DEFAULT_LOAD_LB = 42_000
-
 /** What a replaced plan said about its recommended route, kept so two departures can be compared. */
 export interface PreviousDeparture {
+  routeId: string
+  routeName: string
   departureUtc: string
   timezone: string
   summary: RiskSummary
@@ -25,9 +25,9 @@ export interface PreviousDeparture {
   arrivalTimezone: string
 }
 
-function valuesFromRequest(request: PlanRequest): TripFormValues {
+function valuesFromRequest({ request, originZone }: TripLink): TripFormValues {
   return {
-    origin: request.origin,
+    origin: originZone ? { ...request.origin, timezone: originZone } : request.origin,
     destination: request.destination,
     departureLocal: request.departure_local,
     loadWeightLb: request.load_weight_lb,
@@ -41,14 +41,13 @@ function emptyValues(): TripFormValues {
     origin: null,
     destination: null,
     departureLocal: '',
-    loadWeightLb: DEFAULT_LOAD_LB,
+    loadWeightLb: null,
     intervalMiles: 25,
     applyHos: true,
   }
 }
 
-const samePlace = (a: PlanResponse['inputs']['origin'], b: PlanResponse['inputs']['origin']) =>
-  a.lat === b.lat && a.lon === b.lon
+const samePlace = (a: LabelledPoint, b: LabelledPoint) => a.lat === b.lat && a.lon === b.lon
 
 /** Only the same trip at another time is comparable: other places, load or options make the figures unrelated. */
 function isSameTrip(before: PlanResponse, after: PlanResponse): boolean {
@@ -77,6 +76,8 @@ function nextPrevious(
   const route = before.routes.find((r) => r.id === before.recommendation.route_id)
   return route
     ? {
+        routeId: route.id,
+        routeName: route.name,
         departureUtc: before.inputs.departure_utc,
         timezone: before.inputs.origin.timezone,
         summary: route.risk_summary,
@@ -87,6 +88,10 @@ function nextPrevious(
     : null
 }
 
+/** A shared link plans itself after the first paint, so until it has answered, failed or been cancelled it is pending. */
+const waitsForLink = (linked: boolean, plan: PlanResponse | null, failed: boolean, cancelled: boolean) =>
+  linked && plan === null && !failed && !cancelled
+
 export function useTrip(onPlanned: () => void, restored: Restored) {
   const [urlRequest] = useState(() => {
     const link = decodePlanRequest(window.location.search)
@@ -96,6 +101,7 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
   const [values, setValues] = useState(() =>
     urlRequest ? valuesFromRequest(urlRequest) : (kept.values ?? emptyValues()),
   )
+  const { origin } = values
   const [plan, setPlan] = useState<PlanResponse | null>(kept.plan ?? null)
   const [planRequest, setPlanRequest] = useState<PlanRequest | null>(kept.request ?? null)
   const [offer, setOffer] = useState(restored.offer)
@@ -110,25 +116,30 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
   const keyboardSubmit = useRef(false)
   const planRef = useRef(plan)
 
+  const [settling, startSettling] = useTransition()
   const mutation = usePlan((response) => {
     const before = planRef.current
-    setPrevious((current) => nextPrevious(current, before, response))
     planRef.current = response
-    setPlan(response)
-    setSelectedRouteId(response.recommendation.route_id)
-    setEditing(false)
-    setUpdating(false)
-    setFocusResults(keyboardSubmit.current)
-    onPlanned()
+    // The plan's views load as chunks. Adopting the plan as a transition keeps the planning state on screen until
+    // they are ready, so the answer arrives in one frame instead of pushing the panel around as pieces land.
+    startSettling(() => {
+      setPrevious((current) => nextPrevious(current, before, response))
+      setPlan(response)
+      setSelectedRouteId(response.recommendation.route_id)
+      setEditing(false)
+      setUpdating(false)
+      setFocusResults(keyboardSubmit.current)
+      onPlanned()
+      setValues((current) => ({
+        ...current,
+        origin: current.origin && { ...current.origin, timezone: response.inputs.origin.timezone },
+        destination: current.destination && {
+          ...current.destination,
+          timezone: response.inputs.destination.timezone,
+        },
+      }))
+    })
     playback.setHour(0)
-    setValues((current) => ({
-      ...current,
-      origin: current.origin && { ...current.origin, timezone: response.inputs.origin.timezone },
-      destination: current.destination && {
-        ...current.destination,
-        timezone: response.inputs.destination.timezone,
-      },
-    }))
   })
   const { mutate, cancel: cancelRequest } = mutation
 
@@ -139,7 +150,9 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
       setUpdating(options.update ?? false)
       keyboardSubmit.current = options.keyboard ?? false
       setPlanRequest(request)
-      window.history.replaceState(null, '', `?${encodePlanRequest(request)}`)
+      // The zone is only known for the place the form holds; any other origin gives an incomplete link.
+      const zone = origin && samePlace(origin, request.origin) ? (origin.timezone ?? null) : null
+      window.history.replaceState(null, '', `?${encodePlanRequest(request, zone)}`)
       mutate(request, {
         onError: (error) => {
           setUpdating(false)
@@ -149,13 +162,13 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
         },
       })
     },
-    [mutate],
+    [mutate, origin],
   )
 
   useEffect(() => {
     if (urlRequest && !autoPlanned.current) {
       autoPlanned.current = true
-      submit(urlRequest)
+      submit(urlRequest.request)
     }
   }, [urlRequest, submit])
 
@@ -206,7 +219,9 @@ export function useTrip(onPlanned: () => void, restored: Restored) {
     dismissOffer: () => {
       setOffer(null)
     },
-    planning: mutation.isPending,
+    planning: mutation.isPending || settling,
+    // Until a shared link answers, the panel already lays out as a plan.
+    awaiting: waitsForLink(urlRequest !== null, plan, mutation.isError, cancelled),
     updating,
     cancelled,
     focusResults,

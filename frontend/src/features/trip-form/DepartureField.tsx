@@ -90,9 +90,10 @@ export function DepartureField({
         shouldCloseOnSelect={false}
         isDisabled={!timeZone}
       >
-        <Label className={LABEL}>Departure time at origin</Label>
-        <Group className="flex h-11 items-center rounded-control border border-control bg-surface pr-1 pl-3 focus-within:border-focus focus-within:outline-2 focus-within:outline-focus invalid:border-danger">
-          <DateInput className="flex flex-1 items-center text-body">
+        {/* The shortcuts sit over the label's right end, so the label leaves their width free. */}
+        <Label className={`${LABEL} pr-24`}>Departure time at origin</Label>
+        <Group className="flex min-h-11 items-center rounded-control border border-control bg-surface py-0.5 pr-1 pl-3 focus-within:border-focus focus-within:outline-2 focus-within:outline-focus invalid:border-danger">
+          <DateInput className="flex min-w-0 flex-1 flex-wrap items-center text-body">
             {(segment) => (
               <DateSegment
                 segment={segment}

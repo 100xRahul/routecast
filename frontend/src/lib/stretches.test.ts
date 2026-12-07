@@ -53,10 +53,46 @@ describe('buildItinerary', () => {
     expect(second).toMatchObject({ startMile: 37.5, endMile: 62.5 })
   })
 
-  it('places a stop between the checkpoints around its mile and splits an equal-level run', () => {
+  it('splits the stretch that holds a stop into two rows at its mile', () => {
     const items = buildItinerary(route(['low', 'low', 'low', 'low'], [40]))
     expect(items.map((item) => item.kind)).toEqual(['stretch', 'stop', 'stretch'])
-    expect(items[0]?.kind === 'stretch' && items[0].checkpoints).toHaveLength(2)
+    const [before, , after] = items
+    expect(before).toMatchObject({ kind: 'stretch', level: 'low', startMile: -12.5, endMile: 40 })
+    expect(after).toMatchObject({ kind: 'stretch', level: 'low', startMile: 40, endMile: 87.5 })
+  })
+
+  it('lists the checkpoint that straddles the stop once, though both rows draw on it', () => {
+    const [before, , after] = buildItinerary(route(['low', 'low', 'low', 'low'], [40]))
+    const indexes = (checkpoints?: { index: number }[]) => checkpoints?.map((checkpoint) => checkpoint.index)
+    expect(before?.kind === 'stretch' && indexes(before.checkpoints)).toEqual([0, 1, 2])
+    expect(before?.kind === 'stretch' && indexes(before.listed)).toEqual([0, 1])
+    expect(after?.kind === 'stretch' && indexes(after.checkpoints)).toEqual([2, 3])
+    expect(after?.kind === 'stretch' && indexes(after.listed)).toEqual([2, 3])
+  })
+
+  it('keeps a stop that falls in the last window of a stretch ahead of the next stretch', () => {
+    const items = buildItinerary(route(['low', 'low', 'high'], [34]))
+    expect(items.map((item) => item.kind)).toEqual(['stretch', 'stop', 'stretch', 'stretch'])
+    expect(items[2]).toMatchObject({ level: 'low', startMile: 34, endMile: 37.5 })
+    expect(items[2]?.kind === 'stretch' && items[2].listed).toEqual([])
+    expect(items[3]).toMatchObject({ level: 'high', startMile: 37.5 })
+  })
+
+  it('does not split when the stop sits exactly where two stretches meet', () => {
+    const items = buildItinerary(route(['low', 'low', 'high', 'high'], [37.5]))
+    expect(items.map((item) => item.kind)).toEqual(['stretch', 'stop', 'stretch'])
+  })
+
+  it('splits one stretch at every stop it holds and puts a stop past the route last', () => {
+    const items = buildItinerary(route(['low', 'low', 'low', 'low'], [20, 60, 500]))
+    expect(items.map((item) => item.kind)).toEqual(['stretch', 'stop', 'stretch', 'stop', 'stretch', 'stop'])
+    expect(
+      items.flatMap((item) => (item.kind === 'stretch' ? [[item.startMile, item.endMile]] : [])),
+    ).toEqual([
+      [-12.5, 20],
+      [20, 60],
+      [60, 87.5],
+    ])
   })
 
   it('reports the highest-scoring checkpoint as the stretch cause', () => {

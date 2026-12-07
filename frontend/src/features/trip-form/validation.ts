@@ -66,8 +66,11 @@ export function validateTrip(values: TripFormValues, nowMs: number): FieldErrors
     errors.departure_local = departure
   }
   const load = values.loadWeightLb
-  if (load === null || load < 1 || load > MAX_LOAD_LB) {
-    errors.load_weight_lb = `Enter a load between 1 and ${MAX_LOAD_LB.toLocaleString('en-US')} lb.`
+  const max = MAX_LOAD_LB.toLocaleString('en-US')
+  if (load === null) {
+    errors.load_weight_lb = `Enter the cargo weight, 1 to ${max} lb.`
+  } else if (load < 1 || load > MAX_LOAD_LB) {
+    errors.load_weight_lb = `Enter a load between 1 and ${max} lb.`
   }
   return errors
 }

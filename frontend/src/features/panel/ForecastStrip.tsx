@@ -59,7 +59,7 @@ export function ForecastStrip({ plan, updating, onUpdate }: Props) {
   const zone = inputs.origin.timezone
 
   return (
-    <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-1">
+    <div className="flex flex-wrap items-center gap-x-3 border-t border-line bg-surface px-4 py-1">
       <DialogTrigger>
         <Button variant="quiet" size="text" className="min-w-0 flex-1 flex-col items-start gap-0 text-left">
           <span className="block text-small font-normal text-ink">

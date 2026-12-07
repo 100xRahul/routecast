@@ -9,16 +9,20 @@ import { LEVEL_LABEL } from './risk'
 
 const DECIMALS: Record<RiskCondition, number> = { wind: 0, rain: 2, snow: 1 }
 
-const edge = (value: number, condition: RiskCondition) => formatNumber(value, DECIMALS[condition])
+/** A threshold with its condition's own decimals, so 0.5 in/hr snow never reads as 1. */
+export const formatEdge = (value: number, condition: RiskCondition) =>
+  formatNumber(value, DECIMALS[condition])
 
 export function bandText(band: RuleBand, condition: RiskCondition): string {
   if (band.to === null) {
-    return `${edge(band.from, condition)} or more`
+    return `${formatEdge(band.from, condition)} or more`
   }
   if (band.from === 0) {
-    return band.to_inclusive ? `Up to ${edge(band.to, condition)}` : `Under ${edge(band.to, condition)}`
+    return band.to_inclusive
+      ? `Up to ${formatEdge(band.to, condition)}`
+      : `Under ${formatEdge(band.to, condition)}`
   }
-  return `${edge(band.from, condition)} ${band.to_inclusive ? 'to' : 'to under'} ${edge(band.to, condition)}`
+  return `${formatEdge(band.from, condition)} ${band.to_inclusive ? 'to' : 'to under'} ${formatEdge(band.to, condition)}`
 }
 
 export const appliedLoadRules = (rules: RulesResponse): LoadRule[] =>

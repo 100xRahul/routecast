@@ -22,6 +22,7 @@ const DRIVER_NAME: Record<RiskCondition, string> = { wind: 'wind', rain: 'rain',
 
 const CONDITION_NOTE: Partial<Record<RiskCondition, string>> = { wind: 'Used for classification' }
 
+/** One factor. Wide, its name, value and level share a row; narrow, the level and note drop under name and value. */
 function Row({
   name,
   value,
@@ -34,16 +35,21 @@ function Row({
   note?: string
 }) {
   return (
-    <tr className="border-t border-line align-top">
-      <th scope="row" className="py-1.5 pr-3 text-left text-small font-normal text-ink-2">
+    <div
+      role="row"
+      className="col-span-3 grid grid-cols-subgrid items-start border-t border-line py-1.5 @max-[22rem]:col-span-2"
+    >
+      <div role="rowheader" className="min-w-0 pr-3 text-small text-ink-2">
         {name}
-      </th>
-      <td className="py-1.5 pr-3 text-body font-medium whitespace-nowrap tabular-nums">{value}</td>
-      <td className="py-1.5 text-small whitespace-nowrap">
+      </div>
+      <div role="cell" className="pr-3 text-body font-medium whitespace-nowrap tabular-nums">
+        {value}
+      </div>
+      <div role="cell" className="text-small @max-[22rem]:col-span-2 @max-[22rem]:pt-0.5">
         {level ? <RiskLabel level={level} className="font-normal" /> : null}
         {note ? <span className="block text-ink-2">{note}</span> : null}
-      </td>
-    </tr>
+      </div>
+    </div>
   )
 }
 
@@ -56,7 +62,7 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
   const eta = Date.parse(checkpoint.eta_utc)
 
   return (
-    <div className="space-y-3 text-body">
+    <div className="@container space-y-3 text-body">
       <div className="space-y-1">
         <RiskLabel level={risk.level} className="text-title font-semibold" />
         <p>{risk.summary}</p>
@@ -70,32 +76,33 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
         <span>{weather.description}</span>
         <span className="whitespace-nowrap tabular-nums">{formatNumber(weather.temperature_f, 1)} °F</span>
       </div>
-      <table className="w-full">
-        <caption className="sr-only">Weather factors at this checkpoint</caption>
-        <tbody>
-          {risk.factors.map((factor) => (
-            <Row
-              key={factor.condition}
-              name={CONDITION_NAME[factor.condition]}
-              value={factorValue(factor.condition, factor.value, factor.unit)}
-              level={factor.level}
-              note={CONDITION_NOTE[factor.condition]}
-            />
-          ))}
-          <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 1)} mph`} note="Context only" />
-          <Row name="Drivers" value={drivers.length ? drivers.join(' and ') : 'None'} />
-        </tbody>
-      </table>
+      <div
+        role="table"
+        aria-label="Weather factors at this checkpoint"
+        className="grid grid-cols-[minmax(0,1fr)_auto_auto] @max-[22rem]:grid-cols-[minmax(0,1fr)_auto]"
+      >
+        {risk.factors.map((factor) => (
+          <Row
+            key={factor.condition}
+            name={CONDITION_NAME[factor.condition]}
+            value={factorValue(factor.condition, factor.value, factor.unit)}
+            level={factor.level}
+            note={CONDITION_NOTE[factor.condition]}
+          />
+        ))}
+        <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 1)} mph`} note="Context only" />
+        <Row name="Drivers" value={drivers.length ? drivers.join(' and ') : 'None'} />
+      </div>
       {rule ? <p>{firedRuleSentence(rule, loadWeightLb)}</p> : null}
       <dl className="space-y-0.5 text-small">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-x-2">
           <dt className="text-ink-2">Represents</dt>
           <dd className="tabular-nums">
             miles {formatNumber(checkpoint.window_start_mile, 1)}–
             {formatNumber(checkpoint.window_end_mile, 1)}
           </dd>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-x-2">
           <dt className="text-ink-2">Forecast at estimated arrival</dt>
           <dd className="tabular-nums">
             {formatFullWhen(checkpoint.eta_utc, checkpoint.timezone)}

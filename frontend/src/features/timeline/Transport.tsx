@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { Fragment } from 'react'
 
 import type { PlanResponse } from '../../api/types'
 import { Button } from '../../components/ui/Button'
@@ -7,18 +8,15 @@ import { frameTimeMs } from '../../lib/frames'
 import { formatUtcOffset, formatWeekdayClock } from '../../lib/time'
 import { LAST_HOUR, playback, useHour } from '../heatmap/playback'
 
-/** The compact form leaves out "origin time"; the zone abbreviation already says it and the frame data repeats it. */
 export function TimeReadout({ plan, compact }: { plan: PlanResponse; compact: boolean }) {
   const hour = useHour()
   const zone = plan.inputs.origin.timezone
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
-  const parts = [`+${hour.toString()} h`]
-  if (hour === LAST_HOUR) {
-    parts.push('end of forecast')
-  } else if (!compact) {
-    parts.push('origin time')
-  }
-  parts.push(formatUtcOffset(zone, ms))
+  const parts = [
+    `+${hour.toString()} h`,
+    hour === LAST_HOUR ? 'end of forecast' : 'origin time',
+    formatUtcOffset(zone, ms),
+  ]
   return (
     <output className="block min-w-0 leading-tight tabular-nums">
       <span
@@ -29,7 +27,15 @@ export function TimeReadout({ plan, compact }: { plan: PlanResponse; compact: bo
       >
         {formatWeekdayClock(new Date(ms).toISOString(), zone)}
       </span>
-      <span className="block text-caption text-ink-2">{parts.join(', ')}</span>
+      {/* A part never splits, so a narrow phone row wraps between parts and keeps "origin time" whole. */}
+      <span className="block text-caption text-ink-2">
+        {parts.map((part, index) => (
+          <Fragment key={part}>
+            <span className="whitespace-nowrap">{part}</span>
+            {index < parts.length - 1 ? ', ' : null}
+          </Fragment>
+        ))}
+      </span>
     </output>
   )
 }
@@ -38,12 +44,10 @@ interface Props {
   playing: boolean
   onToggle: () => void
   onStep: () => void
-  /** 40 px wide instead of 44, so the phone's first row fits at 360 px; the height stays 44. */
-  narrow: boolean
 }
 
-export function Transport({ playing, onToggle, onStep, narrow }: Props) {
-  const stepButton = narrow ? 'h-11 w-10 px-0' : 'h-11 w-11 px-0'
+export function Transport({ playing, onToggle, onStep }: Props) {
+  const stepButton = 'h-11 w-11 px-0'
   const step = (delta: number) => {
     onStep()
     playback.setHour(playback.hour + delta)

@@ -24,7 +24,8 @@ interface Props {
 
 const HIGH_INDEX = 2
 
-const stretchKey = (stretch: Stretch) => stretch.checkpoints[0]?.index ?? 0
+// Two rows of one stretch can share a first checkpoint, but never a start mile.
+const stretchKey = (stretch: Stretch) => stretch.startMile
 
 export function Itinerary({
   route,
@@ -70,7 +71,7 @@ export function Itinerary({
         Itinerary for Route {route.id}
       </h2>
       {hazards.length > 0 ? (
-        <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+        <div className="mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <p className="text-small text-ink-2 tabular-nums" aria-live="polite">
             {filtering
               ? `${hazards.length.toString()} of ${stretches.length.toString()} stretches are High or worse`
@@ -116,7 +117,7 @@ export function Itinerary({
               key={key}
               stretch={item}
               open={opened.has(key) || row.containsInspected}
-              highlighted={item.checkpoints.some((checkpoint) => checkpoint.index === hoveredCheckpoint)}
+              highlighted={item.listed.some((checkpoint) => checkpoint.index === hoveredCheckpoint)}
               hoverStretch={onHoverStretch}
               hoverCheckpoint={onHoverCheckpoint}
               hoveredCheckpoint={hoveredCheckpoint}

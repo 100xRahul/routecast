@@ -21,7 +21,22 @@ function getPoint(params: URLSearchParams, prefix: 'o' | 'd'): LabelledPoint | n
   return valid ? point : null
 }
 
-export function encodePlanRequest(request: PlanRequest): string {
+/** A shared trip: the request, and the origin's IANA zone that its wall-clock departure is in (absent in an incomplete link). */
+export interface TripLink {
+  request: PlanRequest
+  originZone: string | null
+}
+
+function isZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function encodePlanRequest(request: PlanRequest, originZone: string | null): string {
   const params = new URLSearchParams()
   setPoint(params, 'o', request.origin)
   setPoint(params, 'd', request.destination)
@@ -29,10 +44,13 @@ export function encodePlanRequest(request: PlanRequest): string {
   params.set('w', String(request.load_weight_lb))
   params.set('int', String(request.interval_miles))
   params.set('hos', request.apply_hos ? '1' : '0')
+  if (originZone) {
+    params.set('otz', originZone)
+  }
   return params.toString()
 }
 
-export function decodePlanRequest(search: string): PlanRequest | null {
+export function decodePlanRequest(search: string): TripLink | null {
   const params = new URLSearchParams(search)
   const origin = getPoint(params, 'o')
   const destination = getPoint(params, 'd')
@@ -40,6 +58,10 @@ export function decodePlanRequest(search: string): PlanRequest | null {
   const load = Number(params.get('w'))
   const interval = Number(params.get('int'))
   const hos = params.get('hos')
+  const zone = params.get('otz')
+  if (zone !== null && !isZone(zone)) {
+    return null
+  }
   if (!origin || !destination || !departure || !LOCAL_DATETIME.test(departure)) {
     return null
   }
@@ -47,11 +69,14 @@ export function decodePlanRequest(search: string): PlanRequest | null {
     return null
   }
   return {
-    origin,
-    destination,
-    departure_local: departure,
-    load_weight_lb: load,
-    interval_miles: interval as PlanRequest['interval_miles'],
-    apply_hos: hos === '1',
+    request: {
+      origin,
+      destination,
+      departure_local: departure,
+      load_weight_lb: load,
+      interval_miles: interval as PlanRequest['interval_miles'],
+      apply_hos: hos === '1',
+    },
+    originZone: zone,
   }
 }

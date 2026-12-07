@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { Dialog, DialogTrigger, Popover, RadioButton, RadioField, RadioGroup } from 'react-aria-components'
 
 import { Button } from '../../components/ui/Button'
@@ -18,6 +19,8 @@ interface Props {
   stacked: boolean
   /** The heatmap switch lives in the menu when the row has no room for it beside the button. */
   withToggle: boolean
+  /** What a short viewport moves out of the dock into this menu: the legend and the frame data. */
+  extra?: ReactNode
 }
 
 const layerName = (mode: HeatmapModeConfig, loadWeightLb: number) =>
@@ -33,15 +36,14 @@ export function LayerControl({
   disabled,
   stacked,
   withToggle,
+  extra,
 }: Props) {
+  const [open, setOpen] = useState(false)
   return (
-    <DialogTrigger>
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       <Button
-        className={
-          stacked
-            ? 'h-11 shrink-0 flex-col gap-0 px-1.5 text-small leading-4'
-            : 'h-9 shrink-0 gap-1 px-2 text-small'
-        }
+        size={stacked ? 'stack' : 'md'}
+        className={stacked ? undefined : 'h-9 shrink-0 gap-1 px-2 text-small'}
         isDisabled={disabled}
       >
         {stacked ? (
@@ -61,7 +63,7 @@ export function LayerControl({
       </Button>
       <Popover
         placement="top start"
-        className="w-64 rounded-float border border-line bg-surface p-2 text-body text-ink shadow-float"
+        className="w-64 max-w-[calc(100vw-24px)] overflow-auto rounded-float border border-line bg-surface p-2 text-body text-ink shadow-float"
       >
         <Dialog className="space-y-1 outline-none" aria-label="Heatmap layer">
           <RadioGroup
@@ -71,6 +73,8 @@ export function LayerControl({
               const next = modes.find((m) => m.id === value)
               if (next) {
                 onModeChange(next.id)
+                // A single choice is done once made; closing returns focus to the button, not to the page.
+                setOpen(false)
               }
             }}
           >
@@ -95,6 +99,7 @@ export function LayerControl({
               Show heatmap
             </Toggle>
           ) : null}
+          {extra}
         </Dialog>
       </Popover>
     </DialogTrigger>

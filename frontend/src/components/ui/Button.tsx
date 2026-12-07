@@ -4,7 +4,7 @@ import { Button as AriaButton, type ButtonProps } from 'react-aria-components'
 
 interface Props extends Omit<ButtonProps, 'className'> {
   variant?: 'primary' | 'secondary' | 'quiet'
-  size?: 'sm' | 'md' | 'lg' | 'icon' | 'text'
+  size?: 'sm' | 'md' | 'lg' | 'icon' | 'text' | 'wrap' | 'stack'
   className?: string
   ref?: Ref<HTMLButtonElement>
 }
@@ -22,6 +22,8 @@ const SIZE = {
   lg: 'h-11 px-4 text-title',
   icon: 'size-11 shrink-0 px-0',
   text: 'min-h-9 px-0 py-1 max-lg:min-h-11 pointer-coarse:min-h-11',
+  stack: 'h-11 shrink-0 flex-col gap-0 px-1 text-small leading-4',
+  wrap: 'min-h-9 px-3 py-1.5 text-left max-lg:min-h-11 pointer-coarse:min-h-11',
 }
 
 export function Button({ variant = 'secondary', size = 'md', className, ...props }: Props) {

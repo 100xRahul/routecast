@@ -29,7 +29,7 @@ export function WeightField({ value, onChange, error }: Props) {
       isInvalid={Boolean(error)}
     >
       <Label className={LABEL}>Cargo weight (lb)</Label>
-      <Input className={`${INPUT} tabular-nums`} placeholder="42,000" />
+      <Input className={`${INPUT} tabular-nums`} placeholder="For example 42,000" />
       {error ? (
         <FieldError className={ERROR}>{error}</FieldError>
       ) : (
