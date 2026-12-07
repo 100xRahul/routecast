@@ -22,7 +22,8 @@ const SIZE = {
   lg: 'h-11 px-4 text-title',
   icon: 'size-11 shrink-0 px-0',
   text: 'min-h-9 px-0 py-1 max-lg:min-h-11 pointer-coarse:min-h-11',
-  bar: 'min-h-11 min-w-0 flex-1 px-3 py-0.5 text-center',
+  // 14/18, so a label that wraps to two lines still fits 44 px.
+  bar: 'min-h-11 min-w-0 flex-1 px-3 py-0.5 text-center text-body/[18px]',
   stack: 'h-11 shrink-0 flex-col gap-0 px-1 text-small leading-4',
   wrap: 'min-h-9 px-3 py-1.5 text-left max-lg:min-h-11 pointer-coarse:min-h-11',
 }

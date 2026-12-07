@@ -63,7 +63,7 @@ function FirstHazard({ route, onInspect }: Pick<Props, 'route' | 'onInspect'>) {
   }
   return (
     <AriaButton
-      className="flex min-h-6 w-full items-center text-left max-lg:min-h-11 pointer-coarse:min-h-11 text-body underline decoration-ink-3 underline-offset-4 outline-none hovered:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="flex min-h-6 w-full items-center text-left max-lg:min-h-11 pointer-coarse:min-h-11 underline decoration-ink-3 underline-offset-4 outline-none hovered:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       onPress={() => {
         onInspect(found.index)
       }}
