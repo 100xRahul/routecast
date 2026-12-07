@@ -1,8 +1,9 @@
-import type { LngLatBoundsLike, Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
+import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 
 import type { PlanResponse, Position, Route } from '../../api/types'
 import { shortPlace } from '../../lib/place'
 import { textWidth } from './calloutImage'
+import type { Extent } from './fitPadding'
 
 const ENDPOINT_TEXT_PX = 13
 // The endpoint layer wraps names at 12 em.
@@ -16,18 +17,13 @@ const ORIGIN_LABEL_OFFSET_PX = 1.1 * ENDPOINT_TEXT_PX
 const DESTINATION_LABEL_OFFSET_PX = 1.2 * ENDPOINT_TEXT_PX
 const DESTINATION_LABEL_RISE_PX = 0.9 * ENDPOINT_TEXT_PX
 
-export const ESTIMATED_LABEL = 'Estimated position'
-const ESTIMATED_TEXT_PX = 12
-// The label's offset from its marker in the truck layer: 1.1 em right.
-const ESTIMATED_OFFSET_PX = 1.1 * ESTIMATED_TEXT_PX
-
-export const CONTINENTAL_US: LngLatBoundsLike = [
+export const CONTINENTAL_US: [Position, Position] = [
   [-125, 24.5],
   [-66.9, 49.5],
 ]
 
 /** The box around every route's geometry; the corridor bounds add a weather margin the camera should not frame. */
-export function routesBounds(routes: Route[]): LngLatBoundsLike {
+export function routesBounds(routes: Route[]): [Position, Position] {
   let west = Infinity
   let south = Infinity
   let east = -Infinity
@@ -53,38 +49,42 @@ export interface Box {
   bottom: number
 }
 
-/** Screen boxes of each endpoint's marker and its place name, given where the map projects the points. */
-export function endpointBoxes(
-  plan: PlanResponse,
-  project: (lonLat: [number, number]) => { x: number; y: number },
-): Box[] {
+/** How far each endpoint's marker and its place name reach from the point, which does not change with zoom. */
+export function endpointExtents(plan: PlanResponse): Extent[] {
   const { origin, destination } = plan.inputs
   const labelSize = (label: string) => {
     const width = textWidth(shortPlace(label), 600, ENDPOINT_TEXT_PX)
     return { width: Math.min(width, ENDPOINT_WRAP_PX), height: Math.ceil(width / ENDPOINT_WRAP_PX) * LINE_PX }
   }
-  // The truck starts on the origin, where its label reaches right of the marker.
-  const estimatedReach = ESTIMATED_OFFSET_PX + textWidth(ESTIMATED_LABEL, 400, ESTIMATED_TEXT_PX)
-  const from = project([origin.lon, origin.lat])
-  const to = project([destination.lon, destination.lat])
   const originLabel = labelSize(origin.label)
   const destinationLabel = labelSize(destination.label)
-  const labelLeft = to.x + DESTINATION_LABEL_OFFSET_PX
-  const labelMiddle = to.y - DESTINATION_LABEL_RISE_PX
   return [
     {
-      left: from.x - ORIGIN_DOT_PX,
-      top: from.y - Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
-      right: Math.max(from.x + ORIGIN_LABEL_OFFSET_PX + originLabel.width, from.x + estimatedReach),
-      bottom: from.y + Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
+      position: [origin.lon, origin.lat],
+      left: ORIGIN_DOT_PX,
+      right: ORIGIN_LABEL_OFFSET_PX + originLabel.width,
+      up: Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
+      down: Math.max(ORIGIN_DOT_PX, originLabel.height / 2),
     },
     {
-      left: to.x - PIN_HALF_WIDTH_PX,
-      top: Math.min(to.y - PIN_HEIGHT_PX, labelMiddle - destinationLabel.height / 2),
-      right: labelLeft + destinationLabel.width,
-      bottom: Math.max(to.y, labelMiddle + destinationLabel.height / 2),
+      position: [destination.lon, destination.lat],
+      left: PIN_HALF_WIDTH_PX,
+      right: DESTINATION_LABEL_OFFSET_PX + destinationLabel.width,
+      up: Math.max(PIN_HEIGHT_PX, DESTINATION_LABEL_RISE_PX + destinationLabel.height / 2),
+      down: Math.max(0, destinationLabel.height / 2 - DESTINATION_LABEL_RISE_PX),
     },
   ]
+}
+
+/** Screen boxes of the endpoints' markers and names, given where the map projects the points. */
+export function endpointBoxes(
+  plan: PlanResponse,
+  project: (position: Position) => { x: number; y: number },
+): Box[] {
+  return endpointExtents(plan).map(({ position, left, right, up, down }) => {
+    const { x, y } = project(position)
+    return { left: x - left, top: y - up, right: x + right, bottom: y + down }
+  })
 }
 
 export function endpointPositions(plan: PlanResponse | null): Position[] {

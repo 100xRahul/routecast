@@ -143,6 +143,15 @@ button {
   animation: rc-skeleton 900ms ease-in-out infinite alternate;
 }
 
+/*
+ * Anything opaque laid over the map canvas gets this. Chromium without a GPU crops the WebGL canvas against an
+ * opaque layer above it and then paints the uncovered strip blank or short; a layer that is not quite opaque
+ * is never used as a cover, and 0.999 is not visible.
+ */
+.rc-over-map {
+  opacity: 0.999;
+}
+
 .maplibregl-ctrl-bottom-right {
   /* A transform rather than a margin: the credit follows the sheet and dock without reflowing the map. */
   transform: translateY(calc(-1 * var(--map-covered-bottom, 0px)));

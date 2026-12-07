@@ -7,7 +7,7 @@ from a UX.md suggestion, the reason is written next to the decision.
 
 ## Character
 
-An instrument, not a marketing page: in Impeccable's terms an *Operate* surface, where ambition
+An instrument, not a marketing page: in Impeccable's terms an _Operate_ surface, where ambition
 shows as precision and restraint. The reference points are dispatch consoles and the best
 consumer map products: calm neutral chrome, typography-led hierarchy, dense but quiet data, and
 colour reserved for meaning. Benchmarks for quality:
@@ -75,7 +75,7 @@ collapsed state is stored on the device and survives rotation and resizing acros
   in `aria-expanded` and text, so it never depends on a drag gesture.
 - At 320 px and at 200% text zoom the action bar stays sticky and the dock wraps instead of
   overlapping or leaving the viewport.
-- *Departure from UX.md §3 "map third":* a stacked page pushes the map below the fold and loses
+- _Departure from UX.md §3 "map third":_ a stacked page pushes the map below the fold and loses
   the route-to-map link the comparison depends on; the sheet keeps the answer first and the map
   one drag away, as Google and Apple Maps do.
 
@@ -84,8 +84,9 @@ resize) uses padding for the UI covering the map: desktop left = panel width + 3
 dock height + 24 px, top 56 px; phone bottom = visible sheet height + dock height + 16 px, top
 12 px (the strip above a half-open sheet is short), sides 24 px. A fit frames every route and
 the endpoint name boxes, not only the coordinates: each side's padding grows by the size of the
-endpoint label that extends towards it, and one `fitBounds` frames the route bounds in that
-window. Nothing measures and refits after the camera settles (such a loop also reacts to the
+endpoint label that reaches past the route bounds on it (computed from the scale the fit will
+have, so the labels end exactly inside the window), and one `fitBounds` frames the route bounds
+in that window. Nothing measures and refits after the camera settles (such a loop also reacts to the
 move that `map.resize()` emits). The routes span at least 85 % of the window in the constraining
 dimension, and on a phone the fit targets the visible strip above the sheet and dock. Fits run after the panel, sheet and dock
 have their final size; selecting another route does not move the camera, and a layout change
@@ -211,7 +212,7 @@ three outcomes, proven with the synthetic backend:
   first two rows are fully visible; the third follows after a short scroll.
 - 1920×1080, the No Travel storm: everything fits.
 
-*Measured.* At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
+_Measured._ At 1440×900 (panel 432 px, 839 px above the 61 px basis strip): header 36, summary
 68, then with no advisory a 209 px verdict (headline 88) and rows of 123, 141 and 140, which ends at
 755; with the No Travel storm a 405 px verdict (headline 116, advisory box 160) and the same rows
 end at 811 after two of them and 951 after three. At 1920×1080 (panel 440 px, 1019 px available) the
@@ -224,7 +225,7 @@ Depart, then **stretches**, HOS stops inline at their real position, then Arrive
 the stretch that contains its mile into two rows at that mile (same level and cause), so the list
 stays in road order.
 
-- A stretch merges consecutive checkpoints with the same level *and* the same driver set; a
+- A stretch merges consecutive checkpoints with the same level _and_ the same driver set; a
   change in either starts a new stretch.
 - Columns: miles (212.5–262.5), level, cause, and "Checkpoint ETAs" (the first and last checkpoint
   ETAs in the stretch; the UI never invents times at window edges). Multi-driver stretches list
@@ -255,7 +256,7 @@ rule applied: cargo 42,000 lb is above 40,000 lb, so sustained wind from 35 to u
 Severe." Every No Travel detail repeats that it is modelled risk, not a legal prohibition or
 official closure.
 
-Selection is one shared state: a checkpoint or stop is *selected* from a row, a strip or the map, and the
+Selection is one shared state: a checkpoint or stop is _selected_ from a row, a strip or the map, and the
 row, both strips' `aria-valuetext` and the map ring change in the same frame. Whether its detail is
 open is separate state, so Back closes the detail and keeps the selection. A map click selects, opens
 the panel when it is collapsed or at its smallest, and shows the detail there.
@@ -299,8 +300,9 @@ the timeline is a DOM transform and never makes MapLibre lay out its symbols aga
   clean), then trip time; "Recommended" on rank 1. Candidate anchors along each route where it
   is farthest from the others; `symbol-sort-key` favours rank 1 and the selected route, and
   lower-priority callouts drop out when space is short. A callout that would extend past the
-  visible map area is dropped, never clipped. Clicking selects the route; the rows are
-  the keyboard equivalent.
+  visible map area (past the panel edge, under the dock or sheet, under a map control, or past the
+  viewport) is dropped, never clipped; an endpoint name that would not fit is dropped the same way and
+  its pin stays. Clicking selects the route; the rows are the keyboard equivalent.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
   shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least
   24×24 px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse
@@ -313,9 +315,13 @@ the timeline is a DOM transform and never makes MapLibre lay out its symbols aga
   routes.
 - Estimated position: a heading-aware chevron on the selected route at the timeline's time,
   interpolated along the route geometry between the API's 10-minute track samples, stationary
-  during modelled stops, always labelled "Estimated position" beside the chevron, on whichever
-  side keeps the whole label inside the visible map area (never optional, never clipped), with
-  that text as its accessible name, parked at the destination after arrival.
+  during modelled stops, labelled "Estimated position" beside the chevron, on the first side that
+  keeps the whole label inside the visible map area and off the endpoint names and controls
+  (tried right, left, below, above, then hanging off the chevron to either side below and
+  above). The label is never clipped or drawn over a name: where no side fits, as at the
+  origin before departure, it is dropped and the chevron stays. The marker's accessible name is
+  that text either way. It parks at the destination after arrival. The map does not
+  rotate or tilt, because the chevron's heading assumes north is up.
 - Heatmap: smooth, with no visible cells at any zoom and soft corridor edges, drawn on the GPU
   as a MapLibre custom layer. All 49 frames are uploaded once as small textures at grid
   resolution (the grid is square in Web Mercator, so one quad covers it); the fragment shader
@@ -426,12 +432,12 @@ inverted in dark); blue only for focus rings and links.
 **Risk colour.** Semantic only, one token set per theme, used for lines, markers, legend glyphs
 and the strip. Starting values to validate, not to accept blindly:
 
-| Level | Light | Dark |
-|---|---|---|
-| Low | `#0F766E` | `#2DD4BF` |
-| Moderate | `#D97706` | `#FACC15` |
-| High | `#C2410C` | `#FB923C` |
-| Severe | `#B91C1C` | `#F87171` |
+| Level     | Light     | Dark      |
+| --------- | --------- | --------- |
+| Low       | `#0F766E` | `#2DD4BF` |
+| Moderate  | `#D97706` | `#FACC15` |
+| High      | `#C2410C` | `#FB923C` |
+| Severe    | `#B91C1C` | `#F87171` |
 | No Travel | `#6B21A8` | `#A855F7` |
 
 Moderate to No Travel must run in monotonic lightness in each theme, adjacent levels must stay
@@ -476,7 +482,9 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   keyboard submit, focus moves to the results heading.
 - **Focus order:** the panel or sheet comes before the map in the DOM, and map attribution is
   the compact "i" control at every width, so the first Tab stops are the product's own. Map
-  controls sit inside the visible map area; when the sheet covers the map they are inert.
+  controls sit inside the visible map area; when the sheet covers the map they are inert. The zoom
+  buttons need 96 px of visible map and the credit 140 px (it sits above whatever covers the map);
+  with less, that control is hidden and inert, and the panel footer repeats the credit.
 - **Stability:** cumulative layout shift stays under 0.1 on phone and desktop. A shared link on a phone
   shows only a planning card until the answer is in, and the plan is adopted in a transition after the
   views it needs have loaded, so the sheet, dock, forecast strip and answer appear in one frame at their
@@ -501,17 +509,17 @@ spaced dashes. No exclamation marks, no emoji, no marketing language.
 Use proven, maintained libraries for interaction-heavy pieces; style every one of them with the
 tokens above so no library's default look survives.
 
-| Need | Use | Why |
-|---|---|---|
-| Place search, date/time in the origin zone, slider, segmented controls, radio group, switch, disclosure, tooltip, popover, dialog | `react-aria-components` with `@internationalized/date` | The most complete accessible set, including floating date and time values and a touch-ready slider |
-| Map engine | `maplibre-gl` with the existing `MapController` (GeoJSON sources updated via `setData`) | Already fast and owned by us |
-| Map DOM pieces: controls, popovers, markers | Evaluate `mapcn` (shadcn-style MapLibre components); adopt where it removes custom code without fighting the controller | Maintained, built directly on MapLibre |
-| Phone bottom sheet with snap points | Own component on Motion: one animated `height` is the whole geometry | `react-modal-sheet` translated a full-height container inside a clipped root, so focus or `scrollIntoView` scrolled the root and left the sticky bar off screen (measured: container top −45 px after opening detail, −462 px after a resize); `vaul` is unmaintained |
-| Motion | `motion` | Sheet physics and the few deliberate transitions |
-| Icons | `lucide-react` | One consistent family |
-| Type | `@fontsource-variable/ibm-plex-sans` | Self-hosted |
-| Long lists | `@tanstack/react-virtual` | Expanded checkpoint lists |
-| Offline app shell | `vite-plugin-pwa` (Workbox `generateSW`, no manifest) | Precaches the hashed build so an offline reload can restore the stored plan |
+| Need                                                                                                                              | Use                                                                                                                     | Why                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Place search, date/time in the origin zone, slider, segmented controls, radio group, switch, disclosure, tooltip, popover, dialog | `react-aria-components` with `@internationalized/date`                                                                  | The most complete accessible set, including floating date and time values and a touch-ready slider                                                                                                                                                                    |
+| Map engine                                                                                                                        | `maplibre-gl` with the existing `MapController` (GeoJSON sources updated via `setData`)                                 | Already fast and owned by us                                                                                                                                                                                                                                          |
+| Map DOM pieces: controls, popovers, markers                                                                                       | Evaluate `mapcn` (shadcn-style MapLibre components); adopt where it removes custom code without fighting the controller | Maintained, built directly on MapLibre                                                                                                                                                                                                                                |
+| Phone bottom sheet with snap points                                                                                               | Own component on Motion: one animated `height` is the whole geometry                                                    | `react-modal-sheet` translated a full-height container inside a clipped root, so focus or `scrollIntoView` scrolled the root and left the sticky bar off screen (measured: container top −45 px after opening detail, −462 px after a resize); `vaul` is unmaintained |
+| Motion                                                                                                                            | `motion`                                                                                                                | Sheet physics and the few deliberate transitions                                                                                                                                                                                                                      |
+| Icons                                                                                                                             | `lucide-react`                                                                                                          | One consistent family                                                                                                                                                                                                                                                 |
+| Type                                                                                                                              | `@fontsource-variable/ibm-plex-sans`                                                                                    | Self-hosted                                                                                                                                                                                                                                                           |
+| Long lists                                                                                                                        | `@tanstack/react-virtual`                                                                                               | Expanded checkpoint lists                                                                                                                                                                                                                                             |
+| Offline app shell                                                                                                                 | `vite-plugin-pwa` (Workbox `generateSW`, no manifest)                                                                   | Precaches the hashed build so an offline reload can restore the stored plan                                                                                                                                                                                           |
 
 Do not add a full component kit (MUI, Chakra, Mantine, Ant) or shadcn's stock theme: each brings
 a recognisable default look.

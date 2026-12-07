@@ -21,7 +21,6 @@ export const ICON = {
   stop: 'stop',
   origin: 'origin',
   destination: 'destination',
-  chevron: 'chevron',
 } as const
 
 function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -123,18 +122,19 @@ export function addMapIcons(map: MapLibreMap, theme: Theme): void {
     ctx.fillStyle = colors.markerStroke
     ctx.fill()
   })
-  draw(map, ICON.chevron, (ctx) => {
-    ctx.beginPath()
-    ctx.moveTo(16, 3.5)
-    ctx.lineTo(26, 26)
-    ctx.lineTo(16, 20.5)
-    ctx.lineTo(6, 26)
-    ctx.closePath()
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = 3
-    ctx.strokeStyle = colors.markerStroke
-    ctx.stroke()
-    ctx.fillStyle = colors.marker
-    ctx.fill()
-  })
+}
+
+/**
+ * OpenFreeMap's dark style asks for the sprite `circle-11`, which the sprite sheet names `circle_11`. Called as the
+ * map is created: the first symbol layout asks before the style has loaded.
+ */
+export function aliasMissingSprites(map: MapLibreMap): void {
+  const alias = ({ id }: { id: string }) => {
+    const named = id.replace(/-/g, '_')
+    if (map.hasImage(named) && !map.hasImage(id)) {
+      const known = map.getImage(named)
+      map.addImage(id, known.data, { pixelRatio: known.pixelRatio, sdf: known.sdf })
+    }
+  }
+  map.on('styleimagemissing', alias)
 }

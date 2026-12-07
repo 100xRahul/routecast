@@ -1,9 +1,9 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { type CSSProperties, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 
 import { Button } from '../../components/ui/Button'
 import { useElementHeight } from '../../lib/useElementHeight'
-import { type CameraPadding, type LayoutMode, panelWidth } from './layout'
+import { type CameraPadding, type CoveredArea, type LayoutMode, panelWidth } from './layout'
 import { expectedCover, type SnapName } from './snap'
 import { useViewport } from './useViewport'
 
@@ -19,8 +19,6 @@ const PHONE_TOP_PX = 12
 const PANEL_GAP_PX = 32
 const COLLAPSED_GAP_PX = 56
 const SHEET_GAP_PX = 16
-// Below this much visible map the credit control would land on the zoom buttons; the panel footer repeats the credit.
-const MIN_CREDIT_ROOM_PX = 140
 
 interface Props {
   layout: LayoutMode
@@ -28,7 +26,7 @@ interface Props {
   onSnap: (name: SnapName) => void
   collapsed: boolean
   onCollapsedChange: (collapsed: boolean) => void
-  renderMap: (padding: CameraPadding) => ReactNode
+  renderMap: (padding: CameraPadding, covered: CoveredArea) => ReactNode
   renderPanel: () => ReactNode
   renderBar: () => ReactNode
   renderDock: (snap: SnapName | null) => ReactNode
@@ -141,7 +139,7 @@ export function Shell({
           <aside
             aria-label="Trip panel"
             hidden={hiddenPanel}
-            className="absolute inset-y-0 left-0 z-10 flex flex-col border-r border-line bg-surface"
+            className="rc-over-map absolute inset-y-0 left-0 z-10 flex flex-col border-r border-line bg-surface"
             style={{ width: panelPx }}
           >
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{renderPanel()}</div>
@@ -156,23 +154,15 @@ export function Shell({
           />
           <div
             ref={dockRef}
-            className="absolute right-0 bottom-0 z-10 border-t border-line bg-surface empty:hidden"
+            className="rc-over-map absolute right-0 bottom-0 z-10 border-t border-line bg-surface empty:hidden"
             style={{ left: leftInset }}
           >
             {renderDock(null)}
           </div>
         </>
       )}
-      <div
-        className="absolute inset-0 z-0"
-        style={
-          {
-            '--map-covered-bottom': `${(viewport.height - coveredBottom < MIN_CREDIT_ROOM_PX ? viewport.height : coveredBottom).toString()}px`,
-            '--map-covered-left': `${leftInset.toString()}px`,
-          } as CSSProperties
-        }
-      >
-        {renderMap(padding)}
+      <div className="absolute inset-0 z-0">
+        {renderMap(padding, { left: leftInset, bottom: coveredBottom })}
       </div>
     </div>
   )

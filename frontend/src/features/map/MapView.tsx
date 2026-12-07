@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { HeatmapResponse, PlanResponse } from '../../api/types'
 import { useTheme } from '../../lib/theme'
 import type { HeatmapModeConfig } from '../heatmap/ramps'
-import type { CameraPadding } from '../shell/layout'
+import type { CameraPadding, CoveredArea } from '../shell/layout'
+import { aliasMissingSprites } from './icons'
 import { type MapHandlers } from './interactions'
 import { carryOverlay } from './layers'
 import { MapController } from './MapController'
@@ -25,6 +26,7 @@ interface Props extends MapHandlers {
   selectedCheckpoint: number | null
   revealRequest: RevealRequest | null
   padding: CameraPadding
+  covered: CoveredArea
   onMap: (map: maplibregl.Map | null) => void
   heatmap: HeatmapResponse | undefined
   mode: HeatmapModeConfig
@@ -52,6 +54,9 @@ export function MapView(props: Props) {
       style: BASEMAP_STYLE[themeRef.current],
       center: US_CENTER,
       zoom: 3.6,
+      // A route map has no use for a tilted or turned view, and the estimated-position chevron assumes north is up.
+      dragRotate: false,
+      touchPitch: false,
       attributionControl: {
         compact: true,
         customAttribution:
@@ -59,7 +64,11 @@ export function MapView(props: Props) {
       },
     })
     mapRef.current = map
+    aliasMissingSprites(map)
     latest.current.onMap(map)
+    map.touchZoomRotate.disableRotation()
+    // MapLibre opens a compact credit once at start; collapse it in the same task so it never paints expanded.
+    map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')?.click()
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     const resizer = new ResizeObserver(() => {
       map.resize()
@@ -67,8 +76,6 @@ export function MapView(props: Props) {
     resizer.observe(container.current)
     let created: MapController | null = null
     map.on('load', () => {
-      // MapLibre opens a compact credit once at start; collapse it so only the "i" button covers the map.
-      map.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button')?.click()
       created = new MapController(
         map,
         {
@@ -109,6 +116,7 @@ export function MapView(props: Props) {
     selectedCheckpoint,
     revealRequest,
     padding,
+    covered,
     heatmap,
     mode,
     heatmapVisible,
@@ -128,8 +136,8 @@ export function MapView(props: Props) {
   }, [controller, theme])
 
   useEffect(() => {
-    controller?.setPadding(padding)
-  }, [controller, padding])
+    controller?.setPadding(padding, covered)
+  }, [controller, padding, covered])
 
   useEffect(() => {
     controller?.setPlan(plan, latest.current.selectedRouteId)

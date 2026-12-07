@@ -9,7 +9,6 @@ import type {
 
 import type { Theme } from '../../lib/theme'
 import { LIFT_PX } from './callouts'
-import { ESTIMATED_LABEL } from './camera'
 import { addCheckpointLayers, hoverState } from './checkpointLayers'
 import { ICON } from './icons'
 import { LAYER, SRC } from './layerIds'
@@ -25,7 +24,6 @@ const zoomSize = (low: number, high: number): DataDrivenPropertyValueSpecificati
   12,
   high,
 ]
-const FONT_REGULAR = ['Noto Sans Regular']
 const FONT_BOLD = ['Noto Sans Bold']
 const CLUSTER_RADIUS_PX = 28
 const CLUSTER_MAX_ZOOM = 11
@@ -72,9 +70,23 @@ function addRouteLines(map: MapLibreMap, theme: Theme) {
     id: 'alt-line',
     type: 'line',
     source: SRC.riskSegments,
-    filter: ['==', ['get', 'selected'], 0],
+    filter: ['all', ['==', ['get', 'selected'], 0], ['==', ['get', 'no_travel'], 0]],
     layout: { 'line-cap': 'butt', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.65 },
+  })
+  // Dashed like the selected route's No Travel, so that hazard never depends on colour alone.
+  map.addLayer({
+    id: 'alt-line-no-travel',
+    type: 'line',
+    source: SRC.riskSegments,
+    filter: ['all', ['==', ['get', 'selected'], 0], ['==', ['get', 'no_travel'], 1]],
+    layout: { 'line-cap': 'butt', 'line-join': 'round' },
+    paint: {
+      'line-color': ['get', 'color'],
+      'line-width': 3,
+      'line-opacity': 0.65,
+      'line-dasharray': [2.2, 1.4],
+    },
   })
   map.addLayer({
     id: LAYER.routesHit,
@@ -169,26 +181,6 @@ function addSymbols(map: MapLibreMap, theme: Theme) {
       'icon-padding': 4,
       'symbol-sort-key': ['get', 'sort_key'],
     },
-  })
-  // Topmost, so its label is placed first: the place name at the origin and any route callout that would cover it yield.
-  map.addLayer({
-    id: LAYER.truck,
-    type: 'symbol',
-    source: SRC.truck,
-    layout: {
-      'icon-image': ICON.chevron,
-      'icon-size': 0.8,
-      'icon-rotate': ['get', 'bearing'],
-      'icon-rotation-alignment': 'map',
-      'icon-allow-overlap': true,
-      'text-field': ESTIMATED_LABEL,
-      'text-font': FONT_REGULAR,
-      'text-size': 12,
-      'text-anchor': 'left',
-      'text-offset': [1.1, 0],
-      'text-allow-overlap': true,
-    },
-    paint: halo,
   })
 }
 
