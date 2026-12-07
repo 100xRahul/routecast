@@ -4,10 +4,11 @@ import type { ReactNode } from 'react'
 import { useRules } from '../../api/hooks'
 import type { HeatmapResponse, PlanResponse, Route } from '../../api/types'
 import { Button } from '../../components/ui/Button'
+import { InfoPopover } from '../../components/ui/InfoPopover'
 import { Toggle } from '../../components/ui/Toggle'
 import { useElementWidth } from '../../lib/useElementWidth'
-import { useMediaQuery } from '../../lib/useMediaQuery'
 import type { HeatmapMode, HeatmapModeConfig } from '../heatmap/ramps'
+import { useViewport } from '../shell/useViewport'
 import { DepartureSlot, FrameData, FrameDetails } from './FrameDetails'
 import { LayerControl } from './LayerControl'
 import { Legend } from './Legend'
@@ -25,6 +26,8 @@ const NARROW_MAX_PX = 360
 /** Wide enough for the heatmap switch and the "Frame data" label beside the legend and the departure action. */
 const ROOMY_MIN_PX = 1000
 const BASE_REM_PX = 16
+/** Below this viewport height, in rems, three stacked rows plus a sheet do not fit. */
+const SHORT_REM = 30
 
 interface Status {
   loading: boolean
@@ -62,14 +65,18 @@ function Progress({ active }: { active: boolean }) {
   ) : null
 }
 
+/** One line with the cause in its help, so a failed forecast does not grow the dock. */
 function LoadError({ status }: { status: Status }) {
   return (
-    <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
-      <span>Corridor forecast unavailable. {status.error}</span>
-      <Button className="h-11 px-3" onPress={status.onRetry}>
-        Retry
-      </Button>
-    </p>
+    <div role="alert" className="flex items-center gap-x-2 text-small text-ink">
+      <span className="min-w-0">
+        Corridor forecast unavailable<span className="sr-only">. {status.error}</span>
+      </span>
+      <span className="size-6">
+        <InfoPopover label="About this error">{status.error}</InfoPopover>
+      </span>
+      <Button onPress={status.onRetry}>Retry</Button>
+    </div>
   )
 }
 
@@ -133,9 +140,11 @@ function useArrangement() {
   const textScale = (remPx || BASE_REM_PX) / BASE_REM_PX
   const inline = width >= INLINE_MIN_PX * textScale
   const roomy = width >= ROOMY_MIN_PX * textScale
-  // Three stacked rows plus a sheet cannot fit a viewport this short (200% zoom, a phone on its side): the legend
-  // and the frame data move into the layer menu, and the time and hour stepping stay.
-  const short = useMediaQuery('(max-height: 479px)')
+  // Three stacked rows plus a sheet cannot fit a viewport this short (200% text on a phone, a phone on its side):
+  // the legend and the frame data move into the layer menu, and the time and hour stepping stay. In rems of the
+  // root's own size, because a media query's rem is the browser's default and ignores a page-set size.
+  const { height } = useViewport()
+  const short = height < SHORT_REM * (remPx || BASE_REM_PX)
   const frameDisplay = roomy ? 'label' : (inline && 'icon') || 'tall-icon'
   return {
     sectionRef,
@@ -157,13 +166,16 @@ export function Timeline(props: Props) {
 
   const scrubber = <Scrubber plan={plan} route={route} onScrub={play.pause} />
   const transport = <Transport playing={play.playing} onToggle={play.toggle} onStep={play.pause} />
-  const legend = (
-    <Legend
-      mode={mode}
-      rules={rules.data}
-      loadWeightLb={load}
-      fallback={status.error ? <LoadError status={status} /> : undefined}
-    />
+  const legend = <Legend mode={mode} rules={rules.data} loadWeightLb={load} />
+  // The legend stays laid out, unseen, under the error: whatever its height at this width and text size, the dock keeps it.
+  const failed = status.error ? <LoadError status={status} /> : null
+  const legendSlot = failed ? (
+    <div className="relative">
+      <div className="invisible">{legend}</div>
+      <div className="absolute inset-0 flex items-center">{failed}</div>
+    </div>
+  ) : (
+    legend
   )
   const layer = (
     <LayerControl
@@ -188,10 +200,10 @@ export function Timeline(props: Props) {
     scrubber,
     transport,
     layer,
-    legend,
+    legend: legendSlot,
     details,
     departure,
-    compactError: compact && status.error ? <LoadError status={status} /> : null,
+    compactError: compact ? failed : null,
   }
   let body
   if (props.condensed) {

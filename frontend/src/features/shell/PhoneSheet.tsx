@@ -1,6 +1,7 @@
 import { animate, type AnimationPlaybackControls, motion, useMotionValue } from 'motion/react'
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
+import { MoreBelow } from '../../components/ui/MoreBelow'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { type AnswerEnds, HANDLE_PX, nearestSnap, NEXT_SNAP, snapHeights, type SnapName } from './snap'
 import { useViewport } from './useViewport'
@@ -142,7 +143,13 @@ export function PhoneSheet({
   const { answer, barPx, content, barRef } = useMeasured(children, bar, barHidden)
   // The full snap condenses the dock, but the half it returns to shows it whole, so that is the room to keep.
   const dockRoom = snap === 'full' ? Math.max(dockPx, DOCK_EXPANDED_PX) : dockPx
-  const heights = snapHeights(viewport, answer, barPx ?? BAR_ESTIMATE_PX, dockRoom)
+  const heights = snapHeights(
+    viewport,
+    answer,
+    barPx ?? BAR_ESTIMATE_PX,
+    dockRoom,
+    snap === 'full' ? dockPx : 0,
+  )
   const target = heights[snap]
   const height = useMotionValue(target)
   const playing = useRef<AnimationPlaybackControls | null>(null)
@@ -240,6 +247,7 @@ export function PhoneSheet({
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div ref={content}>{children}</div>
+          <MoreBelow size="h-4 -mt-4" />
         </div>
         <div
           ref={barRef}

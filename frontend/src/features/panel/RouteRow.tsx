@@ -121,7 +121,7 @@ export function RouteRow({
           <Cell label="Severe">{milesText(miles.severe)} mi</Cell>
           <Cell label="High">{milesText(miles.high)} mi</Cell>
           <Cell label="Trip time">{formatDuration(route.trip_time_s)}</Cell>
-          <span className="col-span-full flex items-baseline gap-2 whitespace-nowrap lg:block">
+          <span className="col-span-full flex flex-wrap items-baseline gap-x-2 lg:block">
             <span className="text-caption text-ink-2 lg:block">Arrival</span>
             <span className="text-body font-semibold tabular-nums lg:block">
               {formatWeekdayClock(route.arrival_utc, route.arrival_timezone)}

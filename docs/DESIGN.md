@@ -91,9 +91,10 @@ collapsed state is stored on the device and survives rotation and resizing acros
   in `aria-expanded` and text, so it never depends on a drag gesture.
 - At 320 px and at 200% text zoom the action bar stays sticky and the dock wraps instead of
   overlapping or leaving the viewport; the bar's two buttons stack, each full width, when either
-  label would not fit half the bar. When the sheet's content continues under the action bar, a 16 px
-  fade at the scroller's bottom edge says so (at 320×844 the first hazard sits there at the half
-  snap, as designed).
+  label would not fit half the bar (its longest word is wider than the button's half; a label that
+  only needs two lines still sits beside the other). When the sheet's content continues under the
+  action bar, a 16 px fade at the scroller's bottom edge says so (at 320×844 the first hazard sits
+  there at the half snap, as designed).
 - _Departure from UX.md §3 "map third":_ a stacked page pushes the map below the fold and loses
   the route-to-map link the comparison depends on; the sheet keeps the answer first and the map
   one drag away, as Google and Apple Maps do.

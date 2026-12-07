@@ -93,13 +93,13 @@ function Advisory({ plan, phone, onChangeDeparture }: Pick<Props, 'plan' | 'phon
           ) : null}
         </span>
       </p>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {phone ? null : (
-          <Button className="shrink-0 whitespace-nowrap" onPress={onChangeDeparture}>
+          <Button className="max-w-full shrink-0" onPress={onChangeDeparture}>
             Change departure
           </Button>
         )}
-        <p className="min-w-0 text-caption text-ink-2 lg:text-small">
+        <p className="min-w-0 flex-1 basis-40 text-caption text-ink-2 lg:text-small">
           Scrubbing inspects this plan. It never changes departure.
         </p>
       </div>
