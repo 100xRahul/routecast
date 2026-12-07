@@ -41,7 +41,6 @@ export class PositionMarker {
   private readonly arrow: SVGSVGElement
   private readonly outline: SVGPathElement
   private readonly label: HTMLSpanElement
-  private readonly labelWidth = Math.ceil(textWidth(ESTIMATED_LABEL, 400, TEXT_PX)) + 2 * HALO_PX
   private position: Position | null = null
   private bearing = Number.NaN
   private side: Side | null = null
@@ -121,6 +120,11 @@ export class PositionMarker {
 
   dispose(): void {
     this.clear()
+  }
+
+  // Measured each time: the web font may arrive after the marker is built, and the fallback font is wider.
+  private get labelWidth(): number {
+    return Math.ceil(textWidth(ESTIMATED_LABEL, 400, TEXT_PX)) + 2 * HALO_PX
   }
 
   private place({ area, avoid }: Placement): void {

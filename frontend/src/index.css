@@ -145,6 +145,11 @@ button {
   opacity: 0.999;
 }
 
+/* MapLibre sets its own Helvetica on the map, but the callouts and the estimated-position label are measured in the app's font. */
+.maplibregl-map {
+  font-family: var(--font-sans);
+}
+
 .maplibregl-ctrl-bottom-right {
   /* A transform rather than a margin: the credit follows the sheet and dock without reflowing the map. */
   transform: translateY(calc(-1 * var(--map-covered-bottom, 0px)));
