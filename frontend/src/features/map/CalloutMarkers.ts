@@ -1,7 +1,7 @@
 import { type Map as MapLibreMap, Marker } from 'maplibre-gl'
 
 import type { Theme } from '../../lib/theme'
-import { type Anchor, type Callout, CALLOUT_GAP_PX } from './callouts'
+import { type Anchor, type Callout, CALLOUT_GAP_PX } from './calloutBoxes'
 import { MAP_COLORS } from './mapTheme'
 import { textWidth } from './textWidth'
 
@@ -23,10 +23,12 @@ const OFFSET: Record<Anchor, [number, number]> = {
 
 /** Size of the label in px, which the placement search needs before anything is drawn. */
 export function calloutSize({ headline, detail }: Pick<Callout, 'headline' | 'detail'>) {
-  const text = Math.ceil(Math.max(textWidth(headline, 600, HEAD_PX), textWidth(detail, 400, DETAIL_PX)))
+  const text = Math.ceil(
+    Math.max(textWidth(headline, 600, HEAD_PX), detail === null ? 0 : textWidth(detail, 400, DETAIL_PX)),
+  )
   return {
     width: PAD_X * 2 + BADGE_PX + GAP_PX + text,
-    height: PAD_Y * 2 + HEAD_PX + LINE_GAP_PX + DETAIL_PX + 2,
+    height: PAD_Y * 2 + (detail === null ? BADGE_PX : HEAD_PX + LINE_GAP_PX + DETAIL_PX + 2),
   }
 }
 
@@ -73,16 +75,19 @@ function build(callout: Callout, theme: Theme, handlers: Handlers): HTMLElement 
     lineHeight: `${HEAD_PX.toString()}px`,
   })
   headline.textContent = callout.headline
-  const detail = document.createElement('div')
-  Object.assign(detail.style, {
-    marginTop: `${LINE_GAP_PX.toString()}px`,
-    fontSize: `${DETAIL_PX.toString()}px`,
-    lineHeight: `${DETAIL_PX.toString()}px`,
-    color: colors.calloutDetail,
-  })
-  detail.textContent = callout.detail
   const text = document.createElement('div')
-  text.append(headline, detail)
+  text.append(headline)
+  if (callout.detail !== null) {
+    const detail = document.createElement('div')
+    Object.assign(detail.style, {
+      marginTop: `${LINE_GAP_PX.toString()}px`,
+      fontSize: `${DETAIL_PX.toString()}px`,
+      lineHeight: `${DETAIL_PX.toString()}px`,
+      color: colors.calloutDetail,
+    })
+    detail.textContent = callout.detail
+    text.append(detail)
+  }
   element.append(badge, text)
 
   // The map would also read the click and the pointer moving over it as ones on the route line beneath.

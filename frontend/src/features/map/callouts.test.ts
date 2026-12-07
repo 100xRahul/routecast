@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { Position, Route } from '../../api/types'
 import { type Box, intersects, isInside } from './boxes'
-import { type Callout, calloutAnchors, calloutBox, calloutsStillFit, type ScreenView } from './callouts'
+import { type Callout, calloutBox, calloutsStillFit, type ScreenView } from './calloutBoxes'
+import { calloutAnchors } from './callouts'
 
 function route(id: string, rank: number, coordinates: Position[]): Route {
   return {
@@ -84,6 +85,44 @@ describe('calloutAnchors', () => {
       for (const box of boxesOf(anchors, blocked)) {
         expect(covered.some((other) => intersects(box, other))).toBe(false)
       }
+    })
+
+    describe('priority', () => {
+      // The two-line label, 90 px, does not fit between these edges; the one-line form does.
+      const short: ScreenView = {
+        ...view,
+        size: ({ detail }) => ({ width: 144, height: detail === null ? 24 : 90 }),
+        area: { left: 0, top: 460, right: 400, bottom: 545 },
+      }
+
+      it('gives the selected route its compact one-line form when the full label has no place', () => {
+        const [first] = calloutAnchors([route('A', 1, straight(40))], 'A', short)
+        expect(first).toMatchObject({
+          routeId: 'A',
+          headline: 'Severe 12.0 mi',
+          detail: null,
+          selected: true,
+        })
+      })
+
+      it('draws nothing when even the compact form has no place', () => {
+        const tiny: ScreenView = { ...short, area: { left: 0, top: 480, right: 400, bottom: 500 } }
+        expect(calloutAnchors([route('A', 1, straight(40))], 'A', tiny)).toEqual([])
+      })
+
+      it('never draws a lower-priority label while the selected route has none', () => {
+        const offscreen = route('B', 2, straight(30))
+        expect(calloutAnchors([route('A', 1, straight(40)), offscreen], 'B', view)).toEqual([])
+      })
+
+      it('shows the selected label before the others when only one fits', () => {
+        const anchors = calloutAnchors(
+          [route('A', 1, straight(40)), route('B', 2, straight(40.1))],
+          'B',
+          short,
+        )
+        expect(anchors.map((c) => c.routeId)).toEqual(['B'])
+      })
     })
 
     it('does not sit on its own route, whichever way the route runs', () => {
