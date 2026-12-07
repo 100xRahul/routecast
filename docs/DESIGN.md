@@ -52,12 +52,12 @@ collapsed state is stored on the device and survives rotation and resizing acros
 - Snap points: peek = the handle and the action bar (106 px, with the bar's own padding covering the
   bottom safe area; 112 px plus the safe area while the bar has nothing to show); full =
   `calc(100dvh - 62px)`; half is measured, not fixed: the height that shows the trip summary, the
-  verdict essentials (headline, advisory box, exposure line, trip time and arrival, first hazard)
+  verdict essentials (headline, advisory box, exposure stat tiles, trip-time and arrival tiles, first hazard)
   and the action bar, clamped between 40 % and 70 % of the screen height, and never so tall that
   less than a 96 px map strip stays visible above the dock, so the routes stay in view on a 320×568
   screen. At 390×844 the No Travel storm answer fits whole and leaves a 151 px strip; at 360×780 it
   needs about 77 %, so the sheet stops at 70 % (a 101 px strip) and the first-hazard line sits under
-  the action bar and scrolls into view. The exposure line and the trip time with arrival outrank the
+  the action bar and scrolls into view. The exposure tiles and the trip-time and arrival tiles outrank the
   strip: when they would sit under the action bar the half snap grows until they end 8 px above it,
   and the strip shrinks to make room, down to 48 px (101 px at 320×844). Where even that cannot
   bring them into view (320×568) the strip stays 96 px and the answer scrolls. A calm result leaves
@@ -145,12 +145,15 @@ state within 1 s, lists US places only, and keeps recent places for the session.
   local time." Once an origin is chosen and the field is untouched, it fills with the current origin
   time rounded up to the minute, with **Now** and **+1 h** shortcuts on the label row above the
   field, never overlapping its border or focus ring. The helper shows the resolved
-  zone ("Central Time, CST") and the allowed window (1 hour ago to 7 days ahead). Changing the
+  zone ("Central Time, CST"); the allowed window (1 hour ago to 7 days ahead) appears while the
+  field has focus and again as validation, because the standing constraint text made the phone
+  form harder to scan. Changing the
   origin keeps the entered wall time, revalidates the window and announces the new zone; nothing is
   silently converted.
 - **Cargo weight (lb)**: empty until the user enters it, with the placeholder "For example 42,000".
   There is no default, because the value changes the risk rules. Numeric keyboard, helper "Cargo
-  only, not gross vehicle weight. 1 to 80,000 lb." Below it, every load rule this cargo triggers,
+  only, not gross vehicle weight."; the 1 to 80,000 lb range appears while the field has focus
+  and as validation, for the same reason. Below it, every load rule this cargo triggers,
   worded from `GET /api/rules` so the thresholds have one source. Above 40,000 lb: "Because cargo is
   above 40,000 lb, sustained wind from 35 to under 45 mph is Severe, and from 45 to under 55 mph is
   No Travel." Above 30,000 lb: "Because cargo is above 30,000 lb, sustained wind from 45 to under 55
@@ -161,8 +164,8 @@ state within 1 s, lists US places only, and keeps recent places for the session.
   8 driving hours, 10-hour rest after 11."
 - Full-width primary button **Plan routes**, with one quiet line under it: "Plan while parked.
   RouteCast is not turn-by-turn navigation."
-- Any service limit on trip length or coverage is stated in the form, and violations show under
-  the field that caused them.
+- Any service limit on trip length or coverage is stated when the destination field has focus,
+  and violations show under the field that caused them.
 
 After planning, the form collapses to a two-line summary ("Dallas, TX to Denver, CO" over
 "Leaves Mon 6:00 AM CST with 42,000 lb cargo") and an **Edit** button. Editing any input after
@@ -171,33 +174,43 @@ until resubmitted.
 
 **2. Verdict block.** In order:
 
-1. The API headline verbatim, the largest text (`text-wrap: pretty`).
+1. The route badge, "Route C Recommended", the via name and the maximum-level chip, so the answer
+   reads as a route rather than a paragraph. The API headline follows verbatim in the supporting
+   small role (`text-wrap: pretty`); making the prose smaller is deliberate, because at phone width
+   it repeated the route name and pushed the numbers below the half-snap fold.
 2. The advisory box, when there is an advisory (below).
-3. Exposure at this departure for the winner: "0.0 mi No Travel, 0.0 mi Severe, 38.0 mi High".
-4. Trip time and arrival with its zone. With HOS on, an icon-only info button beside them, named
-   "Includes modelled HOS stops", opens: "Simplified fresh-driver estimate, not compliance proof.
-   The 14-hour window, weekly limits, fuel stops and parking availability are not modelled." With
-   HOS off: "Driving time only. No breaks modelled."
-5. The first decisive hazard: "First Severe at mile 214.0, Tue 9:20 AM MST"; if nothing Severe or
-   worse, "First High at mile 148.0, …"; if none, "No High or worse checkpoints on this route."
+3. Exposure at this departure for the winner as three risk-tinted stat tiles: No Travel, Severe
+   and High miles. The tiles share one `StatTile` component with the time pair; their labels keep
+   the risk readable without colour, and their flex basis is in rems so larger text wraps whole
+   tiles instead of truncating values.
+4. Trip time and arrival with its zone as two neutral stat tiles. An icon-only info button in the
+   trip-time tile, named "About trip time", opens the HOS limitation: "Simplified fresh-driver
+   estimate, not compliance proof. The 14-hour window, weekly limits, fuel stops and parking
+   availability are not modelled." With HOS off it opens "Driving time only. No breaks modelled."
+   Moving the limitation one tap away keeps it adjacent to the value it qualifies without making
+   the first answer a paragraph.
+5. The first decisive hazard as a 44 px structured row: level shape, "First Severe", mile and ETA
+   (the zone is omitted when the verdict's arrival already established it); if nothing Severe or
+   worse, "First High"; if none, "No High or worse checkpoints on this route."
 6. Why it won: the API comparison sentence for the rank 2 route, verbatim (omitted with one
-   route), so the defensible reason sits with the answer. When the fastest route is neither the
-   winner nor rank 2, one more line answers "why not the faster route": its trip-time difference
-   from the winner in sentence form like the API's ("Route A is 15 min faster.", "1 h 5 min")
-   followed by its API comparison sentence verbatim. The desktop budget below holds with this
-   line present.
+   route). Below 1024 px it sits behind a 44 px "Why Route C won" disclosure; wider layouts show it
+   directly. When the fastest route is neither the winner nor rank 2, one more line answers "why
+   not the faster route": its trip-time difference from the winner in sentence form like the API's
+   ("Route A is 15 min faster.", "1 h 5 min") followed by its API comparison sentence verbatim.
+   The desktop budget below holds with this line present.
 
 The limits line ("Forecast weather only. No road surface, visibility, closures, traffic or
 official advisories.") lives in the forecast basis strip, which stays on screen on desktop and
 tablet, not in the verdict.
 
 **Advisory box.** `severe` uses the warning tint and icon; `no_travel` is visibly stronger (deepest
-risk colour, heavier border, the dashed No Travel pattern). It holds the API advisory verbatim; for
-No Travel, "No Travel is modelled weather risk, not a legal prohibition or official closure."; then
-one row with **Change departure** (expands the form, then focuses the departure field; on a phone it
-lives only in the sheet's action bar) beside the helper "Scrubbing inspects this plan. It never
-changes departure." (the helper wraps under the button when the two do not fit side by side) UX.md
-§3 requires that helper because the advisory mentions the forecast timeline.
+risk colour, heavier border, the dashed No Travel pattern). It holds the API advisory verbatim in a
+shared `AdvisoryBanner`. An icon-only button beside it, named "About this advisory", carries the
+qualifying notes one tap away: for No Travel, "No Travel is modelled weather risk, not a legal
+prohibition or official closure.", and always "Scrubbing inspects this plan. It never changes
+departure." **Change departure** (expands the form, then focuses the departure field) remains in the
+banner on wide layouts; on a phone it lives only in the sheet's action bar. This keeps the required
+limitations adjacent to the advisory while leaving the API sentence as the only standing prose.
 
 **Departure comparison.** Shown only when the previous plan had identical inputs except
 departure. It lists both plans, current marked, with full date and zone: departure, the
@@ -229,7 +242,10 @@ sorted by `rank` (arrow keys move, visible focus):
   arrival takes its own full-width line under the four others.
 - Secondary metrics in the 12 px caption role, labelled "Avg risk" (`0.256 / 4`), "Drive time",
   "Distance" and "First High or worse", with the toll, highway and ferry chips at the end,
-  flowing onto a second line only where the width requires it.
+  flowing onto a second line only where the width requires it. Below 1024 px they sit behind a
+  44 px per-row "Route details" disclosure; wider layouts show them directly. The disclosure is
+  per card rather than only the selected card so a non-selected route can be inspected without
+  changing the plan emphasis.
 - For every non-winner, the API comparison sentence verbatim, full width. No separate delta
   line: the aligned columns and the sentence carry the difference, and the vertical budget
   needs the space.
@@ -271,11 +287,13 @@ stays in road order.
 
 - A stretch merges consecutive checkpoints with the same level _and_ the same driver set; a
   change in either starts a new stretch.
-- Columns: miles (212.5–262.5), level, cause, and "Checkpoint ETAs" (the first and last checkpoint
-  ETAs in the stretch; the UI never invents times at window edges). Multi-driver stretches list
-  each driver's maximum on its own line ("Sustained wind up to 38 mph", "Snowfall up to
-  1.4 in/hr"). When the range crosses zones, both ends carry their abbreviation ("9:20 AM CST to
-  11:05 AM MST"). A day header appears whenever the local date changes.
+- Structure: the mile range and level label lead; each driver's maximum is its own icon-prefixed
+  line ("Sustained wind up to 38 mph", "Snowfall up to 1.4 in/hr"), and a clock icon introduces
+  "ETA 9:20–11:05 AM" (the first and last checkpoint ETAs in the stretch; the UI never invents
+  times at window edges). Once the departure row has established the trip zone, repetitions in
+  that zone omit the abbreviation; when the range crosses zones, both ends carry their
+  abbreviation ("9:20 AM CST to 11:05 AM MST"). A day header appears whenever the local date
+  changes.
 - A checkpoint row leads with the values of the conditions that set its level (its drivers),
   such as "Snowfall 1.02 in/hr"; a Low row shows sustained wind. A lower factor is never shown
   alone when another one sets the level.
@@ -292,8 +310,8 @@ its side panel: it replaces the itinerary section, the panel scrolls it into vie
 scroller, and the map rings the checkpoint, panning only when it sits outside the padded visible
 area. A popover over the map collides with the panel and the dock. Level and the API summary first;
 then the weather line (description and temperature in separate columns); then a factor table:
-sustained wind ("Used for classification"), gust ("Context only"), rain in in/hr, "Snowfall rate,
-not accumulation" in in/hr, and a Drivers row naming the conditions that set the level in the factor
+sustained wind ("Used for classification"), gust ("Context only"), rain in in/hr, snowfall rate
+in in/hr with "Rate, not accumulation" as its note, and a Drivers row naming the conditions that set the level in the factor
 table's words, in sentence case ("Sustained wind and snowfall", or "None"); then "Represents miles
 212.5–237.5" and "Forecast at estimated arrival" with date, time, zone and, on first use, UTC
 offset. When a load rule fired, one sentence states it: "Load rule applied: cargo 42,000 lb is above
@@ -434,7 +452,9 @@ time for the current plan and is never labelled as a departure control.
 **Content.**
 
 - Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
-  "+8 h, origin time, UTC−6".
+  "+8 h, origin time, UTC−6". Below 600 px the visible sub-line is only "+8 h"; the zone
+  abbreviation stays in the clock and "origin time" with the UTC offset moves to the legend help,
+  because the phone dock otherwise spends two lines repeating the same reference.
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
   Labels are placed only where they fit without touching, measured at the real text size: +0 h, then
   the end of the track ("+48 h", or "End" where only that fits beside +0 h), then day names, then
@@ -462,10 +482,11 @@ time for the current plan and is never labelled as a departure control.
   42,000 lb cargo" and its ticks move with the load rules. Only band edges are labelled: the last
   band reads open-ended ("45+"), or ">1.00" where the band below includes its upper edge (rain and
   snow Severe, SPEC §7.1; the threshold table then says "over 1.00") and the bar's far end carries
-  no number, because a number there would read as a threshold. Caption, visible at every width and
-  wrapped without a one-word last line: "Corridor weather at this hour, not at checkpoint ETAs." The
-  longer note ("Covers the area around all routes. The chevron shows this plan's estimated
-  position.") sits in the legend's help.
+  no number, because a number there would read as a threshold. Caption: "Corridor weather at this hour, not at checkpoint ETAs." At 600 px and wider it is
+  visible and wrapped without a one-word last line; below 600 px it is the first paragraph of the
+  legend's help together with the origin-time/UTC-offset note and the longer note ("Covers the
+  area around all routes. The chevron shows this plan's estimated position."), keeping the phone
+  dock one line shorter without removing the caveat.
 - When the frame differs from departure, a secondary action reads "Use Tue 8:00 PM CST as
   departure", visible in the dock itself, never only inside Frame data. On tablet, the
   phone-landscape side panel and desktop its slot is always reserved: at the departure frame it
