@@ -63,10 +63,10 @@ describe('packHeatmap', () => {
       const at = (row + EDGE_PAD_CELLS) * packed.width + col + EDGE_PAD_CELLS
       return (texel(frame, col, row)[channel] ?? 0) / (packed.mask[at] ?? 1)
     }
-    expect(ratio(0, 0, 0, 0)).toBeGreaterThan(0.9)
-    expect(ratio(0, 0, 0, 0)).toBeLessThan(1.1)
+    expect(ratio(0, 0, 0, 0)).toBeGreaterThan(0.8)
+    expect(ratio(0, 0, 0, 0)).toBeLessThan(0.92)
     expect(ratio(0, 1, 1, 0)).toBeGreaterThan(0.55)
-    expect(ratio(0, 1, 1, 0)).toBeLessThan(0.85)
+    expect(ratio(0, 1, 1, 0)).toBeLessThan(0.72)
 
     const besideFirst = (2 * packed.width + 3) * 4
     expect(packed.values[besideFirst]).toBeGreaterThan(0)
@@ -77,8 +77,8 @@ describe('packHeatmap', () => {
     const centre = (2 * packed.width + 2) * 4
     const mask = packed.mask[2 * packed.width + 2] ?? 1
     const windRatio = (packed.values[packed.width * packed.height * 4 + centre + 1] ?? 0) / mask
-    expect(windRatio).toBeGreaterThan(0.8)
-    expect(windRatio).toBeLessThan(1.1)
+    expect(windRatio).toBeGreaterThan(0.65)
+    expect(windRatio).toBeLessThan(0.82)
   })
 })
 

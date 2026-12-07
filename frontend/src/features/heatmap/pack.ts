@@ -10,11 +10,11 @@ export const LAYER_CHANNELS: readonly HeatmapLayerName[] = ['risk', 'wind_mph', 
 
 /*
  * The API samples a coarse grid. The GPU's cubic reconstruction alone keeps the sample lattice
- * readable around saturated and quantised weather, so packing first applies the same small
- * separable Gaussian to the scalar field; the mask gets its own blur and remains the only edge.
+ * readable around saturated and quantised weather, so packing first applies a small separable
+ * Gaussian. Scalar and mask use one sigma: the shader's quotient is then a true normalised
+ * convolution rather than a ratio of two differently scaled edge responses.
  */
-const VALUE_SIGMA_CELLS = 0.9
-const MASK_SIGMA_CELLS = 1
+const FILTER_SIGMA_CELLS = 1
 
 export interface PackedHeatmap {
   width: number
@@ -105,7 +105,7 @@ export function packHeatmap(heatmap: HeatmapResponse): PackedHeatmap {
   for (const t of texel) {
     hardMask[t] = 1
   }
-  const softMask = blurPlane(hardMask, width, height, 1, MASK_SIGMA_CELLS)
+  const softMask = blurPlane(hardMask, width, height, 1, FILTER_SIGMA_CELLS)
   const mask = new Uint8Array(width * height)
   softMask.forEach((value, index) => {
     mask[index] = byte(value)
@@ -123,7 +123,7 @@ export function packHeatmap(heatmap: HeatmapResponse): PackedHeatmap {
         plane[t * 4 + channel] = Math.min(1, Math.max(0, (raw[k] ?? 0) * unit))
       })
     })
-    const soft = blurPlane(plane, width, height, 4, VALUE_SIGMA_CELLS)
+    const soft = blurPlane(plane, width, height, 4, FILTER_SIGMA_CELLS)
     const base = frame * width * height
     for (let t = 0; t < width * height; t++) {
       for (let channel = 0; channel < 4; channel++) {
