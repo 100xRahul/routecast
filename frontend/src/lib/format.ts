@@ -13,9 +13,17 @@ export function milesText(miles: number): string {
   return formatNumber(miles, 1)
 }
 
-/** `3900` becomes `1 h 5 min`, `3180` becomes `53 min`: the wording of the API's sentences, at least a minute. */
-export function formatDurationText(seconds: number): string {
-  const totalMin = Math.max(1, Math.round(seconds / 60))
+const wholeMinutes = (seconds: number): number => Math.round(seconds / 60)
+
+/**
+ * How much shorter `shorterS` is than `longerS`, as the difference of the two durations `formatDuration` shows, in
+ * the wording of the API's sentences: `1 h 5 min`, `53 min`. Two durations that show alike differ by "under 1 min".
+ */
+export function formatDurationGap(longerS: number, shorterS: number): string {
+  const totalMin = wholeMinutes(longerS) - wholeMinutes(shorterS)
+  if (totalMin < 1) {
+    return 'under 1 min'
+  }
   const h = Math.floor(totalMin / 60)
   const m = totalMin % 60
   if (h === 0) {
@@ -26,7 +34,7 @@ export function formatDurationText(seconds: number): string {
 
 /** `47575` becomes `13 h 13 m`; `2520` becomes `42 m`. Rounded to the nearest minute. */
 export function formatDuration(seconds: number): string {
-  const totalMin = Math.max(0, Math.round(seconds / 60))
+  const totalMin = Math.max(0, wholeMinutes(seconds))
   const h = Math.floor(totalMin / 60)
   const m = totalMin % 60
   if (h === 0) {

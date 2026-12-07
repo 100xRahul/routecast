@@ -27,6 +27,12 @@ export class VisibleMap {
     }
   }
 
+  /** The middle of the visible map. */
+  centre(): { x: number; y: number } {
+    const { left, right, top, bottom } = this.area()
+    return { x: (left + right) / 2, y: (top + bottom) / 2 }
+  }
+
   /** The zoom buttons and the credit, which sit over the map and hide whatever is under them. */
   controls(): Box[] {
     const origin = this.map.getContainer().getBoundingClientRect()

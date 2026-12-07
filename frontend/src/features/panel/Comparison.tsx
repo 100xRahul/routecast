@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { RadioGroup } from 'react-aria-components'
+import { Button as AriaButton, RadioGroup } from 'react-aria-components'
 
 import type { PlanResponse } from '../../api/types'
 import { InfoPopover } from '../../components/ui/InfoPopover'
@@ -14,6 +14,8 @@ interface Props {
   onPoint: (routeId: string, index: number | null) => void
   onChoose: (routeId: string, index: number) => void
   sectionRef: Ref<HTMLElement>
+  /** Present when a departure comparison exists below the rows: its link ends the heading row. */
+  departureLink: { label: string; onPress: () => void } | null
 }
 
 export function Comparison({
@@ -25,6 +27,7 @@ export function Comparison({
   onPoint,
   onChoose,
   sectionRef,
+  departureLink,
 }: Props) {
   const routes = [...plan.routes].sort((a, b) => a.rank - b.rank)
   const details = new Map(plan.recommendation.comparisons.map((c) => [c.route_id, c.detail]))
@@ -41,6 +44,15 @@ export function Comparison({
             <InfoPopover label="How routes are ranked">
               Ranked by No Travel, Severe and High miles, then average risk, then trip time.
             </InfoPopover>
+          ) : null}
+          {departureLink ? (
+            // Its padding is the hit area, so the row keeps the height the heading gives it.
+            <AriaButton
+              className="-my-2.5 ml-auto truncate rounded-control py-2.5 text-small text-ink underline underline-offset-2 hovered:text-ink-2 lg:-my-1.5 lg:py-1.5"
+              onPress={departureLink.onPress}
+            >
+              {departureLink.label}
+            </AriaButton>
           ) : null}
         </div>
         {routes_returned === 1 ? (

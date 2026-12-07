@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
+import { formatDuration } from './format'
 import {
   formatDayHeader,
   formatEtaRange,
   formatFullWhen,
   formatTimeRange,
   formatUtcOffset,
+  formatWeekdayClock,
   formatWhen,
   formatZoneName,
+  localDay,
 } from './time'
 
 const DENVER = 'America/Denver'
@@ -84,5 +87,35 @@ describe('formatEtaRange', () => {
     expect(formatEtaRange('2026-12-08T15:20:00Z', CHICAGO, '2026-12-08T16:05:00Z', CHICAGO)).toBe(
       '9:20–10:05 AM CST',
     )
+  })
+})
+
+describe('minute rounding', () => {
+  it.each([
+    ['2026-12-07T18:00:29Z', 'Mon 12:00 PM CST'],
+    ['2026-12-07T18:00:30Z', 'Mon 12:01 PM CST'],
+    ['2026-12-07T18:00:31Z', 'Mon 12:01 PM CST'],
+    ['2026-12-07T18:59:30Z', 'Mon 1:00 PM CST'],
+  ])('shows %s as %s, rounded to the nearest minute', (iso, expected) => {
+    expect(formatWeekdayClock(iso, CHICAGO)).toBe(expected)
+  })
+
+  it('shows departure plus a shown duration as the shown arrival', () => {
+    // 12:00 PM plus 7 h 57 m 50 s is 7 h 58 m shown, so 7:58 PM, not the truncated 7:57 PM.
+    const departure = Date.parse('2026-12-08T19:00:00Z')
+    const arrival = new Date(departure + (7 * 3600 + 57 * 60 + 50) * 1000).toISOString()
+    expect(formatFullWhen(arrival, DENVER)).toBe('Tue Dec 8, 7:58 PM MST')
+    expect(formatDuration(7 * 3600 + 57 * 60 + 50)).toBe('7 h 58 m')
+  })
+
+  it('moves the weekday and the day with a time that rounds up past midnight', () => {
+    expect(formatWeekdayClock('2026-12-08T05:59:45Z', CHICAGO)).toBe('Tue 12:00 AM CST')
+    expect(formatFullWhen('2026-12-08T05:59:45Z', CHICAGO)).toBe('Tue Dec 8, 12:00 AM CST')
+    expect(formatDayHeader('2026-12-08T05:59:45Z', CHICAGO)).toBe('Tuesday, Dec 8')
+    expect(localDay('2026-12-08T05:59:45Z', CHICAGO)).toBe(localDay('2026-12-08T06:00:00Z', CHICAGO))
+  })
+
+  it('rounds both ends of a range', () => {
+    expect(formatTimeRange('2026-12-08T16:20:40Z', '2026-12-08T17:04:29Z', DENVER)).toBe('9:21–10:04 AM MST')
   })
 })

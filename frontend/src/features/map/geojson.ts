@@ -5,6 +5,7 @@ import { shortPlace } from '../../lib/place'
 import { riskColor } from '../../lib/risk'
 import { splitRouteByWindows } from '../../lib/segments'
 import type { Theme } from '../../lib/theme'
+import { nameLayout, type NameSide } from './camera'
 import { ICON } from './icons'
 
 const collection = (features: Feature[]): Collection => ({ type: 'FeatureCollection', features })
@@ -93,20 +94,22 @@ export function restStopsCollection(route: Route): Collection {
 }
 
 /** The two pins; a name whose entry in `named` is false is left off, because it would not fit in the visible map. */
-export function endpointsCollection(plan: PlanResponse, named: readonly boolean[]): Collection {
+export function endpointsCollection(plan: PlanResponse, sides: readonly (NameSide | null)[]): Collection {
   const { origin, destination } = plan.inputs
+  const name = (role: 'origin' | 'destination', label: string, side: NameSide | null) => {
+    const { anchor, offset } = nameLayout(role, side ?? 'right')
+    return { name: side ? shortPlace(label) : '', textAnchor: anchor, textOffset: offset }
+  }
   return collection([
     point(0, [origin.lon, origin.lat], {
       icon: ICON.origin,
-      name: named[0] ? shortPlace(origin.label) : '',
       anchor: 'center',
-      side: 'origin',
+      ...name('origin', origin.label, sides[0] ?? null),
     }),
     point(1, [destination.lon, destination.lat], {
       icon: ICON.destination,
-      name: named[1] ? shortPlace(destination.label) : '',
       anchor: 'bottom',
-      side: 'destination',
+      ...name('destination', destination.label, sides[1] ?? null),
     }),
   ])
 }

@@ -2,10 +2,11 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 
 import type { PlanResponse, Route } from '../../api/types'
 import type { Theme } from '../../lib/theme'
-import { grow, intersects, isInside } from './boxes'
+import { type Box, grow } from './boxes'
+import { type Callout, calloutBox, calloutsStillFit, type ScreenView } from './calloutBoxes'
 import { CalloutMarkers, calloutSize } from './CalloutMarkers'
-import { type Callout, calloutAnchors, calloutBox, calloutsStillFit, type ScreenView } from './callouts'
-import { endpointBoxes, endpointPositions, hazardPositions } from './camera'
+import { calloutAnchors } from './callouts'
+import { chooseNameSides, endpointBoxes, endpointPositions, hazardPositions, type NameSide } from './camera'
 import { emptyCollection, endpointsCollection } from './geojson'
 import { glyphBoxes } from './glyphBoxes'
 import type { MapHandlers } from './interactions'
@@ -32,8 +33,8 @@ interface Subject {
 export class Labels {
   private readonly callouts: CalloutMarkers
   private shown: Callout[] = []
-  /** Whether each endpoint's place name is drawn now. */
-  private named: readonly boolean[] = []
+  /** The side of its pin where each endpoint's place name is drawn now, or null where it is not. */
+  private named: readonly (NameSide | null)[] = []
   private placement: Placement | null = null
 
   constructor(
@@ -59,20 +60,27 @@ export class Labels {
     this.setCallouts([])
   }
 
-  /** A place name is drawn only where all of it fits in the visible map, clear of the controls; the pin always is. */
+  /** A place name is drawn on the first side of its pin where all of it fits in the visible map; the pin always is. */
   pushEndpoints(force = false): void {
     const { plan } = this.subject()
-    const named = plan ? this.fittingNames(plan) : []
-    if (!force && named.length === this.named.length && named.every((drawn, i) => drawn === this.named[i])) {
+    const named = plan ? this.nameSides(plan) : []
+    if (!force && named.length === this.named.length && named.every((side, i) => side === this.named[i])) {
       return
     }
     this.named = named
     setGeoJson(this.map, SRC.endpoints, plan ? endpointsCollection(plan, named) : emptyCollection())
   }
 
+  /** Another route is selected, so the callouts shown are for the wrong one. */
+  reselect(): void {
+    this.setCallouts([])
+    this.showCallouts(true)
+  }
+
   /**
-   * One callout per route, chosen against the camera as it is now. The ones shown are kept while they still fit;
-   * `force` chooses again, because the routes moved under them or the selection changed.
+   * The callouts, chosen against the camera as it is now. The ones shown are kept while they still fit; `force`
+   * chooses again, because the routes moved under them. With no visible map at all (the full sheet) there is
+   * nothing to choose against, so the last choice stays on its routes for the camera move out of that state.
    */
   showCallouts(force: boolean): void {
     const { plan, selectedId } = this.subject()
@@ -80,6 +88,9 @@ export class Labels {
       return
     }
     const view = this.screenView()
+    if (view.area.right <= view.area.left || view.area.bottom <= view.area.top) {
+      return
+    }
     if (!force && this.shown.length > 0 && calloutsStillFit(this.shown, view)) {
       return
     }
@@ -116,16 +127,17 @@ export class Labels {
     this.callouts.set(callouts)
   }
 
-  private drawn<T>(names: readonly T[]): T[] {
-    return names.filter((_, i) => this.named[i])
+  /** The boxes of the names drawn now. */
+  private drawn(names: readonly Record<NameSide, Box>[]): Box[] {
+    return names.flatMap((sides, i) => {
+      const side = this.named[i]
+      return side ? [sides[side]] : []
+    })
   }
 
-  private fittingNames(plan: PlanResponse): boolean[] {
-    const area = this.visible.area()
-    const controls = this.visible.controls()
-    return endpointBoxes(plan, (position) => this.map.project(position)).names.map(
-      (box) => isInside(box, area) && !controls.some((control) => intersects(box, control)),
-    )
+  private nameSides(plan: PlanResponse): (NameSide | null)[] {
+    const { pins, names } = endpointBoxes(plan, (position) => this.map.project(position))
+    return chooseNameSides(names, pins, this.visible.area(), this.visible.controls())
   }
 
   private screenView(): ScreenView {

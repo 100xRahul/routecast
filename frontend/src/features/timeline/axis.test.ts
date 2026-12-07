@@ -37,11 +37,29 @@ describe('axisLabels', () => {
     expect(labels.map((l) => l.text)).toEqual(['+0 h', 'Tue', '+24 h', 'Wed', '+48 h'])
   })
 
-  it('keeps the weekdays and both ends of the track when room is short', () => {
+  it('keeps both ends of the track, and the weekdays that fit, when room is short', () => {
     const labels = axisLabels('2026-12-07T18:00:00Z', 'America/Chicago', 262)
     expect(labels.map((l) => l.text)).toEqual(
       expect.arrayContaining(['Tue', 'Wed', '+0 h', `+${SPAN_HOURS.toString()} h`]),
     )
+  })
+
+  it('always labels the end of the track, as End where +48 h cannot sit beside +0 h', () => {
+    for (const trackPx of [120, 150, 262, 650]) {
+      for (const remPx of [16, 32]) {
+        const labels = axisLabels('2026-12-07T18:00:00Z', 'America/Chicago', trackPx, remPx)
+        expect(labels[0]?.text).toBe('+0 h')
+        expect(['+48 h', 'End']).toContain(labels.at(-1)?.text)
+      }
+    }
+    expect(axisLabels('2026-12-07T18:00:00Z', 'America/Chicago', 120, 32).at(-1)?.text).toBe('End')
+  })
+
+  it('gives the end of the track the place a weekday would have taken', () => {
+    // Midnight falls at +48 h exactly when the forecast starts at local midnight plus a day.
+    const labels = axisLabels('2026-12-07T07:00:00Z', 'America/Denver', 262)
+    expect(labels.at(-1)?.hour).toBe(SPAN_HOURS)
+    expect(labels.at(-1)?.text).toBe('+48 h')
   })
 })
 

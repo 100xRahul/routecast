@@ -129,7 +129,7 @@ function HourSlider({ plan, onScrub }: { plan: PlanResponse; onScrub: () => void
   const hour = useHour()
   const zone = plan.inputs.origin.timezone
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
-  const text = `${formatWeekdayClock(new Date(ms).toISOString(), zone)}, plus ${hour.toString()} hours, ${formatUtcOffset(zone, ms)}`
+  const text = `${formatWeekdayClock(new Date(ms).toISOString(), zone)}, plus ${hour.toString()} ${hour === 1 ? 'hour' : 'hours'}, ${formatUtcOffset(zone, ms)}`
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const step = SHIFT_STEPS[event.key]
     if (event.shiftKey && step !== undefined) {
@@ -166,8 +166,10 @@ export function Scrubber({
   route: Route
   onScrub: () => void
 }) {
+  // The slider and its marks take 32 px; the one-line label row under them is rem-sized, so the scrubber grows
+  // with the text instead of drawing the labels over whatever sits below it.
   return (
-    <div className="relative h-[44px] px-2">
+    <div className="relative h-[calc(32px+0.75rem)] px-2">
       <Marks plan={plan} route={route} />
       <CheckpointList route={route} />
       <HourSlider plan={plan} onScrub={onScrub} />

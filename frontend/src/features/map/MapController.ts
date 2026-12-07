@@ -70,7 +70,8 @@ export class MapController {
     this.camera = new CameraFit(map)
     this.interactions = bindInteractions(map, handlers, () => this.overlay, {
       frameLabel: () => this.frameLabel(),
-      covered: () => this.camera.padding,
+      area: () => this.visible.area(),
+      centre: () => this.visible.centre(),
     })
     this.unsubscribe = playback.subscribe(() => {
       this.onHour(playback.hour)
@@ -82,6 +83,9 @@ export class MapController {
 
   /** Labels are laid out against the camera, so every move that ends has them looked at again. */
   private readonly onMoveEnd = (event: object): void => {
+    if (endsFit(event)) {
+      this.camera.ended()
+    }
     if (!sizesForFit(event)) {
       this.layOut(endsFit(event))
     }
@@ -96,12 +100,21 @@ export class MapController {
   }
 
   private readonly placeMarkerLabel = (): void => {
-    this.labels.invalidate()
-    this.marker.refresh(this.labels.markerPlacement)
+    if (!this.camera.fitting) {
+      this.labels.invalidate()
+      this.marker.refresh(this.labels.markerPlacement)
+    }
   }
 
-  /** Names first, because the callouts keep off them, then the callouts, then the marker's label among what is left. */
+  /**
+   * Names first, because the callouts keep off them, then the callouts, then the marker's label among what is left.
+   * Nothing is chosen while a fit is waiting or moving the camera: the callouts stay on their routes through the
+   * move and the fit's own `moveend` chooses them.
+   */
   private layOut(afterFit: boolean): void {
+    if (this.camera.fitting) {
+      return
+    }
     this.labels.invalidate()
     this.labels.pushEndpoints()
     this.labels.showCallouts(afterFit)
@@ -158,6 +171,7 @@ export class MapController {
     this.hoverCheckpoint = null
     this.interactions.clearPopup()
     this.labels.clearCallouts()
+    this.marker.clear()
     this.pushPlanSources()
     if (!plan) {
       if (this.placed) {
@@ -174,6 +188,7 @@ export class MapController {
   setPadding(padding: PaddingOptions, covered: CoveredArea): void {
     this.visible.covered = covered
     this.visible.syncControls()
+    this.interactions.placeCrosshair()
     const changed = this.camera.setPadding(padding)
     if (!this.placed && !this.route) {
       this.placed = true
@@ -191,7 +206,7 @@ export class MapController {
     }
     this.selectedId = routeId
     this.applySelection()
-    this.labels.showCallouts(true)
+    this.labels.reselect()
     void this.map.once('idle', this.placeMarkerLabel)
     this.onHour(playback.hour)
   }
@@ -255,11 +270,13 @@ export class MapController {
   setHeatmap(heatmap: HeatmapResponse | null, mode: HeatmapModeConfig, visible: boolean): void {
     this.overlay.setData(heatmap, mode, visible)
     this.interactions.refreshPopup()
+    this.interactions.placeCrosshair()
   }
 
   setHeatmapVisible(visible: boolean): void {
     this.overlay.setVisible(visible)
     this.interactions.refreshPopup()
+    this.interactions.placeCrosshair()
   }
 
   private onHour(hour: number): void {
@@ -290,6 +307,6 @@ export class MapController {
     this.stopGlyphWatch()
     this.marker.dispose()
     this.overlay.dispose()
-    this.interactions.clearPopup()
+    this.interactions.dispose()
   }
 }

@@ -201,8 +201,10 @@ rows out of the first viewport. Old geometry and weather are never drawn.
 **3. Route comparison.** The "Routes" heading carries an info button that explains the ranking (No
 Travel, Severe and High miles, then average risk, then trip time). When a departure comparison
 exists, the heading row also carries a link at its end, "Compare with 6:00 AM departure", that
-scrolls to the comparison below the rows, so the comparison is discoverable in the first viewport
-without pushing the rows down. Below it, a radio group of rows
+scrolls to the comparison below the rows and moves focus to its heading, so the comparison is
+discoverable in the first viewport without pushing the rows down. The link names the previous plan's
+departure as origin time of day, with its weekday when that was another day, and truncates with an
+ellipsis at 320 px; the heading row keeps its height. Below it, a radio group of rows
 sorted by `rank` (arrow keys move, visible focus):
 
 - Header on one line: route letter, `via …` name (truncates with an ellipsis; the full name is in
@@ -340,19 +342,20 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   selected route's callout is placed first, then rank 1's, then the rest, and a lower-priority
   callout is never shown while a higher-priority one is missing. Where the full selected callout
   fits nowhere, it takes a compact one-line form (letter and maximum-level exposure, "C No Travel
-  75.0 mi") before any other route's callout is tried; if even that fits nowhere, no callout
-  shows. A callout is
-  chosen after every camera move that ends and after a change of the covered area, against the
-  visible map area (the canvas minus the panel, sheet and dock). It must lie whole inside that
-  area, off the map controls and off any drawn endpoint name, and clear of the other callouts;
-  otherwise it is dropped, never clipped. Callouts already shown stay while they still fit, so a
-  small pan does not move them. Through a camera move, a sheet snap included, they stay on their
-  routes and stay drawn; they are only re-chosen when the move ends. An endpoint name takes the
-  first side of its pin (right, left, below, above) that keeps it whole inside the visible map
-  area; with none, it is dropped and its pin stays. Endpoint names use the short place
-  form, and the room they add to a camera fit never takes the routes below the 85 % span: a name
-  that would need more is dropped instead. Clicking selects the route; the rows are the keyboard
-  equivalent, so the callouts are hidden from assistive technology.
+  75.0 mi") before any other route's callout is tried; if even that fits nowhere, no callout shows.
+  A callout is chosen after every camera move that ends and after a change of the covered area,
+  against the visible map area (the canvas minus the panel, sheet and dock). It must lie whole
+  inside that area, off the map controls and off any drawn endpoint name, and clear of the other
+  callouts; otherwise it is dropped, never clipped. Callouts already shown stay while they still
+  fit, so a small pan does not move them. Through a camera move, a sheet snap included, they stay on
+  their routes and stay drawn; they are only re-chosen when the move ends. While the full sheet
+  leaves no visible map, nothing is chosen and the last choice stays, so the move back out of it
+  still shows the callouts on their routes. An endpoint name takes the first side of its pin (right,
+  left, below, above) that keeps it whole inside the visible map area, off the map controls and off
+  the other pin and name; with none, it is dropped and its pin stays. Endpoint names use the short
+  place form, and the room they add to a camera fit never takes the routes below the 85 % span: a
+  name that would need more is dropped instead. Clicking selects the route; the rows are the
+  keyboard equivalent, so the callouts are hidden from assistive technology.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
   shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least 24×24
   px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse checkpoint, any
@@ -386,13 +389,16 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   of the theme cap, Moderate two thirds, High and above the full cap; the wind, rain and snow
   ramps start transparent at zero. In dark theme the storm scenario's map with the heatmap on
   keeps a mean relative luminance at or below 0.20.
-- Clicking or tapping the corridor shows the exact returned value for that cell and hour with
-  the frame time: "High, score 2.7 / 4" on the risk layer, the physical value and unit on the
-  others. While open it follows the frame and the layer, and it anchors away from the panel and
-  the dock. The keyboard equivalent: while the map has keyboard focus a crosshair marks the
-  centre of the visible map; Enter or Space opens the same readout for the cell under it, arrow
-  keys pan the map and the readout follows the centre, Escape closes it, and the readout text is
-  announced politely.
+- Clicking or tapping the corridor shows the exact returned value for that cell and hour with the
+  frame time: "High, score 2.7 / 4" on the risk layer, the physical value and unit on the others.
+  While open it follows the frame and the layer, and it anchors away from the panel and the dock.
+  The keyboard equivalent: while the map has keyboard focus a crosshair marks the centre of the
+  visible map; Enter or Space opens the same readout for the cell under it, arrow keys pan the map
+  and the readout follows the centre, Escape closes it, and the readout text is announced politely:
+  once when it opens and once when the map stops moving, in the one live region the readout owns,
+  never while the frame changes. The crosshair shows only while there is a heatmap to read, and the
+  map's accessible description says what Enter does. The readout opens beside the crosshair, and a
+  centre outside the corridor reads "Outside the corridor" rather than closing it.
 - Responses are keyed to the plan they were requested for; a heatmap that arrives for an older
   plan is discarded, and a new plan drops the previous heatmap from the cache and frees its
   textures.
@@ -412,22 +418,22 @@ time for the current plan and is never labelled as a departure control.
 - Previous hour, play/pause, next hour (44 px targets), and the time: "Tue 2:00 PM CST" over
   "+8 h, origin time, UTC−6".
 - The scrubber: hour ticks, labelled majors every 6 h, day names at midnight in the origin zone.
-  Labels are placed only where they fit without touching, measured at the real text size: day names
-  first, then the majors by importance (+0 h and +48 h, then every 24 h, every 12 h, every 6 h), so
-  at larger text sizes the majors thin towards +0 h, +24 h and +48 h. A day name that collides with
-  a major wins it (at 200 % on a phone that can cost +24 h and +48 h), and no label ever overlaps
-  another. On the track, for the selected route: the actual departure marker (frame 0 is the floored
-  hour), shaded HOS stops, an arrival flag, and **checkpoint runs**: one thin bar per run of
-  consecutive checkpoints with the same level, from the first to the last `eta_utc` in the run,
-  coloured by that level (Low included, so every trip shows when it is sampled); a run of one
-  checkpoint is a dot. Runs are never joined, so no time is invented between checkpoints of
-  different levels. High, Severe and No Travel runs carry their shape at the run start, thinned by a
-  minimum spacing that never drops the first Severe or worse. Per-checkpoint ticks overplot: a
-  9-hour trip at 25-mile spacing puts 23 checkpoints in under 80 px of a phone scrubber. Past +48 h
-  the track ends with a labelled "End of forecast" boundary and nothing is extrapolated. The track's
-  end always carries a label ("+48 h", or "End" where that is all that fits), placed right after +0
-  h in label priority. The label row grows with the text size, so at 200 % its labels sit below the
-  track and above the legend and never draw over it.
+  Labels are placed only where they fit without touching, measured at the real text size: +0 h, then
+  the end of the track ("+48 h", or "End" where only that fits beside +0 h), then day names, then
+  the other majors by importance (every 24 h, every 12 h, every 6 h), so at larger text sizes the
+  majors thin towards +24 h. A day name that collides with an inner major wins it (at 200 % on a
+  phone that can cost +24 h), and no label ever overlaps another. On the track, for the selected
+  route: the actual departure marker (frame 0 is the floored hour), shaded HOS stops, an arrival
+  flag, and **checkpoint runs**: one thin bar per run of consecutive checkpoints with the same
+  level, from the first to the last `eta_utc` in the run, coloured by that level (Low included, so
+  every trip shows when it is sampled); a run of one checkpoint is a dot. Runs are never joined, so
+  no time is invented between checkpoints of different levels. High, Severe and No Travel runs carry
+  their shape at the run start, thinned by a minimum spacing that never drops the first Severe or
+  worse. Per-checkpoint ticks overplot: a 9-hour trip at 25-mile spacing puts 23 checkpoints in
+  under 80 px of a phone scrubber. Past +48 h the track ends with a labelled "End of forecast"
+  boundary and nothing is extrapolated. The label row is one rem tall under a 32 px track, so it
+  grows with the text size: at 200 % its labels sit below the track and above the legend and never
+  draw over it (the scrubber is 44 px at 100 %).
 - Layer control (Risk for 42,000 lb, Wind, Rain, Snow) and a show/hide heatmap control.
 - Legend: Risk is a five-segment gradient with ticks at scores 1, 2, 3 and 4 and the five band
   names, plus the No Travel caveat in its help. Wind, Rain and Snow are single-hue continuous ramps
@@ -453,31 +459,32 @@ time for the current plan and is never labelled as a departure control.
   returned cells.
 
 **Arrangement.** The dock picks its arrangement from its own measured width, not the viewport,
-because the panel takes room from it. From 600 px: two rows, 109 px at 1440×900 (the same at every
-hour; 133 px at 1024×768, where the row wraps): (1) transport, time and scrubber; (2) the "Layer:
-Risk" dropdown, legend with caption and help, Frame data and the departure slot, wrapping when they
-do not fit. From 1000 px the heatmap switch and the "Frame data" label sit in row 2 too; narrower,
-the switch lives in the Layer popover and Frame data is an icon button named "Frame data". Below 600
-px: three rows, the same height at every hour. (1) previous, play and next (44 × 44 px), the time,
-the two-line Layer button and the Frame data icon; (2) the full-width scrubber; (3) the legend with
-all five names visible from 360 px without sideways scrolling, then the caption, then, on the 768 px
-tablet beside the panel, the departure slot: 177 px. A phone's dock has no departure row (its action
-is in the sheet's action bar), so it is rows 1 to 3 without the slot: a measured 133 px from 360 to
-430 px and 149 px at 320 px. The time readout never takes more than two lines from 390 px up: it is
-sized by an invisible copy of its widest reading ("Wed 12:00 AM MST" over "+48 h, origin time,
-UTC−7"), so it never changes size. "End of forecast" is not in its visible text (the scrubber's End
-of forecast boundary says it) but stays in the accessible text. At 360 px and below the readout has
-no room for the zone name beside the three transport buttons, Layer and Frame data: it reads "Wed
-6:00 AM" over "+8 h, MST", the rest ("origin time", the UTC offset, "end of forecast") stays in the
-accessible text, and row 1 still holds every control; nothing wraps onto a row of its own. Where the
-viewport is under 480 px tall (200% zoom on a phone, landscape) a stacked dock keeps two rows: the
-scrubber, and one compact row with previous, play, next, the time and Layer, whose popover then
-opens with the legend, then the layers, then Frame data, and shows a fade at its bottom edge
-whenever it scrolls. It never drops to the scrubber alone, because the time and hour stepping are
-content. At the full sheet snap, where the sheet covers the map, the dock condenses to the scrubber.
-The departure action is 44 px tall wherever it is a button. Ramp layers (Wind, Rain, Snow) add a
-name and unit line above the bar, so those docks are a line taller. No numeric score ticks sit under
-the risk gradient; the band names carry it.
+because the panel takes room from it, and in rems, so the widths below are for 16 px text and grow
+with the text size (at 200 % a 1024 px viewport stacks the dock). From 600 px: two rows, 109 px at
+1440×900 (the same at every hour; 133 px at 1024×768, where the row wraps): (1) transport, time and
+scrubber; (2) the "Layer: Risk" dropdown, legend with caption and help, Frame data and the departure
+slot, wrapping when they do not fit. From 1000 px the heatmap switch and the "Frame data" label sit
+in row 2 too; narrower, the switch lives in the Layer popover and Frame data is an icon button named
+"Frame data". Below 600 px: three rows, the same height at every hour. (1) previous, play and next
+(44 × 44 px), the time, the two-line Layer button and the Frame data icon; (2) the full-width
+scrubber; (3) the legend with all five names visible from 360 px without sideways scrolling, then
+the caption, then, on the 768 px tablet beside the panel, the departure slot: 177 px. A phone's dock
+has no departure row (its action is in the sheet's action bar), so it is rows 1 to 3 without the
+slot: a measured 133 px from 360 to 430 px and 149 px at 320 px. The time readout never takes more
+than two lines from 390 px up: it is sized by an invisible copy of its widest reading ("Wed 12:00 AM
+MST" over "+48 h, origin time, UTC−7"), so it never changes size. "End of forecast" is not in its
+visible text (the scrubber's End of forecast boundary says it) but stays in the accessible text. At
+360 px and below the readout has no room for the zone name beside the three transport buttons, Layer
+and Frame data: it reads "Wed 6:00 AM" over "+8 h, MST", the rest ("origin time", the UTC offset,
+"end of forecast") stays in the accessible text, and row 1 still holds every control; nothing wraps
+onto a row of its own. Where the viewport is under 480 px tall (200% zoom on a phone, landscape) a
+stacked dock keeps two rows: the scrubber, and one compact row with previous, play, next, the time
+and Layer, whose popover then opens with the legend, then the layers, then Frame data, and shows a
+fade at its bottom edge whenever it scrolls. It never drops to the scrubber alone, because the time
+and hour stepping are content. At the full sheet snap, where the sheet covers the map, the dock
+condenses to the scrubber. The departure action is 44 px tall wherever it is a button. Ramp layers
+(Wind, Rain, Snow) add a name and unit line above the bar, so those docks are a line taller. No
+numeric score ticks sit under the risk gradient; the band names carry it.
 
 **Behaviour.** All 49 frames load once; scrubbing makes no network requests and does not recreate
 sources. Play never starts on its own, advances about 4 hours per second and stops at the end.
