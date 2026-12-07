@@ -24,6 +24,20 @@ describe('chooseSide', () => {
     expect(box.left).toBeGreaterThanOrEqual(AREA.left)
   })
 
+  it('counts a label a fraction of a pixel past the edge as inside', () => {
+    const nearTop = { x: 200, y: 31 - 0.02 }
+    const area: Box = { left: 0, top: 0, right: 400, bottom: 300 }
+    const above = labelBoxes(nearTop, WIDTH).above
+    expect(above.top).toBeCloseTo(-0.02)
+    expect(
+      chooseSide(nearTop, WIDTH, area, [
+        labelBoxes(nearTop, WIDTH).right,
+        labelBoxes(nearTop, WIDTH).left,
+        labelBoxes(nearTop, WIDTH).below,
+      ]),
+    ).toBe('above')
+  })
+
   it('hangs the label off the chevron beside a corner instead of dropping it', () => {
     const corner = { x: 12, y: 12 }
     const side = chooseSide(corner, WIDTH, AREA, [])

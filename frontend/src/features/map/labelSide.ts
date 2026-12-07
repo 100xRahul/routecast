@@ -1,4 +1,4 @@
-import { type Box, boxArea, overlapArea } from './boxes'
+import { type Box, boxArea, grow, overlapArea } from './boxes'
 
 /** Where the estimated-position label sits against its chevron. */
 export type Side =
@@ -21,8 +21,9 @@ export const LABEL_HEIGHT_PX = 16
 const GAP_PX = 15
 // A label above or below the chevron may also hang off it to one side, which keeps it inside the map next to an edge.
 export const HANG_PX = 8
-// A label with less than this much of its area outside counts as inside: projected positions are fractional.
-const ROUNDING_AREA_PX2 = 0.5
+// A label within this many px of the area's edge counts as inside: projected positions are fractional, and the
+// area is already kept 8 px off what covers the map.
+const EDGE_SLACK_PX = 0.5
 
 /** The label's rectangle on each side of a chevron at `at`. */
 export function labelBoxes(at: { x: number; y: number }, width: number): Record<Side, Box> {
@@ -58,11 +59,11 @@ export function chooseSide(
   avoid: readonly Box[],
 ): Side {
   const boxes = labelBoxes(at, width)
+  const grown = grow(area, EDGE_SLACK_PX)
   const cost = (side: Side): [number, number] => {
     const box = boxes[side]
-    const outside = boxArea(box) - overlapArea(box, area)
     return [
-      outside > ROUNDING_AREA_PX2 ? outside : 0,
+      boxArea(box) - overlapArea(box, grown),
       avoid.reduce((sum, other) => sum + overlapArea(box, other), 0),
     ]
   }

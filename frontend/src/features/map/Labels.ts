@@ -2,7 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 
 import type { PlanResponse, Route } from '../../api/types'
 import type { Theme } from '../../lib/theme'
-import { intersects, isInside } from './boxes'
+import { grow, intersects, isInside } from './boxes'
 import { CalloutMarkers, calloutSize } from './CalloutMarkers'
 import { type Callout, calloutAnchors, calloutBox, calloutsStillFit, type ScreenView } from './callouts'
 import { endpointBoxes, endpointPositions, hazardPositions } from './camera'
@@ -13,6 +13,9 @@ import { SRC } from './layerIds'
 import { setGeoJson } from './layers'
 import type { Placement } from './PositionMarker'
 import type { VisibleMap } from './VisibleMap'
+
+// MapLibre puts an HTML marker on a whole pixel, up to this far from where the callout was worked out.
+const MARKER_ROUNDING_PX = 1
 
 interface Subject {
   plan: PlanResponse | null
@@ -95,7 +98,7 @@ export class Labels {
       area: view.area,
       avoid: [
         ...(endpoints ? [...endpoints.pins, ...this.drawn(endpoints.names)] : []),
-        ...this.shown.map((callout) => calloutBox(view, callout)),
+        ...this.shown.map((callout) => grow(calloutBox(view, callout), MARKER_ROUNDING_PX)),
         ...glyphBoxes(this.map),
         ...this.visible.controls(),
       ],
