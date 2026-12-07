@@ -13,17 +13,29 @@ import { formatUtcOffset, formatWeekdayClock } from '../../lib/time'
 import { useHour } from '../heatmap/playback'
 import { localTextOf } from '../trip-form/departure'
 
-/** Offered once the frame differs from departure; it fills the form and never submits. */
-export function UseAsDeparture({ plan, onUse }: { plan: PlanResponse; onUse: (localText: string) => void }) {
+const SLOT_HEIGHT = 'min-h-9 max-lg:min-h-11 pointer-coarse:min-h-11'
+// Wide enough for the longest label ("Use Wed 12:00 AM MST as departure"), so the slot never changes width either.
+const SLOT_WIDTH = 'min-w-[32ch] max-w-full'
+
+/**
+ * Offered once the frame differs from departure; it fills the form and never submits. At the departure frame the
+ * same slot holds a quiet line, so the dock keeps one size across all 49 frames.
+ */
+export function DepartureSlot({ plan, onUse }: { plan: PlanResponse; onUse: (localText: string) => void }) {
   const hour = useHour()
   if (hour === 0) {
-    return null
+    return (
+      <p className={clsx('flex items-center px-3 text-ink-2', SLOT_HEIGHT, SLOT_WIDTH)}>
+        Pick another hour to plan from it.
+      </p>
+    )
   }
   const zone = plan.inputs.origin.timezone
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
   return (
     <Button
       size="wrap"
+      className={SLOT_WIDTH}
       onPress={() => {
         onUse(localTextOf(ms, zone))
       }}

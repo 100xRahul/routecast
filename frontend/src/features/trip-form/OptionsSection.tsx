@@ -29,7 +29,7 @@ export function OptionsSection({ intervalMiles, applyHos, onInterval, onHos, def
       <Heading className="m-0">
         <Button
           slot="trigger"
-          className="flex h-9 w-full items-center justify-between rounded-control text-body font-medium text-ink hovered:bg-hover"
+          className="flex h-9 w-full items-center justify-between rounded-control font-medium text-ink hovered:bg-hover"
         >
           Options
           <ChevronDown

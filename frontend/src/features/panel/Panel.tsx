@@ -11,8 +11,9 @@ import type { useTrip } from '../trip/useTrip'
 import { TripForm } from '../trip-form/TripForm'
 import { toPlanRequest } from '../trip-form/validation'
 import { EmptyState } from './EmptyState'
-import { PlanningStatus } from './PlanningStatus'
+import { PlanningSkeleton } from './PlanningStatus'
 import { PlanProblem } from './PlanProblem'
+import { SubmitArea } from './SubmitArea'
 import { TripSummary } from './TripSummary'
 
 type Trip = ReturnType<typeof useTrip>
@@ -100,11 +101,8 @@ function Intro({ trip, phone, onFillExample }: Pick<Props, 'trip' | 'phone' | 'o
 }
 
 function Status({ trip }: Pick<Props, 'trip'>) {
-  if (trip.cancelled && !trip.planning) {
-    return <p className="border-t border-line px-4 py-2 text-body text-ink-2">Planning cancelled</p>
-  }
-  if (trip.awaiting || (trip.planning && !trip.updating)) {
-    return <PlanningStatus onCancel={trip.cancel} />
+  if (trip.busy) {
+    return <PlanningSkeleton />
   }
   if (trip.error && !trip.planning) {
     return <PlanProblem problem={describeProblem(trip.error)} onRetry={trip.retry} />
@@ -152,7 +150,11 @@ function TripSection({
             serverErrors={trip.fieldErrors}
             departureFocus={departureFocus}
             onDepartureFocused={onDepartureFocused}
-            submitInline={!phone}
+            submit={
+              phone ? null : (
+                <SubmitArea busy={trip.busy} cancelled={trip.cancelled} onCancel={trip.cancel} bar={false} />
+              )
+            }
           />
         </div>
       ) : null}

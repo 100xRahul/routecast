@@ -61,14 +61,17 @@ export function ForecastStrip({ plan, updating, onUpdate }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 border-t border-line bg-surface px-4 py-1">
       <DialogTrigger>
-        <Button variant="quiet" size="text" className="min-w-0 flex-1 flex-col items-start gap-0 text-left">
-          <span className="block text-small font-normal text-ink">
-            {online ? null : <span className="font-medium">Offline. </span>}
-            Generated {formatWhen(meta.generated_at, zone)}
-          </span>
-          <span className="flex items-center gap-0.5 text-small font-normal text-ink-2">
-            Forecast basis
-            <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Button variant="quiet" size="text" className="min-w-0 flex-1 justify-start text-left">
+          {/* One child, because the button's own gap would put 8 px between the two lines. */}
+          <span className="block">
+            <span className="block text-small font-normal text-ink">
+              {online ? null : <span className="font-medium">Offline. </span>}
+              Generated {formatWhen(meta.generated_at, zone)}
+            </span>
+            <span className="flex items-center gap-0.5 text-small font-normal text-ink-2">
+              Forecast basis
+              <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+            </span>
           </span>
         </Button>
         <ModalOverlay

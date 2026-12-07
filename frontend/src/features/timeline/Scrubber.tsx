@@ -47,14 +47,17 @@ function CheckpointList({ route }: { route: Route }) {
 function Marks({ plan, route }: { plan: PlanResponse; route: Route }) {
   const zone = plan.inputs.origin.timezone
   const [trackPx, trackRef] = useElementWidth()
+  // An element one rem wide reports a change of text size, which no resize of the track would.
+  const [remPx, remRef] = useElementWidth()
   const labels = useMemo(
-    () => axisLabels(plan.heatmap_start_utc, zone, trackPx),
-    [plan.heatmap_start_utc, zone, trackPx],
+    () => axisLabels(plan.heatmap_start_utc, zone, trackPx, remPx || undefined),
+    [plan.heatmap_start_utc, zone, trackPx, remPx],
   )
   const marks = useMemo(() => trackMarks(route, plan.heatmap_start_utc), [route, plan.heatmap_start_utc])
   const shapes = useMemo(() => shapedRuns(marks.runs, trackPx), [marks.runs, trackPx])
   return (
     <div ref={trackRef} className="pointer-events-none absolute inset-x-2 inset-y-0" aria-hidden="true">
+      <span ref={remRef} className="absolute top-0 left-0 h-0 w-4" />
       {HOURS.map((hour) => (
         <span
           key={hour}

@@ -112,13 +112,6 @@ body {
   outline-offset: 2px;
 }
 
-input,
-button,
-select,
-textarea {
-  font: inherit;
-}
-
 button {
   cursor: pointer;
 }

@@ -33,6 +33,11 @@ function startingSnap(restored: Restored): SnapName {
   return restored.session.plan || decodePlanRequest(window.location.search) ? 'half' : 'full'
 }
 
+/** With results (not the form) showing, the comparison on screen is the next step, so the action bar steps aside. */
+function comparisonRulesBar(comparisonSeen: boolean, { editing, plan }: ReturnType<typeof useTrip>) {
+  return comparisonSeen && !editing && plan !== null
+}
+
 export function App() {
   const [restored] = useState(restoreSession)
   const [snap, setSnap] = useState<SnapName>(() => startingSnap(restored))
@@ -173,6 +178,7 @@ export function App() {
             error: heatmap.isError ? heatmap.error.message : null,
             onRetry: () => void heatmap.refetch(),
           }}
+          departureSlot={!phone}
           onUseAsDeparture={useAsDeparture}
         />
       ) : null}
@@ -218,14 +224,21 @@ export function App() {
         renderBar={() => (
           <PhoneActions
             trip={trip}
-            comparisonSeen={comparisonSeen}
             onCompare={compare}
             onChangeDeparture={changeDeparture}
+            onUseAsDeparture={useAsDeparture}
           />
         )}
+        barHidden={comparisonRulesBar(comparisonSeen, trip)}
         renderDock={renderDock}
         strip={strip}
-        pending={trip.awaiting ? <PlanningStatus onCancel={trip.cancel} skeleton={false} /> : null}
+        pending={
+          trip.awaiting ? (
+            <section aria-label="Planning" aria-busy="true" className="border-t border-line px-4 py-4">
+              <PlanningStatus onCancel={trip.cancel} />
+            </section>
+          ) : null
+        }
         renderMap={(padding, covered) => (
           <Suspense fallback={null}>
             <MapView
