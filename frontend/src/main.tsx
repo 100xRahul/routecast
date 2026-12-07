@@ -8,6 +8,7 @@ import { registerSW } from 'virtual:pwa-register'
 
 import { queryClient } from './api/hooks'
 import { App } from './App'
+import { LoadFailure } from './components/LoadFailure'
 
 registerSW({ immediate: true })
 
@@ -18,8 +19,10 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <LoadFailure>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </LoadFailure>
   </StrictMode>,
 )
