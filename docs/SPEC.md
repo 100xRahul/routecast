@@ -1,9 +1,9 @@
 # RouteCast product and domain specification
 
-Weather-aware truck routing. A dispatcher or driver enters origin, destination, departure
-time and load weight; the app returns 3 truck routes, samples the forecast along each route at
-the truck's ETA, classifies risk with the rules below, recommends the route with the least weather exposure, and shows
-everything on a map with a 0–48 h corridor weather heatmap.
+Weather-aware truck routing. A dispatcher or driver enters origin, destination, departure time and
+load weight; the app returns 3 truck routes, samples the forecast along each route at the truck's
+ETA, classifies risk with the rules below, recommends the route with the least weather exposure, and
+shows everything on a map with a 0–48 h corridor weather heatmap.
 
 This document is the **source of truth** for domain behaviour. `docs/API.md` is the source of
 truth for the HTTP contract. If code and these docs disagree, the docs win; if a doc is wrong,
@@ -162,7 +162,8 @@ at the timestamp; `rain`, `showers`, `snowfall` are **sums over the preceding ho
   - `snow_in_hr = snowfall[h1]` (inches of snow, not water equivalent)
 - `weather_code`: value at the nearer of `h0`/`h1`; mapped to a short description (WMO table).
 
-The fetch window per location must therefore cover `[floor_hour(eta_min), floor_hour(eta_max) + 1 h]`.
+The fetch window per location must therefore cover
+`[floor_hour(eta_min), floor_hour(eta_max) + 1 h]`.
 
 ## 7. Risk classification
 
@@ -193,12 +194,13 @@ The effective thresholds for a given load are served by `GET /api/rules` (docs/A
 
 ### 7.3 Checkpoint level
 
-`level = max(wind_level_after_load_rules, rain_level, snow_level)`.
-`factors` lists all three conditions with value, level and whether a load rule fired;
-`drivers` = conditions at the max level (when level > low). A one-line plain-language `summary` of the cause (the level is shown separately and is not
-repeated), e.g. `"Sustained wind 38 mph with 42,000 lb cargo, above the 40,000 lb limit for 35 to
-under 45 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing text uses the level
-names exactly as Low, Moderate, High, Severe, No Travel, with no dashes or middle dots.
+`level = max(wind_level_after_load_rules, rain_level, snow_level)`. `factors` lists all three
+conditions with value, level and whether a load rule fired; `drivers` = conditions at the max level
+(when level > low). A one-line plain-language `summary` of the cause (the level is shown separately
+and is not repeated), e.g. `"Sustained wind 38 mph with 42,000 lb cargo, above the 40,000 lb limit
+for 35 to under 45 mph"` or `"Snowfall 1.4 in/hr"`; Low: `"No significant weather"`. User-facing
+text uses the level names exactly as Low, Moderate, High, Severe, No Travel, with no dashes or
+middle dots.
 
 ### 7.4 Continuous risk score (heatmap & tie-free visuals)
 
@@ -252,11 +254,11 @@ criterion that separated it** from the winner with both values, e.g.
 - **Time base:** frame 0 = `floor_hour(departure_utc)`; frames every hour through +48 h
   (49 frames). Frame at `T` shows instantaneous wind at `T` and precipitation in `[T, T+1h)`
   (sample stamped `T+1h`) — identical semantics to §6.1.
-- **Grid:** square cells in Web Mercator (EPSG:3857) — uniform in projected x/y, so an image
-  overlay with 4 corner coordinates aligns exactly. Extent = bbox of the request's lines, derived
-  server-side (client bounds are not accepted), padded by 0.5°. Cell size chosen adaptively: start at 20 km and grow ×1.25 until the number of
-  **corridor cells** (cell centre within 50 miles of any route, measured as the exact distance to
-  the route's line segments, not to sample points) is ≤
+- **Grid:** square cells in Web Mercator (EPSG:3857) — uniform in projected x/y, so an image overlay
+  with 4 corner coordinates aligns exactly. Extent = bbox of the request's lines, derived
+  server-side (client bounds are not accepted), padded by 0.5°. Cell size chosen adaptively: start
+  at 20 km and grow ×1.25 until the number of **corridor cells** (cell centre within 50 miles of any
+  route, measured as the exact distance to the route's line segments, not to sample points) is ≤
   `HEATMAP_MAX_CELLS` (env, default 280). Grid ≤ 120 × 120 overall.
 - **Request limits** (bound the work per request): ≤ 3 lines, ≤ 300 vertices each, every vertex
   lat within ±85° and lon within ±180°, total line length ≤ 9,000 miles, derived span ≤ 60° lon
@@ -281,11 +283,11 @@ process keeps them shared so the budget below holds (the work is I/O-bound upstr
 - Open-Meteo: 30 min, key = rounded coordinate + UTC hour window.
 - DRF throttling (anon, per IP): plan 60/h, heatmap 60/h, geocode 600/h.
 - **Open-Meteo free tier:** 600 calls/min, 5,000/h, 10,000/day per IP, and every location in a
-  multi-location request is one call. A plan is capped at 300 locations (`PLAN_MAX_WEATHER_LOCATIONS`)
-  and its heatmap at 280 cells (`HEATMAP_MAX_CELLS`), so 300 + 280 < 600 per minute. Worst case
-  that is 580 calls per plan, so about 17 worst-case plans per day (10,000 / 580); typical trips
-  and the per-location cache (above) allow more. Dallas to Denver at 25 mi needs 95 plan
-  locations plus under 280 cells.
+  multi-location request is one call. A plan is capped at 300 locations
+  (`PLAN_MAX_WEATHER_LOCATIONS`) and its heatmap at 280 cells (`HEATMAP_MAX_CELLS`), so 300 + 280 <
+  600 per minute. Worst case that is 580 calls per plan, so about 17 worst-case plans per day
+  (10,000 / 580); typical trips and the per-location cache (above) allow more. Dallas to Denver at
+  25 mi needs 95 plan locations plus under 280 cells.
 - **Upstream 429 is our 429.** An HTTP 429 from any upstream becomes 429 `rate_limited` with a
   plain message naming the service ("The free weather service's request limit was reached. Try
   again in a minute.") and `details.retry_after_s` from the upstream `Retry-After` header (whole

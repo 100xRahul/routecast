@@ -79,35 +79,34 @@ collapsed state is stored on the device and survives rotation and resizing acros
   the route-to-map link the comparison depends on; the sheet keeps the answer first and the map
   one drag away, as Google and Apple Maps do.
 
-**Camera.** Every fit (first result, panel collapse, sheet snap, rotation,
-resize) uses padding for the UI covering the map: desktop left = panel width + 32 px, bottom =
-dock height + 24 px, top 56 px; phone bottom = visible sheet height + dock height + 16 px, top
-12 px (the strip above a half-open sheet is short), sides 24 px. A fit frames every route and
-the endpoint name boxes, not only the coordinates: each side's padding grows by the size of the
-endpoint label that reaches past the route bounds on it (computed from the scale the fit will
-have, so the labels end exactly inside the window), and one `fitBounds` frames the route bounds
-in that window. Nothing measures and refits after the camera settles (such a loop also reacts to the
-move that `map.resize()` emits). The routes span at least 85 % of the window in the constraining
-dimension, and on a phone the fit targets the visible strip above the sheet and dock. Fits run after the panel, sheet and dock
-have their final size; selecting another route does not move the camera, and a layout change
-refits the last fit.
+**Camera.** Every fit (first result, panel collapse, sheet snap, rotation, resize) uses padding for
+the UI covering the map: desktop left = panel width + 32 px, bottom = dock height + 24 px, top 56
+px; phone bottom = visible sheet height + dock height + 16 px, top 12 px (the strip above a
+half-open sheet is short), sides 24 px. A fit frames every route and the endpoint name boxes, not
+only the coordinates: each side's padding grows by the size of the endpoint label that reaches past
+the route bounds on it (computed from the scale the fit will have, so the labels end exactly inside
+the window), and one `fitBounds` frames the route bounds in that window. Nothing measures and refits
+after the camera settles (such a loop also reacts to the move that `map.resize()` emits). The routes
+span at least 85 % of the window in the constraining dimension, and on a phone the fit targets the
+visible strip above the sheet and dock. Fits run after the panel, sheet and dock have their final
+size; selecting another route does not move the camera, and a layout change refits the last fit.
 
-**State that survives interruption.** The form draft and the last successful plan (with its
-input snapshot, selected route and checkpoint, layer, frame and generation time) are stored on
-the device. A reload in the same tab restores them as they were; a later visit offers "Restore
-plan generated Tue 2:05 PM CST" instead of presenting it as current. Restored content always
-shows its generation time. Layouts are designed and tested at 320 px width, in the 261 px phone-landscape panel and at 200%
-text zoom, with no horizontal scrolling of the page, the panel or the sheet: long lines wrap, flex
-and grid children take `min-width: 0`, and the checkpoint factor table stacks below 360 px.
+**State that survives interruption.** The form draft and the last successful plan (with its input
+snapshot, selected route and checkpoint, layer, frame and generation time) are stored on the device.
+A reload in the same tab restores them as they were; a later visit offers "Restore plan generated
+Tue 2:05 PM CST" instead of presenting it as current. Restored content always shows its generation
+time. Layouts are designed and tested at 320 px width, in the 261 px phone-landscape panel and at
+200% text zoom, with no horizontal scrolling of the page, the panel or the sheet: long lines wrap,
+flex and grid children take `min-width: 0`, and the checkpoint factor table stacks below 360 px.
 
 **Selection.** Every new plan selects the recommended route and clears the checkpoint selection;
 user selections persist only within that plan.
 
 ## The panel, top to bottom
 
-**1. Trip form.** Origin and destination stacked with a connecting rail and a swap control
-between them, on the rail (a 44 px target named "Swap origin and destination"). Place search shows a waiting state within 1 s, lists US places only, and keeps
-recent places for the session.
+**1. Trip form.** Origin and destination stacked with a connecting rail and a swap control between
+them, on the rail (a 44 px target named "Swap origin and destination"). Place search shows a waiting
+state within 1 s, lists US places only, and keeps recent places for the session.
 
 - **Departure time at origin**: a floating date and time, never interpreted in the device's
   zone. It is disabled until an origin is chosen, with the helper "Choose an origin first.
@@ -116,13 +115,13 @@ recent places for the session.
   shortcuts. The helper shows the resolved zone ("Central Time, CST") and the allowed window
   (1 hour ago to 7 days ahead). Changing the origin keeps the entered wall time, revalidates the
   window and announces the new zone; nothing is silently converted.
-- **Cargo weight (lb)**: empty until the user enters it, with the placeholder "For example
-  42,000". There is no default, because the value changes the risk rules. Numeric keyboard, helper "Cargo only, not gross vehicle weight. 1 to
-  80,000 lb." Below it, every load rule this cargo triggers, worded from `GET /api/rules` so the
-  thresholds have one source. Above 40,000 lb: "Because cargo is above 40,000 lb, sustained wind
-  from 35 to under 45 mph is Severe, and from 45 to under 55 mph is No Travel." Above 30,000 lb:
-  "Because cargo is above 30,000 lb, sustained wind from 45 to under 55 mph is No Travel."
-  Nothing at 30,000 lb or below.
+- **Cargo weight (lb)**: empty until the user enters it, with the placeholder "For example 42,000".
+  There is no default, because the value changes the risk rules. Numeric keyboard, helper "Cargo
+  only, not gross vehicle weight. 1 to 80,000 lb." Below it, every load rule this cargo triggers,
+  worded from `GET /api/rules` so the thresholds have one source. Above 40,000 lb: "Because cargo is
+  above 40,000 lb, sustained wind from 35 to under 45 mph is Severe, and from 45 to under 55 mph is
+  No Travel." Above 30,000 lb: "Because cargo is above 30,000 lb, sustained wind from 45 to under 55
+  mph is No Travel." Nothing at 30,000 lb or below.
 - **Options** disclosure (collapsed on phones, open on desktop): checkpoint spacing as a
   segmented control (10, 25, 50 mi; default 25) and the HOS switch with its rule as the
   description: "Simplified fresh-driver estimate, not compliance proof. 30-minute break after
@@ -143,9 +142,9 @@ until resubmitted.
 2. The advisory box, when there is an advisory (below).
 3. Exposure at this departure for the winner: "0.0 mi No Travel, 0.0 mi Severe, 38.0 mi High".
 4. Trip time and arrival with its zone. With HOS on, an icon-only info button beside them, named
-   "Includes modelled HOS stops", opens: "Simplified fresh-driver estimate, not compliance proof. The
-   14-hour window, weekly limits, fuel stops and parking availability are not modelled." With HOS
-   off: "Driving time only. No breaks modelled."
+   "Includes modelled HOS stops", opens: "Simplified fresh-driver estimate, not compliance proof.
+   The 14-hour window, weekly limits, fuel stops and parking availability are not modelled." With
+   HOS off: "Driving time only. No breaks modelled."
 5. The first decisive hazard: "First Severe at mile 214.0, Tue 9:20 AM MST"; if nothing Severe or
    worse, "First High at mile 148.0, …"; if none, "No High or worse checkpoints on this route."
 6. Why it won: the API comparison sentence for the rank 2 route, verbatim (omitted with one
@@ -157,12 +156,13 @@ The limits line ("Forecast weather only. No road surface, visibility, closures, 
 official advisories.") lives in the forecast basis strip, which stays on screen on desktop and
 tablet, not in the verdict.
 
-**Advisory box.** `severe` uses the warning tint and icon; `no_travel` is visibly stronger
-(deepest risk colour, heavier border, the dashed No Travel pattern). It holds the API advisory
-verbatim; for No Travel, "No Travel is modelled weather risk, not a legal prohibition or official
-closure."; then one row with **Change departure** (expands the form, then focuses the departure
-field; on a phone it lives only in the sheet's action bar) beside the helper "Scrubbing inspects this plan. It never changes departure." UX.md §3
-requires that helper because the advisory mentions the forecast timeline.
+**Advisory box.** `severe` uses the warning tint and icon; `no_travel` is visibly stronger (deepest
+risk colour, heavier border, the dashed No Travel pattern). It holds the API advisory verbatim; for
+No Travel, "No Travel is modelled weather risk, not a legal prohibition or official closure."; then
+one row with **Change departure** (expands the form, then focuses the departure field; on a phone it
+lives only in the sheet's action bar) beside the helper "Scrubbing inspects this plan. It never
+changes departure." UX.md §3 requires that helper because the advisory mentions the forecast
+timeline.
 
 **Departure comparison.** Shown only when the previous plan had identical inputs except
 departure. It lists both plans, current marked, with full date and zone: departure, the
@@ -171,8 +171,8 @@ and arrival. Its first row names each plan's recommended route (letter and via n
 winner can change between departures. It sits after the route comparison, so it never pushes the
 rows out of the first viewport. Old geometry and weather are never drawn.
 
-**3. Route comparison.** The "Routes" heading carries an info button that explains the ranking
-(No Travel, Severe and High miles, then average risk, then trip time). Below it, a radio group of rows
+**3. Route comparison.** The "Routes" heading carries an info button that explains the ranking (No
+Travel, Severe and High miles, then average risk, then trip time). Below it, a radio group of rows
 sorted by `rank` (arrow keys move, visible focus):
 
 - Header on one line: route letter, `via …` name (truncates with an ellipsis; the full name is in
@@ -243,32 +243,31 @@ stays in road order.
   start and end local times, and an info button revealing "Simplified HOS estimate, not
   compliance proof. Not verified parking."
 
-**5. Checkpoint detail**, in the panel or sheet at every width, the way Google Maps opens a
-place in its side panel: it replaces the itinerary section, the panel scrolls it into view inside
-its own scroller, and the map rings the checkpoint, panning only when it sits outside the padded
-visible area. A popover over the map collides with the panel and the dock. Level and the API summary
-first; then the weather line (description and temperature in separate columns); then a factor
-table: sustained wind ("Used for classification"), gust ("Context only"), rain in in/hr,
-"Snowfall rate, not accumulation" in in/hr, and a Drivers row naming the conditions that set the
-level (or "None"); then "Represents miles 212.5–237.5" and "Forecast at estimated arrival" with date,
-time, zone and, on first use, UTC offset. When a load rule fired, one sentence states it: "Load
-rule applied: cargo 42,000 lb is above 40,000 lb, so sustained wind from 35 to under 45 mph is
-Severe." Every No Travel detail repeats that it is modelled risk, not a legal prohibition or
-official closure.
+**5. Checkpoint detail**, in the panel or sheet at every width, the way Google Maps opens a place in
+its side panel: it replaces the itinerary section, the panel scrolls it into view inside its own
+scroller, and the map rings the checkpoint, panning only when it sits outside the padded visible
+area. A popover over the map collides with the panel and the dock. Level and the API summary first;
+then the weather line (description and temperature in separate columns); then a factor table:
+sustained wind ("Used for classification"), gust ("Context only"), rain in in/hr, "Snowfall rate,
+not accumulation" in in/hr, and a Drivers row naming the conditions that set the level (or "None");
+then "Represents miles 212.5–237.5" and "Forecast at estimated arrival" with date, time, zone and,
+on first use, UTC offset. When a load rule fired, one sentence states it: "Load rule applied: cargo
+42,000 lb is above 40,000 lb, so sustained wind from 35 to under 45 mph is Severe." Every No Travel
+detail repeats that it is modelled risk, not a legal prohibition or official closure.
 
-Selection is one shared state: a checkpoint or stop is _selected_ from a row, a strip or the map, and the
-row, both strips' `aria-valuetext` and the map ring change in the same frame. Whether its detail is
-open is separate state, so Back closes the detail and keeps the selection. A map click selects, opens
-the panel when it is collapsed or at its smallest, and shows the detail there.
+Selection is one shared state: a checkpoint or stop is _selected_ from a row, a strip or the map,
+and the row, both strips' `aria-valuetext` and the map ring change in the same frame. Whether its
+detail is open is separate state, so Back closes the detail and keeps the selection. A map click
+selects, opens the panel when it is collapsed or at its smallest, and shows the detail there.
 
 **6. Forecast basis strip.** Persistent below the scrolling area of the desktop panel, never
-overlapping it, and the last item of the phone sheet: "Generated Tue 2:05 PM CST" (origin zone)
-over "Forecast basis", with **Update forecast** beside them. The text is a button opening the submitted
-inputs snapshot, gross weight from the API, providers, and the limits: "Forecast weather only.
-No observed road surface, closures, traffic or official advisories." It also links **How risk is
+overlapping it, and the last item of the phone sheet: "Generated Tue 2:05 PM CST" (origin zone) over
+"Forecast basis", with **Update forecast** beside them. The text is a button opening the submitted
+inputs snapshot, gross weight from the API, providers, and the limits: "Forecast weather only. No
+observed road surface, closures, traffic or official advisories." It also links **How risk is
 scored** (threshold table and load rules). Offline, the strip starts with "Offline." and keeps
-everything else. Beside the generation time, **Update forecast** resubmits the same inputs,
-keeps the current plan until the new one arrives, and is disabled offline with the reason shown.
+everything else. Beside the generation time, **Update forecast** resubmits the same inputs, keeps
+the current plan until the new one arrives, and is disabled offline with the reason shown.
 
 **7. Panel header.** The product name and a compact menu button labelled "Theme" that shows the
 current choice and opens System, Light and Dark, persisted on the device. On phones the header
@@ -281,9 +280,10 @@ itinerary for miles and times, the timeline for the departure window.
 
 **Layer stack, bottom to top:** basemap non-label layers, heatmap, basemap labels, unselected
 routes, selected-route casing and risk segments, checkpoint, HOS and endpoint symbols, route
-callouts, then the estimated-position marker: an HTML marker above the canvas, so moving it with
-the timeline is a DOM transform and never makes MapLibre lay out its symbols again. Heatmap opacity at most 0.55 in light and 0.45 in dark
-(saturated weather must not become glare in a dark cab), no blend modes; check No Travel dashes over the worst red and purple cells in both themes.
+callouts, then the estimated-position marker: an HTML marker above the canvas, so moving it with the
+timeline is a DOM transform and never makes MapLibre lay out its symbols again. Heatmap opacity at
+most 0.55 in light and 0.45 in dark (saturated weather must not become glare in a dark cab), no
+blend modes; check No Travel dashes over the worst red and purple cells in both themes.
 
 - Basemap: OpenFreeMap Positron in light mode and Dark in dark mode.
 - Unselected routes: risk-coloured like the selected route but 3 px at about 65% opacity with a
@@ -295,21 +295,21 @@ the timeline is a DOM transform and never makes MapLibre lay out its symbols aga
 - Selected route: 6 px, coloured by risk per checkpoint window, with a thin dark casing so every
   colour, including Low, separates from the basemap and the heatmap. No Travel segments are also
   dashed, so risk never depends on colour alone.
-- **Route callouts**: a MapLibre symbol layer, so collision and priority come from the engine.
-  Two lines: the route letter beside its maximum-level exposure ("Severe 12 mi", or "Low" when
-  clean), then trip time; "Recommended" on rank 1. Candidate anchors along each route where it
-  is farthest from the others; `symbol-sort-key` favours rank 1 and the selected route, and
-  lower-priority callouts drop out when space is short. A callout that would extend past the
-  visible map area (past the panel edge, under the dock or sheet, under a map control, or past the
-  viewport) is dropped, never clipped; an endpoint name that would not fit is dropped the same way and
-  its pin stays. Clicking selects the route; the rows are the keyboard equivalent.
+- **Route callouts**: a MapLibre symbol layer, so collision and priority come from the engine. Two
+  lines: the route letter beside its maximum-level exposure ("Severe 12 mi", or "Low" when clean),
+  then trip time; "Recommended" on rank 1. Candidate anchors along each route where it is farthest
+  from the others; `symbol-sort-key` favours rank 1 and the selected route, and lower-priority
+  callouts drop out when space is short. A callout that would extend past the visible map area (past
+  the panel edge, under the dock or sheet, under a map control, or past the viewport) is dropped,
+  never clipped; an endpoint name that would not fit is dropped the same way and its pin stays.
+  Clicking selects the route; the rows are the keyboard equivalent.
 - Checkpoints only on the selected route: risk-coloured markers with a white stroke and distinct
-  shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least
-  24×24 px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse
-  checkpoint, any No Travel checkpoint, HOS stops or endpoints. Overlapping Severe or worse
-  markers cluster instead of dropping: a cluster takes the shape and colour of its worst member
-  with a count from three members up (12 px with a halo), and tapping it zooms to its members. Glyphs are 10 px on phones and 12 px
-  on larger screens.
+  shapes for High (triangle), Severe (diamond) and No Travel (octagon). Hit targets at least 24×24
+  px. At low zoom thin Low first, then Moderate; never hide the first High-or-worse checkpoint, any
+  No Travel checkpoint, HOS stops or endpoints. Overlapping Severe or worse markers cluster instead
+  of dropping: a cluster takes the shape and colour of its worst member with a count from three
+  members up (12 px with a halo), and tapping it zooms to its members. Glyphs are 10 px on phones
+  and 12 px on larger screens.
 - HOS stops: one neutral shape with a "30m" or "10h" text badge, never a weather shape. Origin is
   a solid dot and the destination a pin, each with its place name. Letters are reserved for
   routes.
@@ -410,14 +410,14 @@ the dock shows the error with Retry.
 
 ## Visual system
 
-**Type.** IBM Plex Sans with tabular figures on all data. Sizes are in rem, so a larger browser text size
-scales text, rails and swap controls together instead of letting them collide. Roles: verdict 22/28 desktop and 20/26
-phone, weight 600; route titles and primary numbers 16/24; primary evidence 14/20; secondary metadata 13/18;
-12/16 only for non-critical captions. Section headings ("Routes", "Itinerary") take a quiet
-label role, 13/18 weight 600 in the secondary text colour, so the verdict and route titles
-carry the hierarchy. Weights 400, 500, 600. Units may be one step smaller than
-their number but never below 12 px, and never in the lightest text colour when they disambiguate
-a safety value.
+**Type.** IBM Plex Sans with tabular figures on all data. Sizes are in rem, so a larger browser text
+size scales text, rails and swap controls together instead of letting them collide. Roles: verdict
+22/28 desktop and 20/26 phone, weight 600; route titles and primary numbers 16/24; primary evidence
+14/20; secondary metadata 13/18; 12/16 only for non-critical captions. Section headings ("Routes",
+"Itinerary") take a quiet label role, 13/18 weight 600 in the secondary text colour, so the verdict
+and route titles carry the hierarchy. Weights 400, 500, 600. Units may be one step smaller than
+their number but never below 12 px, and never in the lightest text colour when they disambiguate a
+safety value.
 
 **Spacing tokens.** 4 (number to unit, icon to label), 8 (related metrics), 12 (row padding on
 phones), 16 (panel and row padding on desktop), 24 (between panel sections), 32 (only before a
@@ -442,11 +442,12 @@ and the strip. Starting values to validate, not to accept blindly:
 
 Moderate to No Travel must run in monotonic lightness in each theme, adjacent levels must stay
 distinguishable under protanopia, deuteranopia, tritanopia and greyscale, and each must reach 3:1
-against its surface. Adjust values until the check passes and record the results. Chips use
-neutral text on a tint (about 14% of the risk colour mixed into the surface), not white text on
-every hue. The heatmap has its own colour and opacity tokens per theme
-(`frontend/src/features/heatmap/ramps.ts`), separate from these: washes under the lines, not strokes.
-Measured on the storm scenario at 1440×900 with the heatmap on, the dark map's mean relative luminance is 0.034.
+against its surface. Adjust values until the check passes and record the results. Chips use neutral
+text on a tint (about 14% of the risk colour mixed into the surface), not white text on every hue.
+The heatmap has its own colour and opacity tokens per theme
+(`frontend/src/features/heatmap/ramps.ts`), separate from these: washes under the lines, not
+strokes. Measured on the storm scenario at 1440×900 with the heatmap on, the dark map's mean
+relative luminance is 0.034.
 
 **Shape and depth.** Radius 6 px on controls, 8 px on floating surfaces, fully round only for
 dots and the play button. Borders separate in-flow content; shadows only on surfaces floating
@@ -485,24 +486,24 @@ become instant, focus and state feedback stay. No universal `*` duration overrid
   controls sit inside the visible map area; when the sheet covers the map they are inert. The zoom
   buttons need 96 px of visible map and the credit 140 px (it sits above whatever covers the map);
   with less, that control is hidden and inert, and the panel footer repeats the credit.
-- **Stability:** cumulative layout shift stays under 0.1 on phone and desktop. A shared link on a phone
-  shows only a planning card until the answer is in, and the plan is adopted in a transition after the
-  views it needs have loaded, so the sheet, dock, forecast strip and answer appear in one frame at their
-  final size and push nothing aside. The sheet is placed for its answer in the commit that brings it, the
-  heading font is preloaded, and the map credit follows the sheet by transform. The sheet scroller ends at
-  the action bar instead of running under it, and an error with its Try again is scrolled into view above
-  the bar and kept there while the layout above it settles.
+- **Stability:** cumulative layout shift stays under 0.1 on phone and desktop. A shared link on a
+  phone shows only a planning card until the answer is in, and the plan is adopted in a transition
+  after the views it needs have loaded, so the sheet, dock, forecast strip and answer appear in one
+  frame at their final size and push nothing aside. The sheet is placed for its answer in the commit
+  that brings it, the heading font is preloaded, and the map credit follows the sheet by transform.
+  The sheet scroller ends at the action bar instead of running under it, and an error with its Try
+  again is scrolled into view above the bar and kept there while the layout above it settles.
 - **Long content:** every row and callout has `min-width: 0`, wraps names to two lines, and
   truncates only with the full text available on focus or tap.
 
 ## Writing
 
-Sentence case. Plain, factual, short. Risk levels are always written exactly as Low, Moderate,
-High, Severe and No Travel. Numbers carry units and keep the API's precision, never re-rounded:
-42,000 lb, 37.6 mph, 0.30 in/hr, 851.4 mi, 13 h 22 m. Times always carry a zone; the first time in a view whose zones differ also carries
-the UTC offset. Use "Today" and "Tomorrow" where they help. Never write "safe" or "safe to
-travel". Separate facts with layout (columns, lines, labels), not with strings of middle dots or
-spaced dashes. No exclamation marks, no emoji, no marketing language.
+Sentence case. Plain, factual, short. Risk levels are always written exactly as Low, Moderate, High,
+Severe and No Travel. Numbers carry units and keep the API's precision, never re-rounded: 42,000 lb,
+37.6 mph, 0.30 in/hr, 851.4 mi, 13 h 22 m. Times always carry a zone; the first time in a view whose
+zones differ also carries the UTC offset. Use "Today" and "Tomorrow" where they help. Never write
+"safe" or "safe to travel". Separate facts with layout (columns, lines, labels), not with strings of
+middle dots or spaced dashes. No exclamation marks, no emoji, no marketing language.
 
 ## Building blocks
 

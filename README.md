@@ -109,7 +109,8 @@ compose from the shell or a root `.env`.
 - US only.
 - The free Open-Meteo tier allows 600 calls per minute and 10,000 per day per IP; plans and
   heatmaps are capped to stay inside it, which is about 17 worst-case plans per day.
-- Hours of service are simplified: a 30-minute break after 8 hours of driving and a 10-hour rest after 11, for a driver starting fresh.
+- Hours of service are simplified: a 30-minute break after 8 hours of driving and a 10-hour rest
+  after 11, for a driver starting fresh.
 - Forecast weather only; the app does not know about closures, road surface or traffic.
 
 ## Documentation

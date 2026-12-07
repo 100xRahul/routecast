@@ -231,7 +231,8 @@ never copy them. Sent with `Cache-Control: public, max-age=3600`; throttled like
 ```
 
 Notes:
-- `routes` are in provider order (`provider_rank` 0..n-1); `rank` is the recommendation rank (1 = best).
+- `routes` are in provider order (`provider_rank` 0..n-1); `rank` is the recommendation rank (1 =
+  best).
 - `geometry` is simplified for display (Douglas–Peucker, ≤ ~3000 vertices per route, tolerance
   small enough that the line visibly follows the road at zoom 12).
 - `checkpoints[*].mile` rounded to 0.1; weather values rounded: mph 0.1, in/hr 0.01, °F 0.1;
