@@ -11,7 +11,7 @@ function startOf(item: ItineraryItem): { iso: string; zone: string } | null {
   if (item.kind === 'stop') {
     return { iso: item.stop.start_utc, zone: item.stop.timezone }
   }
-  const first = item.checkpoints[0]
+  const first = item.listed[0]
   return first ? { iso: first.eta_utc, zone: first.timezone } : null
 }
 

@@ -28,6 +28,13 @@ describe('itineraryRows', () => {
     expect(rows[1]).toMatchObject({ label: 'Tuesday, Dec 8' })
   })
 
+  it('dates a row by the checkpoints it lists, not by one that straddles a stop and is reached after it', () => {
+    const straddler = { index: 1, eta_utc: '2026-12-08T13:00:00Z', timezone: CHICAGO } as Checkpoint
+    const beforeStop = { ...stretch(0, 1, '2026-12-07T20:00:00Z'), checkpoints: [straddler], listed: [] }
+    const rows = itineraryRows([beforeStop], base)
+    expect(rows.map((row) => row.kind)).toEqual(['item'])
+  })
+
   it('keeps only High or worse when filtering, but never hides the inspected checkpoint', () => {
     const items = [
       stretch(0, 0, '2026-12-07T20:00:00Z'),

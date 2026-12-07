@@ -14,9 +14,10 @@ import { Rail, RailNode } from './Rail'
 const milesRange = (stretch: Stretch) =>
   `${formatNumber(Math.max(0, stretch.startMile), 1)}–${formatNumber(stretch.endMile, 1)}`
 
+/** From the checkpoints the row lists: one that straddles a stop is reached after it, so it is no time for the stretch before. */
 function etaText(stretch: Stretch): string {
-  const first = stretch.checkpoints[0]
-  const last = stretch.checkpoints[stretch.checkpoints.length - 1]
+  const first = stretch.listed[0]
+  const last = stretch.listed[stretch.listed.length - 1]
   return first && last ? formatEtaRange(first.eta_utc, first.timezone, last.eta_utc, last.timezone) : ''
 }
 
@@ -29,6 +30,7 @@ function StretchContent({
   open: boolean
   expandable: boolean
 }) {
+  const eta = etaText(stretch)
   const emphasised = stretch.levelIndex >= 2
   return (
     <>
@@ -67,7 +69,7 @@ function StretchContent({
               : stretch.worst.risk.summary}
           </span>
         )}
-        <span className="block text-ink-2 tabular-nums">Checkpoint ETAs {etaText(stretch)}</span>
+        {eta ? <span className="block text-ink-2 tabular-nums">Checkpoint ETAs {eta}</span> : null}
       </span>
     </>
   )
