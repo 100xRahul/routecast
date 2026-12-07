@@ -6,7 +6,17 @@ hauled, and recommends the route with the least weather exposure. A corridor hea
 conditions around the routes change over the next 48 hours. It uses forecast data only: no road
 surface, closures or traffic.
 
-<!-- Screenshots: add here -->
+**Live app:** https://13-200-235-82.sslip.io · **Walkthrough video:** _Loom link to come_
+
+![Desktop: a storm between Salt Lake City and Denver, three routes over the corridor risk heatmap](docs/screenshots/desktop-storm.png)
+
+<p>
+  <img src="docs/screenshots/desktop-live.png" alt="Desktop: Dallas to Denver with live weather, three Low routes and hours-of-service stops" height="400">
+  <img src="docs/screenshots/phone-storm-dark.png" alt="Phone, dark theme: the storm trip with the map strip, timeline dock and answer sheet" height="400">
+</p>
+
+The storm screenshots use a synthetic forecast run through the real routing and risk rules, so
+every risk level appears; the Dallas trip uses live Open-Meteo data.
 
 ## How it works
 
@@ -18,7 +28,8 @@ surface, closures or traffic.
 - **Risk rules.** Sustained wind, rain rate and snowfall rate map to Low, Moderate, High, Severe
   or No Travel (see the spec). Cargo weight lowers the wind thresholds.
 - **Recommendation.** Routes are ranked by No Travel miles, then Severe miles, then High miles,
-  then average risk, then trip time. The headline says which route has the least weather exposure.
+  then average risk, then trip time. The headline names the criterion that put the winner ahead of
+  the runner-up.
 - **Heatmap.** A grid around the routes is forecast for 0 to 48 hours and rendered as frames you
   can scrub without further requests; the GPU draws every frame from data uploaded once.
 
