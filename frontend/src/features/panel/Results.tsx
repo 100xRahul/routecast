@@ -119,7 +119,6 @@ export function Results({
           onChoose(winner.id, index)
         }}
       />
-      {trip.previous ? <DepartureComparison plan={plan} route={winner} previous={trip.previous} /> : null}
       <Comparison
         sectionRef={comparisonRef}
         plan={plan}
@@ -137,6 +136,7 @@ export function Results({
         }}
         onChoose={onChoose}
       />
+      {trip.previous ? <DepartureComparison plan={plan} route={winner} previous={trip.previous} /> : null}
       {detailOpen && inspect.inspection ? (
         <InlineDetail
           plan={plan}

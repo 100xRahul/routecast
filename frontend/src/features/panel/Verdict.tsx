@@ -107,11 +107,32 @@ function Advisory({ plan, phone, onChangeDeparture }: Pick<Props, 'plan' | 'phon
   )
 }
 
-/** Why the winner won: the API's sentence for the runner-up, so the defensible reason sits with the answer. */
-function WhyItWon({ plan }: { plan: PlanResponse }) {
-  const second = plan.routes.find((route) => route.rank === 2)
-  const why = second && plan.recommendation.comparisons.find((item) => item.route_id === second.id)
-  return why ? <p className="text-body">{why.detail}</p> : null
+/**
+ * Why the winner won: the API's sentence for the runner-up, so the defensible reason sits with the answer. When the
+ * fastest route is neither the winner nor the runner-up, the question is "why not the faster one", so that route's
+ * time gain and its own sentence follow.
+ */
+function WhyItWon({ plan, route }: { plan: PlanResponse; route: Route }) {
+  const sentence = (routeId: string) =>
+    plan.recommendation.comparisons.find((item) => item.route_id === routeId)?.detail
+  const second = plan.routes.find((candidate) => candidate.rank === 2)
+  const fastest = plan.routes.reduce((best, candidate) =>
+    candidate.trip_time_s < best.trip_time_s ? candidate : best,
+  )
+  const challenger = fastest.rank > 2 ? fastest : null
+  const secondSentence = second && sentence(second.id)
+  const challengerSentence = challenger && sentence(challenger.id)
+  return (
+    <>
+      {secondSentence ? <p className="text-body">{secondSentence}</p> : null}
+      {challenger && challengerSentence ? (
+        <p className="text-body">
+          Route {challenger.id} is {formatDuration(route.trip_time_s - challenger.trip_time_s)} faster.{' '}
+          {challengerSentence}
+        </p>
+      ) : null}
+    </>
+  )
 }
 
 /** The answer in the order a driver needs it; everything above the marker is what the phone's half snap shows. */
@@ -130,7 +151,7 @@ export function Verdict({ plan, route, phone, onChangeDeparture, onInspect }: Pr
       <TripTime plan={plan} route={route} />
       <FirstHazard route={route} onInspect={onInspect} />
       <div data-answer-end className="h-0" />
-      <WhyItWon plan={plan} />
+      <WhyItWon plan={plan} route={route} />
     </section>
   )
 }

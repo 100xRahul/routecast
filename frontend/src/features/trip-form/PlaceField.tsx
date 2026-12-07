@@ -24,6 +24,9 @@ interface Props {
   onChange: (place: Place | null) => void
   error?: string
   hint?: string
+  /** Focus moved here to show an error: the list stays shut until the user types or presses a key, so the error stays readable. */
+  quiet: boolean
+  onEdit: () => void
 }
 
 type Option = Place & { id: string; name?: string }
@@ -50,7 +53,7 @@ function RailMark({ kind }: { kind: Props['kind'] }) {
   )
 }
 
-export function PlaceField({ label, kind, value, onChange, error, hint }: Props) {
+export function PlaceField({ label, kind, value, onChange, error, hint, quiet, onEdit }: Props) {
   const [draft, setDraft] = useState('')
   const search = usePlaceSearch(draft)
   const options = (search.searching ? search.results : readRecentPlaces()).map(toOption)
@@ -71,6 +74,7 @@ export function PlaceField({ label, kind, value, onChange, error, hint }: Props)
         items={options}
         inputValue={value ? value.label : draft}
         onInputChange={(text) => {
+          onEdit()
           setDraft(text)
           if (value) {
             onChange(null)
@@ -91,7 +95,9 @@ export function PlaceField({ label, kind, value, onChange, error, hint }: Props)
             setDraft('')
           }
         }}
-        menuTrigger="focus"
+        menuTrigger={quiet ? 'manual' : 'focus'}
+        onBlur={onEdit}
+        onKeyDown={onEdit}
         allowsEmptyCollection
         isInvalid={Boolean(error)}
         className="min-w-0"

@@ -15,6 +15,8 @@ import { type Restored, saveSession } from './session'
 
 /** What a replaced plan said about its recommended route, kept so two departures can be compared. */
 export interface PreviousDeparture {
+  routeId: string
+  routeName: string
   departureUtc: string
   timezone: string
   summary: RiskSummary
@@ -78,6 +80,8 @@ function nextPrevious(
   const route = before.routes.find((r) => r.id === before.recommendation.route_id)
   return route
     ? {
+        routeId: route.id,
+        routeName: route.name,
         departureUtc: before.inputs.departure_utc,
         timezone: before.inputs.origin.timezone,
         summary: route.risk_summary,

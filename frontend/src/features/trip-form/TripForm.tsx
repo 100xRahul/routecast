@@ -38,6 +38,7 @@ export function TripForm({
   const form = useRef<HTMLFormElement>(null)
   const id = useId()
   const [clientErrors, setClientErrors] = useState<FieldErrors | null>(null)
+  const [quiet, setQuiet] = useState(false)
   const roomy = useMediaQuery('(min-width: 768px)')
   const limits = useHealth().data?.limits
   const errors = { ...serverErrors, ...clientErrors }
@@ -53,6 +54,10 @@ export function TripForm({
     }
   }
 
+  const endQuiet = () => {
+    setQuiet(false)
+  }
+
   const handleSubmit = (event: React.SyntheticEvent) => {
     event.preventDefault()
     const found = validateTrip(values, Date.now())
@@ -66,6 +71,7 @@ export function TripForm({
       )
       return
     }
+    setQuiet(true)
     requestAnimationFrame(() => {
       form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
     })
@@ -92,6 +98,8 @@ export function TripForm({
             set({ origin })
           }}
           error={errors.origin}
+          quiet={quiet}
+          onEdit={endQuiet}
         />
         <div className="relative z-10 flex h-6 w-11 items-center justify-center">
           <Tip label="Swap origin and destination">
@@ -116,6 +124,8 @@ export function TripForm({
             set({ destination })
           }}
           error={errors.destination}
+          quiet={quiet}
+          onEdit={endQuiet}
           hint={
             limits
               ? `Trips up to ${formatInt(limits.max_trip_miles)} miles apart in a straight line.`

@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react'
+import { useState } from 'react'
 import { Dialog, DialogTrigger, Popover, RadioButton, RadioField, RadioGroup } from 'react-aria-components'
 
 import { Button } from '../../components/ui/Button'
@@ -34,8 +35,9 @@ export function LayerControl({
   stacked,
   withToggle,
 }: Props) {
+  const [open, setOpen] = useState(false)
   return (
-    <DialogTrigger>
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       <Button
         className={
           stacked
@@ -71,6 +73,8 @@ export function LayerControl({
               const next = modes.find((m) => m.id === value)
               if (next) {
                 onModeChange(next.id)
+                // A single choice is done once made; closing returns focus to the button, not to the page.
+                setOpen(false)
               }
             }}
           >
