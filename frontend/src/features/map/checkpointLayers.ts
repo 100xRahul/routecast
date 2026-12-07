@@ -9,6 +9,7 @@ import { MAP_COLORS } from './mapTheme'
 const FONT_BOLD = ['Noto Sans Bold']
 const SELECTION_RING_PX = 12
 const HOT_NO_TRAVEL = 4
+const MIN_COUNTED_CLUSTER = 3
 export const hoverState: ExpressionSpecification = ['boolean', ['feature-state', 'hover'], false]
 
 export function addCheckpointLayers(map: MapLibreMap, theme: Theme) {
@@ -50,11 +51,12 @@ export function addCheckpointLayers(map: MapLibreMap, theme: Theme) {
     id: 'hot-cluster-count',
     type: 'symbol',
     source: SRC.hot,
-    filter: ['has', 'point_count'],
+    // Two members read as the shape beside a "2" that adds noise; a count is shown from three.
+    filter: ['>=', ['get', 'point_count'], MIN_COUNTED_CLUSTER],
     layout: {
       'text-field': ['get', 'point_count_abbreviated'],
       'text-font': FONT_BOLD,
-      'text-size': 11,
+      'text-size': 12,
       'text-anchor': 'bottom-left',
       'text-offset': [0.5, -0.3],
       'text-allow-overlap': true,
