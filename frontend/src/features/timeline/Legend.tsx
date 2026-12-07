@@ -10,15 +10,13 @@ import { formatUtcOffset, formatZoneName } from '../../lib/time'
 import { LAST_HOUR } from '../heatmap/playback'
 import { type HeatmapModeConfig, rampGradientCss } from '../heatmap/ramps'
 
-export const CAPTION = 'Corridor weather at this hour, not at checkpoint ETAs.'
+const CAPTION = 'Corridor weather at this hour, not at checkpoint ETAs.'
 
 interface Props {
   mode: HeatmapModeConfig
   rules: RulesResponse | undefined
   loadWeightLb: number
   plan: PlanResponse
-  /** Phones leave the explanatory sentence inside help, so the dock can be one row shorter. */
-  compactCaption?: boolean
 }
 
 const SEGMENT_PERCENT = 100 / RISK_LEVELS.length
@@ -177,21 +175,20 @@ function Help({ mode, plan }: { mode: HeatmapModeConfig; plan: PlanResponse }) {
   )
 }
 
-/** The scale for the active layer; phones keep the caption inside the help button so the dock stays short. */
-export function Legend({ mode, rules, loadWeightLb, plan, compactCaption = false }: Props) {
+/** The scale for the active layer, with the corridor caveat in its help instead of a standing caption. */
+export function Legend({ mode, rules, loadWeightLb, plan }: Props) {
   return (
-    <div className="max-w-[26rem] min-w-0">
-      {mode.id === 'risk' ? (
-        <RiskScale mode={mode} />
-      ) : (
-        <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
-      )}
-      <div className="flex min-h-4 items-center gap-1">
-        {compactCaption ? null : <p className="min-w-0 text-caption text-pretty text-ink-2">{CAPTION}</p>}
-        <span className="-my-1 flex h-4 w-6 shrink-0 items-center justify-center">
-          <Help mode={mode} plan={plan} />
-        </span>
+    <div className="flex max-w-[26rem] min-w-0 items-start gap-1">
+      <div className="min-w-0 flex-1">
+        {mode.id === 'risk' ? (
+          <RiskScale mode={mode} />
+        ) : (
+          <RampScale mode={mode} rules={rules} loadWeightLb={loadWeightLb} />
+        )}
       </div>
+      <span className="-my-1 flex h-4 w-6 shrink-0 items-center justify-center">
+        <Help mode={mode} plan={plan} />
+      </span>
     </div>
   )
 }

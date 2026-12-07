@@ -25,8 +25,8 @@ export function DepartureSlot({ plan, onUse }: { plan: PlanResponse; onUse: (loc
   const hour = useHour()
   if (hour === 0) {
     return (
-      <p className={clsx('flex items-center px-3 text-ink-2', SLOT_HEIGHT, SLOT_WIDTH)}>
-        Pick another hour to plan from it.
+      <p className={clsx('flex items-center px-3 text-small text-ink-2', SLOT_HEIGHT, SLOT_WIDTH)}>
+        Plan from another hour
       </p>
     )
   }
