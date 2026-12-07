@@ -104,3 +104,19 @@ export function saveSession(patch: Partial<Session>): void {
   clearTimeout(timer)
   timer = setTimeout(flush, WRITE_DELAY_MS)
 }
+
+function flushIfPending(): void {
+  if (Object.keys(pending).length > 0) {
+    flush()
+  }
+}
+
+if (typeof window !== 'undefined') {
+  // The debounce that keeps scrubbing cheap must not outlive the page: a quick reload is a same-tab restore.
+  window.addEventListener('pagehide', flushIfPending)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushIfPending()
+    }
+  })
+}
