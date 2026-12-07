@@ -46,9 +46,15 @@ npm run lint && npm run build && npm run test
   (`CameraFit.fitting`): callouts stay on their routes through the move and the fit's own `moveend`
   chooses them, and the estimated-position label stays hidden until that first choice. Callouts are
   chosen in strict priority (selected, rank 1, the rest; the selected one has a compact form) in
-  `map/callouts.ts`, and a place name takes the first side of its pin that fits (`map/camera.ts`).
-  The camera is one `fitBounds` (`map/CameraFit.ts`); `map/fitPadding.ts` adds the room the place
-  names need, up to the 85 % route span.
+  `map/callouts.ts`; pins, stops with their badges and the selected route's High-or-worse glyphs
+  are hard obstacles to them (`map/glyphBoxes.ts`), route lines only a cost. A place name takes the
+  first side of its pin that fits (`map/camera.ts`). Text the map draws itself (names, badges) is
+  measured with `drawnTextWidth`, because its glyph font is wider than the app's. The label is
+  measured from its own rem-sized element, which is watched for size (`map/PositionMarker.ts`), and
+  hides the callouts it must cover instead of drawing over them (`map/labelSide.ts`).
+  The camera is one `fitBounds` (`map/CameraFit.ts`), skipped while the visible map is under 96 px
+  tall (the full sheet) and made once the sheet settles; `map/fitPadding.ts` adds the room the
+  place names need, up to the 85 % route span.
 - Anything opaque that covers the map canvas (panel, sheet, dock) carries `rc-over-map`. Chromium
   without a GPU crops the WebGL canvas against an opaque layer above it and paints the uncovered
   strip blank.
