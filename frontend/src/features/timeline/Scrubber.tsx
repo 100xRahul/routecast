@@ -164,7 +164,7 @@ export function Scrubber({
   onScrub: () => void
 }) {
   return (
-    <div className="relative h-11 px-2">
+    <div className="relative h-[44px] px-2">
       <Marks plan={plan} route={route} />
       <CheckpointList route={route} />
       <HourSlider plan={plan} onScrub={onScrub} />

@@ -114,7 +114,7 @@ function announcement(trip: Trip): string {
 
 function PanelHeader() {
   return (
-    <header className="flex items-center justify-between gap-3 px-4">
+    <header className="flex flex-wrap items-center justify-between gap-x-3 px-4">
       <h1 className="text-title font-semibold">RouteCast</h1>
       <ThemeMenu />
     </header>

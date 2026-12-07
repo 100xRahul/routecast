@@ -6,18 +6,18 @@
   --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
   --text-*: initial;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
-  --text-small: 13px;
-  --text-small--line-height: 18px;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
-  --text-title: 16px;
-  --text-title--line-height: 22px;
-  --text-heading: 20px;
-  --text-heading--line-height: 26px;
-  --text-verdict: 22px;
-  --text-verdict--line-height: 28px;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-title: 1rem;
+  --text-title--line-height: 1.375rem;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.625rem;
+  --text-verdict: 1.375rem;
+  --text-verdict--line-height: 1.75rem;
 
   --radius-*: initial;
   --radius-control: 6px;
@@ -96,8 +96,8 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
@@ -287,8 +287,8 @@ button {
 
 /* Quiet label for a section, so the verdict and route titles carry the hierarchy. */
 @utility section-label {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   font-weight: 600;
   color: var(--ink-2);
 }

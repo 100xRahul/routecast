@@ -71,7 +71,7 @@ export function Itinerary({
         Itinerary for Route {route.id}
       </h2>
       {hazards.length > 0 ? (
-        <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+        <div className="mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <p className="text-small text-ink-2 tabular-nums" aria-live="polite">
             {filtering
               ? `${hazards.length.toString()} of ${stretches.length.toString()} stretches are High or worse`

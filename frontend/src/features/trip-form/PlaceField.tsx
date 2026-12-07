@@ -43,11 +43,11 @@ function RailMark({ kind }: { kind: Props['kind'] }) {
     <span aria-hidden="true" className="relative block">
       {kind === 'origin' ? (
         <>
-          <i className="absolute top-[37px] left-4 size-3 rounded-full border-[3px] border-ink bg-surface" />
-          <i className="absolute top-[52px] -bottom-[72px] left-[21px] border-l-2 border-dotted border-control" />
+          <i className="absolute top-[2.3125rem] left-4 size-3 rounded-full border-[3px] border-ink bg-surface" />
+          <i className="absolute top-[3.25rem] -bottom-[4.5rem] left-[1.3125rem] border-l-2 border-dotted border-control" />
         </>
       ) : (
-        <i className="absolute top-[34px] left-[15px] block size-3.5 rounded-t-full rounded-br-full bg-ink [transform:rotate(45deg)_scale(0.85)]" />
+        <i className="absolute top-[2.125rem] left-[0.9375rem] block size-3.5 rounded-t-full rounded-br-full bg-ink [transform:rotate(45deg)_scale(0.85)]" />
       )}
     </span>
   )
@@ -68,7 +68,7 @@ export function PlaceField({ label, kind, value, onChange, error, hint, quiet, o
   }
 
   return (
-    <div className="grid grid-cols-[44px_1fr] gap-x-2">
+    <div className="grid grid-cols-[2.75rem_1fr] gap-x-2">
       <RailMark kind={kind} />
       <ComboBox
         items={options}

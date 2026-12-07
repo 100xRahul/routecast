@@ -37,8 +37,8 @@ export function TripSummary({ inputs, generatedAt, editing, onToggleEdit, shareR
 
   return (
     <div className="px-4 pb-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-body font-semibold break-words lg:text-title">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <p className="min-w-0 basis-40 flex-1 text-body font-semibold break-words lg:text-title">
           {shortPlace(inputs.origin.label)} to {shortPlace(inputs.destination.label)}
         </p>
         <div className="flex shrink-0 items-center gap-1">

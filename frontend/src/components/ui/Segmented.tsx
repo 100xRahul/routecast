@@ -16,7 +16,7 @@ interface Props<T extends string | number> {
   tall?: boolean
 }
 
-const SIZE = { tall: 'h-11 min-w-14 px-3', normal: 'h-9 min-w-14 px-3' } as const
+const SIZE = { tall: 'h-11 min-w-12 px-2', normal: 'h-9 min-w-12 px-2' } as const
 
 export function Segmented<T extends string | number>({
   label,
@@ -40,7 +40,7 @@ export function Segmented<T extends string | number>({
           onChange(match.value)
         }
       }}
-      className="inline-flex rounded-control border border-control p-0.5"
+      className="inline-flex max-w-full rounded-control border border-control p-0.5"
     >
       {options.map((option) => (
         <ToggleButton

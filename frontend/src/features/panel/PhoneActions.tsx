@@ -34,14 +34,23 @@ export function PhoneActions({ trip, comparisonSeen, onCompare, onChangeDepartur
     return null
   }
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {compare ? (
-        <Button variant="primary" size="lg" className="min-w-0 flex-1" onPress={onCompare}>
+        <Button
+          variant="primary"
+          size="wrap"
+          className="min-h-11 min-w-0 flex-1 justify-center text-center text-title"
+          onPress={onCompare}
+        >
           Compare routes
         </Button>
       ) : null}
       {advisory ? (
-        <Button size="lg" className="min-w-0 flex-1" onPress={onChangeDeparture}>
+        <Button
+          size="wrap"
+          className="min-h-11 min-w-0 flex-1 justify-center text-center text-title"
+          onPress={onChangeDeparture}
+        >
           Change departure
         </Button>
       ) : null}

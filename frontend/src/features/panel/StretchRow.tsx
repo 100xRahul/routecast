@@ -32,13 +32,15 @@ function StretchContent({
   const emphasised = stretch.levelIndex >= 2
   return (
     <>
-      <span className="pl-2 text-body font-medium whitespace-nowrap tabular-nums">
-        {milesRange(stretch)} <span className="text-small font-normal text-ink-2">mi</span>
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 pl-2">
+        <span className="text-body font-medium whitespace-nowrap tabular-nums">
+          {milesRange(stretch)} <span className="text-small font-normal text-ink-2">mi</span>
+        </span>
+        <RiskLabel
+          level={stretch.level}
+          className={clsx('text-body', emphasised ? 'font-semibold' : 'font-normal')}
+        />
       </span>
-      <RiskLabel
-        level={stretch.level}
-        className={clsx('text-body', emphasised ? 'font-semibold' : 'font-normal')}
-      />
       {expandable ? (
         <ChevronRight
           size={16}
@@ -52,7 +54,7 @@ function StretchContent({
       ) : (
         <span />
       )}
-      <span className="col-span-3 col-start-1 mt-0.5 block pl-2 text-small">
+      <span className="col-span-2 col-start-1 mt-0.5 block pl-2 text-small">
         {stretch.levelIndex === 0 ? null : (
           <span className="block">
             {stretch.driverMax.length
@@ -98,7 +100,7 @@ export function StretchRow({
   // A sliver left beside a stop can have no checkpoint of its own to open.
   const expandable = stretch.listed.length > 0
   const className = clsx(
-    'grid min-h-11 w-full grid-cols-[auto_1fr_auto] items-start gap-x-2 rounded-control py-2 pr-2 text-left',
+    'grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 rounded-control py-2 pr-2 text-left',
     expandable && 'hover:bg-hover',
     highlighted && 'bg-selected',
   )
