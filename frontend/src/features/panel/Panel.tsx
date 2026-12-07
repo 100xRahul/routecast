@@ -3,6 +3,7 @@ import { lazy, type ReactNode, Suspense } from 'react'
 import { ThemeMenu } from '../../components/ThemeMenu'
 import { Button } from '../../components/ui/Button'
 import { formatWhen } from '../../lib/time'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 import { describeProblem } from '../trip/errors'
 import type { useInspection } from '../trip/useInspection'
 import type { useTrip } from '../trip/useTrip'
@@ -80,8 +81,10 @@ function RestoreOffer({
 }
 
 function Intro({ trip, phone, onFillExample }: Pick<Props, 'trip' | 'phone' | 'onFillExample'>) {
+  // A phone turned sideways is a side panel on a screen too short for the explanation and the first input.
+  const short = useMediaQuery('(max-height: 499px)')
   return trip.plan || trip.planning || trip.error ? null : (
-    <EmptyState compact={phone} onFillExample={onFillExample} />
+    <EmptyState compact={phone || short} onFillExample={onFillExample} />
   )
 }
 
