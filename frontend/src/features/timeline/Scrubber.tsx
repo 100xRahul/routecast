@@ -129,7 +129,7 @@ function HourSlider({ plan, onScrub }: { plan: PlanResponse; onScrub: () => void
   const hour = useHour()
   const zone = plan.inputs.origin.timezone
   const ms = frameTimeMs(plan.heatmap_start_utc, hour)
-  const text = `${formatWeekdayClock(new Date(ms).toISOString(), zone)}, plus ${hour.toString()} hours, ${formatUtcOffset(zone, ms)}`
+  const text = `${formatWeekdayClock(new Date(ms).toISOString(), zone)}, plus ${hour.toString()} ${hour === 1 ? 'hour' : 'hours'}, ${formatUtcOffset(zone, ms)}`
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const step = SHIFT_STEPS[event.key]
     if (event.shiftKey && step !== undefined) {

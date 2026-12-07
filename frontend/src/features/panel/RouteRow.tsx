@@ -55,6 +55,14 @@ export function RouteRow({
   const { risk_summary: summary } = route
   const miles = summary.miles_by_level
   const firstHigh = firstAtOrAbove(route, 2)
+  const spokenName = [
+    `Route ${route.id}`,
+    route.name,
+    route.is_recommended ? 'recommended' : null,
+    `maximum ${LEVEL_LABEL[summary.max_level]}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
   const flags = FLAGS.filter(([key]) => route.flags[key]).map(([, label]) => label)
 
   return (
@@ -78,20 +86,19 @@ export function RouteRow({
         >
           {route.id}
         </span>
-        <span className="sr-only">Route {route.id}, </span>
+        <span className="sr-only">{spokenName}</span>
         <span
+          aria-hidden="true"
           className="min-w-24 flex-1 truncate text-title font-semibold group-data-[focus-visible]:break-words group-data-[focus-visible]:whitespace-normal"
           title={route.name}
         >
           {route.name}
         </span>
-        {route.is_recommended ? <span className="sr-only">, recommended, </span> : null}
         {route.is_recommended ? (
           <span aria-hidden="true" className="shrink-0 pt-0.5 text-small font-medium">
             Recommended
           </span>
         ) : null}
-        <span className="sr-only">, maximum {LEVEL_LABEL[summary.max_level]}</span>
         <span aria-hidden="true">
           <LevelChip level={summary.max_level} />
         </span>
