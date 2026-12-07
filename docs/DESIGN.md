@@ -377,7 +377,8 @@ blend modes; check No Travel dashes over the worst red and purple cells in both 
   chevron's heading assumes north is up.
 - Heatmap: smooth, with no visible cells at any zoom and soft corridor edges, drawn on the GPU
   as a MapLibre custom layer. All 49 frames are uploaded once as small textures at grid
-  resolution (the grid is square in Web Mercator, so one quad covers it); the fragment shader
+  resolution (the grid is square in Web Mercator, so one quad covers it). Packing first applies
+  a small separable Gaussian to the scalar field and corridor mask; the fragment shader then
   smooths them with a cubic B-spline normalised by the corridor mask, which also feathers the
   edge, and colours them from a ramp texture. Scrubbing changes a uniform: nothing is painted on
   the CPU per frame, and a hidden layer does no work. During playback adjacent hours crossfade; a
