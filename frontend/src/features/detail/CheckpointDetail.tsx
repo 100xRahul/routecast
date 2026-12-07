@@ -18,7 +18,20 @@ const CONDITION_NAME: Record<RiskCondition, string> = {
   snow: 'Snowfall rate, not accumulation',
 }
 
-const DRIVER_NAME: Record<RiskCondition, string> = { wind: 'wind', rain: 'rain', snow: 'snow' }
+const DRIVER_NAME: Record<RiskCondition, string> = { wind: 'sustained wind', rain: 'rain', snow: 'snowfall' }
+
+/** Product nouns in one sentence-case list: "Sustained wind and snowfall", never backend tokens. */
+function driverText(drivers: RiskCondition[]): string {
+  if (drivers.length === 0) {
+    return 'None'
+  }
+  const [first = '', ...rest] = drivers.map((condition) => DRIVER_NAME[condition])
+  const names = [`${first.charAt(0).toUpperCase()}${first.slice(1)}`, ...rest]
+  if (names.length <= 2) {
+    return names.join(' and ')
+  }
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
+}
 
 const CONDITION_NOTE: Partial<Record<RiskCondition, string>> = { wind: 'Used for classification' }
 
@@ -74,7 +87,7 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
     />
   )
   const rule = rules && windFactor?.load_rule_applied ? loadRuleForWind(rules, windFactor.value) : undefined
-  const drivers = risk.drivers.map((condition) => DRIVER_NAME[condition])
+  const drivers = driverText(risk.drivers)
   const eta = Date.parse(checkpoint.eta_utc)
 
   return (
@@ -100,7 +113,7 @@ export function CheckpointDetail({ checkpoint, loadWeightLb, zonesDiffer }: Prop
         {factors.filter(isWind).map(factorRow)}
         <Row name="Wind gust" value={`${formatNumber(weather.gust_mph, 1)} mph`} note="Context only" />
         {factors.filter((factor) => !isWind(factor)).map(factorRow)}
-        <Row name="Drivers" value={drivers.length ? drivers.join(' and ') : 'None'} />
+        <Row name="Drivers" value={drivers} />
       </div>
       {rule ? <p>{firedRuleSentence(rule, loadWeightLb)}</p> : null}
       <dl className="space-y-0.5 text-small">
