@@ -6,7 +6,7 @@ hauled, and recommends the route with the least weather exposure. A corridor hea
 conditions around the routes change over the next 48 hours. It uses forecast data only: no road
 surface, closures or traffic.
 
-**Live app:** https://13-200-235-82.sslip.io · **Walkthrough video:** _Loom link to come_
+**Live app:** https://13-200-235-82.sslip.io · **Walkthrough video:** https://www.loom.com/share/2b35dda8be0c45c9b64f67e84ce0b7d1
 
 ![Desktop: a storm between Salt Lake City and Denver, three routes over the corridor risk heatmap](docs/screenshots/desktop-storm.png)
 
